@@ -38,6 +38,8 @@ public sealed partial class RepoBrowserWindow : Window
     private bool _treeRootBeforeFilter;
     private double _filterScrollOffset;
     private bool _restoringFilterScroll;
+    private bool _closeConfirmed;
+    private bool _closePromptOpen;
 
     internal async Task<BrowserPathSelection> SelectRequestAsync(
         BrowserNavigationRequest request,
@@ -126,7 +128,7 @@ public sealed partial class RepoBrowserWindow : Window
             WindowState = WindowState.Maximized;
         }
 
-        viewModel.CloseRequested += Close;
+        viewModel.CloseRequested += CloseWithoutConfirmation;
         viewModel.ContentsScrollRequested += OnContentsScrollRequested;
         Opened += OnOpened;
         Closing += OnClosing;
@@ -174,6 +176,17 @@ public sealed partial class RepoBrowserWindow : Window
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (!_closeConfirmed && e.CloseReason != WindowCloseReason.OSShutdown)
+        {
+            e.Cancel = true;
+            if (!_closePromptOpen)
+            {
+                Dispatcher.UIThread.Post(async () => await UiErrorBoundary.RunUiAsync(this, ConfirmCloseAsync, "Close Browse files"));
+            }
+
+            return;
+        }
+
         if (WindowState == WindowState.Normal)
         {
             _normalPosition = Position;
@@ -190,6 +203,37 @@ public sealed partial class RepoBrowserWindow : Window
             _normalSize.Height,
             WindowState == WindowState.Maximized,
             treeWidth > MinTreeWidth ? treeWidth : 0));
+    }
+
+    internal void CloseWithoutConfirmation()
+    {
+        _closeConfirmed = true;
+        Close();
+    }
+
+    private async Task ConfirmCloseAsync()
+    {
+        if (_closePromptOpen || _closeConfirmed || !IsVisible)
+        {
+            return;
+        }
+
+        _closePromptOpen = true;
+        bool confirmed;
+        try
+        {
+            confirmed = await new ConfirmDialog(
+                "Close Browse files", "Close this Browse files window?", null, "Close", dangerous: true).ShowDialog<bool>(this);
+        }
+        finally
+        {
+            _closePromptOpen = false;
+        }
+
+        if (confirmed)
+        {
+            CloseWithoutConfirmation();
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -210,7 +254,7 @@ public sealed partial class RepoBrowserWindow : Window
             }
 
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-            viewModel.CloseRequested -= Close;
+            viewModel.CloseRequested -= CloseWithoutConfirmation;
             viewModel.ContentsScrollRequested -= OnContentsScrollRequested;
             BlameHost.ViewModel = null;
             ContentsView.Cleanup();

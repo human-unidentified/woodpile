@@ -126,6 +126,7 @@ public sealed class TreeListWindowTests(HeadlessApp app)
                 driver.Press(PhysicalKey.W, WindowDriver.PlatformModifier);
             }
 
+            await driver.ConfirmCloseAsync(driver.Window);
             await driver.WaitForAsync(() => closed);
         });
     }

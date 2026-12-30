@@ -256,7 +256,7 @@ internal sealed class RepoBrowserWindows
     {
         foreach (var window in _registry.Snapshot())
         {
-            window.Close();
+            window.CloseWithoutConfirmation();
         }
     }
 }

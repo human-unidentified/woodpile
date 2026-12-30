@@ -46,6 +46,14 @@ public sealed partial class MainWindow
 
                 return;
             }
+
+            e.Cancel = true;
+            if (!_closePromptOpen)
+            {
+                Dispatcher.UIThread.Post(async () => await RunUiAsync(() => ConfirmIdleCloseAsync(viewModel), "Close"));
+            }
+
+            return;
         }
 
         if (RestartMode is not null
@@ -71,6 +79,39 @@ public sealed partial class MainWindow
         {
             SaveSessionState();
         }
+    }
+
+    private async Task ConfirmIdleCloseAsync(MainWindowViewModel viewModel)
+    {
+        if (_closePromptOpen || _closeConfirmed || !IsVisible)
+        {
+            return;
+        }
+
+        _closePromptOpen = true;
+        bool confirmed;
+        try
+        {
+            confirmed = await new ConfirmDialog(
+                "Close Woodpile", "Close Woodpile and its open windows?", null, "Close", dangerous: true).ShowDialog<bool>(this);
+        }
+        finally
+        {
+            _closePromptOpen = false;
+        }
+
+        if (!confirmed)
+        {
+            RestartMode = null;
+            return;
+        }
+
+        if (!viewModel.Tabs.Any(tab => tab.IsBusy))
+        {
+            _closeConfirmed = true;
+        }
+
+        Close();
     }
 
     // A close leaves a running auto-fetch alone, but the new process must not meet it.
@@ -198,7 +239,7 @@ public sealed partial class MainWindow
             prompt.Question,
             prompt.Detail,
             prompt.ConfirmText,
-            dangerous: waiting.Count > 0 || running.All(item => item.Kind == ProgressKind.Network)).ShowDialog<bool>(this);
+            dangerous: true).ShowDialog<bool>(this);
     }
 
     private async Task OfferCancelPendingCloseAsync()
@@ -239,7 +280,25 @@ public sealed partial class MainWindow
 
         try
         {
-            if (!await tab.WaitForQuietCommandAsync())
+            var failuresAtStart = Operations.QuietFailures;
+            var idle = await tab.WaitForQuietCommandAsync();
+            if (idle)
+            {
+                if (await HasNewQuietFailureAsync(failuresAtStart))
+                {
+                    return;
+                }
+
+                if (!await new ConfirmDialog(
+                    "Close tab", "Close this repository tab?", tab.Title, "Close tab", dangerous: true).ShowDialog<bool>(this))
+                {
+                    return;
+                }
+
+                idle = await tab.WaitForQuietCommandAsync();
+            }
+
+            if (!idle)
             {
                 if (!await ConfirmCloseAsync([tab], wholeWindow: false))
                 {
@@ -252,7 +311,6 @@ public sealed partial class MainWindow
                 await tab.WhenIdleAsync();
                 await ShowUnreadDiscardErrorsAsync([tab]);
             }
-
             if (viewModel.Tabs.Contains(tab))
             {
                 viewModel.CloseTab(tab);

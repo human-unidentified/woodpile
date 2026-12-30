@@ -50,7 +50,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+T` / `Ctrl+W` | Open repository / close tab |
+| `Ctrl+T` / `Ctrl+W` | Open repository / close tab after confirmation |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+Shift+G` / `Ctrl+Shift+H` | Show Changes / History |
 | `Ctrl+F` | Search the focused diff, the blame file, or history |
@@ -108,7 +108,7 @@ In the **Browse files** window:
 | `Menu` / `Shift+F10` | Open the file tree context menu |
 | `Esc` | Clear the file filter and return to the tree, close search, or return from Blame to Contents |
 | `F5` | Refresh files and history in this Browse window |
-| `Ctrl+W` | Close the Browse window |
+| `Ctrl+W` | Close the Browse window after confirmation |
 
 The full list, in groups, is in **Help → Keyboard shortcuts**. Many keys also show in a menu item or in the tooltip of a button. On macOS use `Cmd` instead of `Ctrl`.
 

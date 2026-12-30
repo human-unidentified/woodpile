@@ -140,7 +140,7 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
         await app.RunAsync(async driver =>
         {
             await driver.OpenAsync(repo, commits: 1);
-            driver.Close();
+            await driver.CloseAsync();
 
             var answer = await driver.Window.HandleSingleInstanceMessageAsync("activate", CancellationToken.None);
 

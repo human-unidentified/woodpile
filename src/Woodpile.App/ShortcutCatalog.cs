@@ -34,7 +34,7 @@ internal static class ShortcutCatalog
     public static IReadOnlyList<Entry> Entries { get; } =
     [
         new(Tabs, "Ctrl+T", "Open repository", Surface.MenuAndButton, "_Open repository…", ShortcutCommand.OpenRepository),
-        new(Tabs, "Ctrl+W", "Close tab", Surface.Menu, "_Close tab", ShortcutCommand.CloseTab),
+        new(Tabs, "Ctrl+W", "Close tab after confirmation", Surface.Menu, "_Close tab", ShortcutCommand.CloseTab),
         new(Tabs, "Ctrl+Tab", "Next tab", Surface.Menu, "_Next tab"),
         new(Tabs, "Ctrl+Shift+Tab", "Previous tab", Surface.Menu, "_Previous tab"),
 
@@ -104,7 +104,7 @@ internal static class ShortcutCatalog
         new(BrowseFiles, "Menu / Shift+F10", "Open the file tree context menu", Surface.Local),
         new(BrowseFiles, "Esc", "Clear the file filter, close search or return from Blame to Contents", Surface.Local),
         new(BrowseFiles, "F5", "Refresh files and history in this Browse window", Surface.Local),
-        new(BrowseFiles, "Ctrl+W", "Close the window", Surface.Local),
+        new(BrowseFiles, "Ctrl+W", "Close the window after confirmation", Surface.Local),
     ];
 
     public static ShortcutCommand? Find(string chord)

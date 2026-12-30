@@ -971,6 +971,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             if (Window.IsVisible)
             {
                 Window.Close();
+                await driver.ConfirmCloseAsync(Window);
             }
 
             await driver.WaitForAsync(() => !Window.IsVisible && !host.HasSubscribers);

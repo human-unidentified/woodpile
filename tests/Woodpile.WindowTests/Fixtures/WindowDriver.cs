@@ -274,13 +274,27 @@ public sealed class WindowDriver(MainWindow window)
     public Task WaitForIdleAsync() => WaitForAsync(() => !ViewModel.Tabs.Any(tab => tab.IsBusy));
 
     /// <summary>Closes the tabs first, so no git command and no file watcher holds a repository.</summary>
-    public void Close()
+    public async Task CloseAsync()
     {
         foreach (var tab in ViewModel.Tabs.ToList())
         {
             ViewModel.CloseTab(tab);
         }
 
-        Window.Close();
+        if (Window.IsVisible)
+        {
+            Window.Close();
+            await ConfirmCloseAsync(Window);
+        }
+    }
+
+    public async Task ConfirmCloseAsync(Window owner)
+    {
+        ConfirmDialog? dialog = null;
+        await WaitForAsync(() => (dialog = owner.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) is not null);
+        dialog!.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Content is string text && text != "Cancel")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await WaitForAsync(() => !dialog!.IsVisible);
     }
 }

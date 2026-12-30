@@ -224,7 +224,12 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             await driver.OpenAsync(repo, commits: 1);
             var (browser, model) = await OpenBrowserAsync(driver);
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
-            dialogs.WhilePicking = () => browser.Close();
+            dialogs.WhilePicking = async () =>
+            {
+                browser.Close();
+                await driver.ConfirmCloseAsync(browser);
+                await driver.WaitForAsync(() => Browsers().Count == 0);
+            };
             var save = await OpenBrowserActionAsync(driver, browser, "Save as...");
             save.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await driver.WaitForAsync(() => Browsers().Count == 0);
@@ -593,7 +598,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public bool ConfirmAnswer { get; set; }
 
-        public Action? WhilePicking { get; set; }
+        public Func<Task>? WhilePicking { get; set; }
 
         public List<object> Shown { get; } = [];
 
@@ -637,11 +642,15 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<ConfirmOptionResult> ConfirmOptionAsync(ConfirmOptionRequest request) => throw new NotSupportedException();
 
-        public Task<string?> PickSaveFileAsync(SaveFileDialogRequest request)
+        public async Task<string?> PickSaveFileAsync(SaveFileDialogRequest request)
         {
             Shown.Add(request);
-            WhilePicking?.Invoke();
-            return Task.FromResult(SavePath);
+            if (WhilePicking is not null)
+            {
+                await WhilePicking();
+            }
+
+            return SavePath;
         }
 
         public Task ShowErrorAsync(string title, string message)

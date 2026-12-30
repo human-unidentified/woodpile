@@ -110,7 +110,7 @@ public sealed class HeadlessApp : IDisposable
             }
             finally
             {
-                driver.Close();
+                await driver.CloseAsync();
             }
         }
         finally
