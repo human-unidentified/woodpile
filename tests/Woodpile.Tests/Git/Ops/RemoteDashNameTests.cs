@@ -77,7 +77,7 @@ public sealed class RemoteDashNameTests
         try
         {
             repo.Run("push", "--quiet", "--end-of-options", Remote, "main:topic");
-            await ops.DeleteBranchAsync(repo.RepoPath, Remote, "topic");
+            await ops.DeleteBranchAsync(repo.RepoPath, Remote, "topic", repo.Run("rev-parse", "main").StandardOutput.Trim());
             Assert.DoesNotContain("topic", await ops.ListRemoteHeadsAsync(repo.RepoPath, Remote));
         }
         finally

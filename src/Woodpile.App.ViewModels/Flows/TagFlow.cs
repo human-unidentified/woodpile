@@ -108,6 +108,8 @@ public sealed class TagFlow(MainWindowViewModel main, OperationRunner operations
 
     public async Task DeleteAsync(RepoTabViewModel tab, string tagName, string? remote)
     {
+        // Read before the question: the remote tag is deleted only while it matches this one.
+        var tagId = remote is null ? null : await new TagOps(tab.Session.Runner).ReadIdAsync(tab.RepoPath, tagName);
         main.BeginDialog(tab);
         var result = await dialogs.ShowDeleteTagAsync(new DeleteTagDialogRequest(tagName, remote));
         if (result is null)
@@ -122,6 +124,7 @@ public sealed class TagFlow(MainWindowViewModel main, OperationRunner operations
                 tagName,
                 result.DeleteOnRemote,
                 remote ?? string.Empty,
+                tagId,
                 output,
                 token));
     }

@@ -164,7 +164,7 @@ public sealed class DashNameTests
 
             await operations.PushAsync(repo.RepoPath, "-x", "v1");
             Assert.Contains("v1", (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput);
-            await operations.DeleteRemoteAsync(repo.RepoPath, "-x", "v1");
+            await operations.DeleteRemoteAsync(repo.RepoPath, "-x", "v1", repo.Run("rev-parse", "v1").StandardOutput.Trim());
 
             Assert.DoesNotContain("v1", (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput);
         }

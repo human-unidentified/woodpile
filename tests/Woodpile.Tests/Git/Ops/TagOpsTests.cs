@@ -75,7 +75,7 @@ public sealed class TagOpsTests
             var remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
             Assert.Contains("v3.0", remoteTags);
 
-            await operations.DeleteRemoteAsync(repo.RepoPath, "upstream", "v3.0");
+            await operations.DeleteRemoteAsync(repo.RepoPath, "upstream", "v3.0", repo.Run("rev-parse", "v3.0").StandardOutput.Trim());
             remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
             Assert.DoesNotContain("v3.0", remoteTags);
         }
@@ -103,7 +103,7 @@ public sealed class TagOpsTests
             var remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
             Assert.Contains("v2.0", remoteTags);
 
-            await operations.DeleteRemoteAsync(repo.RepoPath, "origin", "v2.0");
+            await operations.DeleteRemoteAsync(repo.RepoPath, "origin", "v2.0", repo.Run("rev-parse", "v2.0").StandardOutput.Trim());
             remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
             Assert.DoesNotContain("v2.0", remoteTags);
 

@@ -242,6 +242,25 @@ public sealed class BranchFlowGitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeleteRemote_AfterSomeoneElsePushed_KeepsTheRemoteBranch()
+    {
+        var seen = SeenRemoteTopic();
+        _repo.WriteFile("b.txt", "second");
+        _repo.Commit("Commit of another user");
+        // A push to the path leaves the remote-tracking ref as it is.
+        _repo.Run("push", "--quiet", _remote, "HEAD:refs/heads/topic");
+        var newTip = RemoteRef("refs/heads/topic");
+        _dialogs.Answer(true);
+
+        await _main.Branches.DeleteRemoteAsync(_tab, seen);
+
+        Assert.Equal(newTip, RemoteRef("refs/heads/topic"));
+        Assert.Equal(
+            "The branch 'topic' on origin changed or was already deleted there. Woodpile did not delete anything. Fetch first, then try again.",
+            _tab.Progress.Error);
+    }
+
+    [Fact]
     public async Task DeleteRemote_WithoutConfiguredRemote_ShowsTheError()
     {
         _dialogs.Answer(FakeDialogs.Close);

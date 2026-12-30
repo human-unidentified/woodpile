@@ -83,7 +83,7 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
         await operations.RunAsync(
             tab,
             ProgressTitle.For("Delete remote branch"),
-            (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token),
+            (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, branch.Sha, output, token),
             kind: ProgressKind.Network);
     }
 

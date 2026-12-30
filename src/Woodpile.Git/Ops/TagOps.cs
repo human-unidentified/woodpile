@@ -115,10 +115,25 @@ public sealed class TagOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    /// <returns>The object of the ref: for an annotated tag it is the tag object, not the commit. Null without the tag.</returns>
+    public async Task<string?> ReadIdAsync(
+        string repoPath,
+        string tagName,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "--quiet", "refs/tags/" + tagName],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
+    }
+
     public async Task DeleteRemoteAsync(
         string repoPath,
         string remote,
         string tagName,
+        string expectedId,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
@@ -127,11 +142,14 @@ public sealed class TagOps
             throw new ArgumentException("Remote name is required.", nameof(remote));
         }
 
-        await _runner.RunAsync(
+        await RemoteRefDelete.RunAsync(
+            _runner,
             repoPath,
-            ["push", "--delete", "--end-of-options", remote, "refs/tags/" + tagName],
-            new GitOptions { KillOnCancel = true },
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+            remote,
+            "refs/tags/" + tagName,
+            expectedId,
+            $"The tag '{tagName}' on {remote} is not the same as your local tag, or it is not there. Woodpile did not delete anything on {remote}. Your local tag is deleted. Fetch with all tags first, then check the tag.",
+            onOutput,
+            cancellationToken).ConfigureAwait(false);
     }
 }
