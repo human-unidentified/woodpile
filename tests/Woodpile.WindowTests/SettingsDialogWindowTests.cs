@@ -25,12 +25,12 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
             Assert.Equal("Background fetch of all remotes. 0 turns it off.", ToolTip.GetTip(checkbox));
             Assert.True(checkbox.IsChecked);
             await FocusFromKeyboardAsync(driver, checkbox);
-            AssertFocusFrame(checkbox, 4, 2);
+            AssertGlyphFrame(checkbox, "NormalRectangle", 10, 8);
 
             WindowDriver.Press(dialog, PhysicalKey.Space);
             await driver.WaitForAsync(
                 () => checkbox.IsChecked == false && checkbox.IsFocused && checkbox.Classes.Contains(":focus-visible"));
-            AssertFocusFrame(checkbox, 4, 2);
+            AssertGlyphFrame(checkbox, "NormalRectangle", 10, 8);
         }
         finally
         {
@@ -45,32 +45,50 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
     public async Task CheckBoxRadioButtonAndToggleButton_KeyboardFocus_DrawRoundedFocusFrames() => await app.RunAsync(async driver =>
     {
         var toggle = new ToggleButton { Content = "Segmented", Classes = { "seg" } };
+        var button = new Button { Content = "Button" };
+        var swatch = new Button { Width = 20, Height = 20, Classes = { "swatch" } };
         var radio = new RadioButton { Content = "Option" };
         var check = new CheckBox { Content = "Maybe", IsThreeState = true, IsChecked = null };
+        var empty = new CheckBox { Content = string.Empty, IsChecked = true };
+        var opt = new CheckBox { Content = new TextBlock { Text = "Option" }, Classes = { "opt" } };
         var panel = new StackPanel
         {
             Spacing = 8,
             Margin = new Thickness(16),
-            Children = { toggle, radio, check },
+            Children = { toggle, button, swatch, radio, check, empty, opt },
         };
-        var window = new Window { Width = 360, Height = 220, Content = panel };
+        var window = new Window { Width = 360, Height = 420, Content = panel };
         window.Show(driver.Window);
         try
         {
             await driver.WaitForAsync(
                 () => window.IsVisible && toggle.Bounds.Width > 0 && radio.Bounds.Width > 0 && check.Bounds.Width > 0);
+            window.UpdateLayout();
 
             await FocusFromKeyboardAsync(driver, toggle);
-            AssertFocusFrame(toggle, 4, 2);
+            AssertControlFrame(toggle, 4, 2);
 
-            await FocusFromKeyboardAsync(driver, radio);
-            AssertFocusFrame(radio, 10, 8);
+            await FocusFromKeyboardAsync(driver, button);
+            AssertControlFrame(button, 4, 2);
             Assert.Empty(AdornersOf(toggle));
 
+            await FocusFromKeyboardAsync(driver, swatch);
+            AssertControlFrame(swatch, 10, 8);
+
+            await FocusFromKeyboardAsync(driver, radio);
+            AssertGlyphFrame(radio, "OuterEllipse", 16, 14);
+            Assert.Empty(AdornersOf(swatch));
+
             await FocusFromKeyboardAsync(driver, check);
-            AssertFocusFrame(check, 4, 2);
+            AssertGlyphFrame(check, "NormalRectangle", 10, 8);
             Assert.Empty(AdornersOf(radio));
             Assert.True(check.IsChecked is null);
+
+            await FocusFromKeyboardAsync(driver, empty);
+            AssertGlyphFrame(empty, "NormalRectangle", 10, 8);
+
+            await FocusFromKeyboardAsync(driver, opt);
+            AssertGlyphFrame(opt, "NormalRectangle", 10, 8);
         }
         finally
         {
@@ -160,8 +178,11 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => control.IsFocused && control.Classes.Contains(":focus-visible"));
     }
 
-    private static void AssertFocusFrame(Control control, double outerRadius, double innerRadius)
+    private const double FrameTolerance = 0.5;
+
+    private static Border AssertFocusFrame(Control control, double outerRadius, double innerRadius)
     {
+        control.UpdateLayout();
         var adorner = Assert.IsType<Border>(Assert.Single(AdornersOf(control)));
         Assert.Equal(new CornerRadius(outerRadius), adorner.CornerRadius);
         Assert.Equal(new Thickness(2), adorner.BorderThickness);
@@ -170,7 +191,50 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
         Assert.Equal(new CornerRadius(innerRadius), secondary.CornerRadius);
         Assert.Equal(new Thickness(1), secondary.BorderThickness);
         Assert.NotNull(secondary.BorderBrush);
+        return adorner;
     }
+
+    private static void AssertControlFrame(Control control, double outerRadius, double innerRadius)
+    {
+        var adorner = AssertFocusFrame(control, outerRadius, innerRadius);
+        var frame = BoundsIn(control, adorner);
+        AssertNear(0, frame.Left, "left margin");
+        AssertNear(0, frame.Top, "top margin");
+        AssertNear(control.Bounds.Width, frame.Right, "right edge");
+        AssertNear(control.Bounds.Height, frame.Bottom, "bottom edge");
+    }
+
+    private static void AssertGlyphFrame(Control control, string glyphName, double outerRadius, double innerRadius)
+    {
+        var adorner = AssertFocusFrame(control, outerRadius, innerRadius);
+        Assert.False(AdornerLayer.GetIsClipEnabled(adorner));
+        var glyph = control.GetVisualDescendants().OfType<Control>().Single(part => part.Name == glyphName);
+        var frame = BoundsIn(control, adorner);
+        var glyphBounds = BoundsIn(control, glyph);
+        AssertNear(glyphBounds.Center.X, frame.Center.X, "center X");
+        AssertNear(glyphBounds.Center.Y, frame.Center.Y, "center Y");
+        var left = glyphBounds.Left - frame.Left;
+        var right = frame.Right - glyphBounds.Right;
+        var top = glyphBounds.Top - frame.Top;
+        var bottom = frame.Bottom - glyphBounds.Bottom;
+        AssertNear(left, right, "horizontal gaps");
+        AssertNear(top, bottom, "vertical gaps");
+        AssertNear(left, top, "horizontal and vertical gaps");
+        AssertNear(6, left, "glyph gap");
+        Assert.True(left > 0, $"The frame does not surround the glyph: gap {left:0.##}.");
+    }
+
+    private static Rect BoundsIn(Visual relativeTo, Visual visual)
+    {
+        var origin = visual.TranslatePoint(default, relativeTo)
+            ?? throw new InvalidOperationException($"{visual.GetType().Name} has no transform to {relativeTo.GetType().Name}.");
+        return new Rect(origin, visual.Bounds.Size);
+    }
+
+    private static void AssertNear(double expected, double actual, string what) =>
+        Assert.True(
+            Math.Abs(expected - actual) <= FrameTolerance,
+            $"{what}: expected {expected:0.##}, actual {actual:0.##}.");
 
     private static void AssertSingleLineCentered(TextBox box)
     {

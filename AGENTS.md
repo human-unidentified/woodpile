@@ -126,6 +126,8 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Text that can be longer than its column has `TextTrimming` or the shared fade mask. It never draws over the next column.
 - A click on a tree node selects it. The chevron, a double-click, Enter, and the Left and Right keys expand and collapse it.
 - A control gets a role class, not `FontSize`, `FontWeight`, `Margin`, `Padding` or a color. `UiStyleGuardTests` checks this.
+- A focus frame or outline follows the visible shape of its control and is centered on it: opposite gaps are equal. Rounding the corners is not enough; a shifted frame is a bug. A window test must assert the frame bounds/margins relative to the control or glyph (small DPI tolerance), not only corner radius, thickness or brushes.
+- When a shared focus template or margin changes, check every affected control type with different bounds or padding (`Button`, `ToggleButton`, `CheckBox`, `RadioButton`, `Button.swatch`). For visual checks, inspect a zoomed crop at normal and minimum size, not only the full window.
 - If no role fits, add it to `Themes/Styles.axaml` and `docs/ui-guidelines.md` first.
 - Do not hard-code a remote name.
 - Follow the screen rules in `docs/ui-guidelines.md`: contrast, one main button, no raw error text, a name for icon-only buttons.

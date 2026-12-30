@@ -192,11 +192,13 @@ public sealed class ConfirmDialogWindowTests(HeadlessApp app)
                 var cancelAdorner = Assert.IsType<Border>(Assert.Single(AdornersOf(cancel)));
                 Assert.Equal(cancel.CornerRadius, cancelAdorner.CornerRadius);
                 Assert.Equal(new CornerRadius(2), Assert.IsType<Border>(cancelAdorner.Child).CornerRadius);
+                AssertFrameMatchesControl(dialog, cancel, cancelAdorner);
 
                 WindowDriver.Press(dialog, PhysicalKey.Tab);
                 await driver.WaitForAsync(() => delete.IsFocused && delete.Classes.Contains(":focus-visible"));
                 var deleteAdorner = Assert.IsType<Border>(Assert.Single(AdornersOf(delete)));
                 Assert.Equal(delete.CornerRadius, deleteAdorner.CornerRadius);
+                AssertFrameMatchesControl(dialog, delete, deleteAdorner);
                 Assert.Empty(AdornersOf(cancel));
             }
             finally
@@ -211,6 +213,17 @@ public sealed class ConfirmDialogWindowTests(HeadlessApp app)
 
     private static Button ButtonWithText(Window dialog, string text) =>
         dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Content is string content && content == text);
+
+    private static void AssertFrameMatchesControl(Visual root, Control control, Control adorner)
+    {
+        control.UpdateLayout();
+        var controlOrigin = control.TranslatePoint(default, root) ?? throw new InvalidOperationException("No control transform.");
+        var adornerOrigin = adorner.TranslatePoint(default, root) ?? throw new InvalidOperationException("No adorner transform.");
+        Assert.InRange(Math.Abs(controlOrigin.X - adornerOrigin.X), 0, 0.5);
+        Assert.InRange(Math.Abs(controlOrigin.Y - adornerOrigin.Y), 0, 0.5);
+        Assert.InRange(Math.Abs(control.Bounds.Width - adorner.Bounds.Width), 0, 0.5);
+        Assert.InRange(Math.Abs(control.Bounds.Height - adorner.Bounds.Height), 0, 0.5);
+    }
 
     private static IEnumerable<Control> AdornersOf(Control control) =>
         (AdornerLayer.GetAdornerLayer(control)?.Children ?? [])
