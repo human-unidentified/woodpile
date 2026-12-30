@@ -1,6 +1,7 @@
 using System.Text;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 using Woodpile.Platform.Storage;
@@ -117,6 +118,42 @@ public sealed class BranchCompareFlowGitTests : IDisposable
         Assert.Equal(_featureSharedSha, _tab.CommitDetails.SelectedCommit?.Sha);
         Assert.Equal("Feature one", _tab.CommitDetails.SelectedCommit?.Subject);
         Assert.True(_tab.ShowAllBranches);
+    });
+
+    [Fact]
+    public Task PreviewingACommit_ShowsItsChangesWithoutChangingHistoryOrGit() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await _tab.LoadHistoryAsync();
+        var selectedBefore = _tab.CommitDetails.SelectedCommit?.Sha;
+        var before = GitState();
+        _dialogs.AnswerAsync(null, async () =>
+        {
+            var request = Assert.IsType<BranchCompareDialogRequest>(_dialogs.Shown.Last());
+            var viewModel = request.ViewModel;
+            await viewModel.LoadAsync();
+            await _ui.WaitForObservedAsync();
+            var commit = viewModel.SelectedCommits.Single(item => item.Subject == "Feature two");
+
+            viewModel.PreviewCommit(commit);
+            await _ui.WaitForObservedAsync();
+
+            Assert.True(viewModel.IsPreviewingCommit);
+            Assert.Equal("Changes in " + commit.ShortSha, viewModel.FilesTitle);
+            Assert.Equal("second.txt", Assert.Single(viewModel.ChangedFiles).Path);
+            Assert.Equal("second.txt", viewModel.DiffHeader);
+            Assert.NotNull(viewModel.DiffLines);
+            Assert.Contains(viewModel.DiffLines!, line => line.Kind == DiffLineKind.Added && line.Text == "feature two");
+            Assert.Equal(selectedBefore, _tab.CommitDetails.SelectedCommit?.Sha);
+            Assert.Equal(before, GitState());
+        });
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "feature");
+
+        var viewModel = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown)).ViewModel;
+        Assert.Equal(selectedBefore, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.Equal(before, GitState());
+        viewModel.Dispose();
     });
 
     [Fact]

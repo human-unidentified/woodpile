@@ -155,6 +155,82 @@ public sealed class BranchCompareDiffGitTests
         Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Added && line.Text == "E10");
     }
 
+    [Fact]
+    public async Task PreviewCommit_ShowsFirstParentChangesOfAMergeCommit_WithoutChangingGit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("base.txt", "base\n");
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", "feature");
+        repo.WriteFile("feature.txt", "feature\n");
+        repo.Commit("Feature");
+        repo.Run("switch", "--quiet", "main");
+        repo.WriteFile("main.txt", "main content\n");
+        repo.Commit("Main");
+        repo.Run("switch", "--quiet", "feature");
+        repo.Run("merge", "--no-ff", "--quiet", "main", "-m", "Merge main");
+        var ui = new InlineUiDispatcher();
+        var before = GitState(repo);
+
+        using var vm = await CompareAsync(repo, ui);
+        var merge = vm.SelectedCommits.Single(commit => commit.Subject == "Merge main");
+
+        vm.PreviewCommit(merge);
+        await ui.WaitForObservedAsync();
+
+        Assert.True(vm.IsPreviewingCommit);
+        var file = Assert.Single(vm.ChangedFiles);
+        Assert.Equal("main.txt", file.Path);
+        Assert.Equal("main.txt", vm.DiffHeader);
+        Assert.NotNull(vm.DiffLines);
+        Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Added && line.Text == "main content");
+        Assert.Equal(before, GitState(repo));
+
+        vm.ShowBranchChanges();
+        await ui.WaitForObservedAsync();
+        Assert.False(vm.IsPreviewingCommit);
+        Assert.Contains(vm.ChangedFiles, change => change.Path == "feature.txt");
+    }
+
+    [Fact]
+    public async Task PreviewCommit_Rename_ShowsTheRenameDiff()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("old.txt", string.Join('\n', Enumerable.Range(1, 10).Select(number => $"line {number}")) + "\n");
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", "feature");
+        repo.Run("mv", "old.txt", "new.txt");
+        repo.WriteFile("new.txt", string.Join('\n', Enumerable.Range(1, 10).Select(number => number == 1 ? "line one" : $"line {number}")) + "\n");
+        repo.Run("add", "--", "new.txt");
+        repo.Commit("Rename file");
+        repo.Run("switch", "--quiet", "main");
+        repo.WriteFile("main.txt", "main\n");
+        repo.Commit("Main");
+        var ui = new InlineUiDispatcher();
+
+        using var vm = await CompareAsync(repo, ui);
+        var rename = vm.SelectedCommits.Single(commit => commit.Subject == "Rename file");
+
+        vm.PreviewCommit(rename);
+        await ui.WaitForObservedAsync();
+
+        var change = Assert.Single(vm.ChangedFiles);
+        Assert.Equal(("new.txt", "old.txt", FileChangeStatus.Renamed), (change.Path, change.OldPath, change.Status));
+        Assert.Equal("old.txt -> new.txt", vm.DiffHeader);
+        Assert.NotNull(vm.DiffLines);
+        Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Removed && line.Text == "line 1");
+        Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Added && line.Text == "line one");
+        Assert.DoesNotContain(vm.DiffLines!, line => line.Text == "No changes for this file.");
+    }
+
+    private static string GitState(TempRepo repo) => string.Join(
+        "\n---\n",
+        repo.Run("rev-parse", "HEAD").StandardOutput,
+        repo.Run("status", "--porcelain").StandardOutput,
+        repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput,
+        repo.Run("diff").StandardOutput,
+        repo.Run("diff", "--cached").StandardOutput);
+
     private static async Task<string> HashBlobAsync(TempRepo repo, string content)
     {
         var result = await repo.Runner.RunAsync(
@@ -168,6 +244,7 @@ public sealed class BranchCompareDiffGitTests
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var ops = new BranchCompareOps(repo.Runner);
+        var history = new FileHistoryOps(repo.Runner);
         var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
         var featureSha = repo.Run("rev-parse", "feature").StandardOutput.Trim();
         var vm = new BranchCompareViewModel(
@@ -186,6 +263,10 @@ public sealed class BranchCompareDiffGitTests
             readFileChanges: (baseSha, selected, token) => ops.ReadFileChangesAsync(repo.RepoPath, baseSha, selected, token),
             readFileDiff: (baseSha, selected, path, oldPath, whitespace, budget, token) =>
                 ops.ReadFileDiffAsync(repo.RepoPath, baseSha, selected, path, oldPath, whitespace, budget, token),
+            readCommitFileChanges: (sha, token) => session.ReadCommitFileChangesAsync(sha, token),
+            readCommitFileDiff: (sha, path, oldPath, whitespace, budget, token) =>
+                history.ReadCommitDiffBoundedAsync(
+                    repo.RepoPath, sha, budget, path, oldPath, whitespace, token),
             readFileDiffForFile: (baseSha, selected, file, whitespace, budget, token) =>
                 file.Change is { } change
                     ? ops.ReadFileDiffAsync(repo.RepoPath, baseSha, selected, change, whitespace, budget, token)

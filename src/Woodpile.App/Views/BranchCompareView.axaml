@@ -110,8 +110,10 @@
                            ToolTip.Tip="{Binding PinnedText}" />
             </StackPanel>
             <TextBlock Grid.Column="1"
-                       Text="Select a commit to open it in History."
+                       Text="Click to preview. Double-click to open in History."
                        Classes="caption muted"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="Click to preview. Double-click to open in History."
                        VerticalAlignment="Bottom" />
         </Grid>
 
@@ -146,6 +148,8 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              SelectionChanged="OnCommitSelectionChanged"
                              Tapped="OnCommitTapped"
+                             DoubleTapped="OnCommitDoubleTapped"
+                             ContextRequested="OnCommitContextRequested"
                              Background="Transparent" />
                     <TextBlock Grid.Row="1"
                                Text="{Binding CurrentEmptyText}"
@@ -178,6 +182,8 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              SelectionChanged="OnCommitSelectionChanged"
                              Tapped="OnCommitTapped"
+                             DoubleTapped="OnCommitDoubleTapped"
+                             ContextRequested="OnCommitContextRequested"
                              Background="Transparent" />
                     <TextBlock Grid.Row="3"
                                Text="{Binding SelectedEmptyText}"
@@ -195,10 +201,10 @@
                 <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space8}">
                     <Border Grid.Row="0" Classes="paneBar">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
-                            <TextBlock Text="Changed files"
+                            <TextBlock Text="{Binding FilesTitle}"
                                        Classes="title"
                                        TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="Changed files" />
+                                       ToolTip.Tip="{Binding FilesTitleTooltip}" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding FileCountText}"
                                        Classes="caption muted"

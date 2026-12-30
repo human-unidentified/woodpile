@@ -443,28 +443,429 @@ public sealed class BranchCompareViewModelTests
     });
 
     [Fact]
-    public Task ActivateCommit_RaisesItsSha_AndDisposeCancelsAndClears() => UiThread.Run(async () =>
+    public Task ActivateCommit_RaisesItsSha() => UiThread.Run(async () =>
     {
         var ui = new InlineUiDispatcher();
-        var started = new TaskCompletionSource();
-        CancellationToken loadToken = default;
-        var diffCalls = 0;
         var vm = Create(
             ui,
             commits: (_, _, _) => Stream([Commit("aaaaaaa", "Main", BranchCompareSide.Current)]),
-            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([]),
-            fileDiff: (_, _, _, _, _, _, _) =>
-            {
-                diffCalls++;
-                return Task.FromResult(DiffResult("a.txt", "line"));
-            });
+            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([]));
         await vm.LoadAsync();
         await ui.WaitForObservedAsync();
         string? activated = null;
         vm.CommitActivated += sha => activated = sha;
         vm.ActivateCommit(vm.CurrentCommits[0]);
         Assert.Equal("aaaaaaa", activated);
+        vm.Dispose();
+    });
 
+    [Fact]
+    public Task PreviewCommit_LoadsCommitChangesAndDiff_WithoutActivating_AndReturnsToBranchChanges() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        string? changesSha = null;
+        string? diffSha = null;
+        string? diffPath = null;
+        string? diffOldPath = null;
+        DiffWhitespace? diffWhitespace = null;
+        var changesCalls = 0;
+        var seed = Commit("bbbbbbb", "Feature two", BranchCompareSide.Selected);
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => Stream([Commit("aaaaaaa", "Main", BranchCompareSide.Current), seed]),
+            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("branch.txt", null, FileChangeStatus.Added, false)]),
+            fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, "branch line", FileChangeStatus.Added)),
+            commitFileChanges: (sha, _) =>
+            {
+                changesCalls++;
+                changesSha = sha;
+                return Task.FromResult<IReadOnlyList<FileChange>>(
+                    [new FileChange("feature.txt", null, FileChangeStatus.Modified, false),
+                     new FileChange("new name.txt", "old name.txt", FileChangeStatus.Renamed, false)]);
+            },
+            commitFileDiff: (sha, path, oldPath, mode, _, _) =>
+            {
+                diffSha = sha;
+                diffPath = path;
+                diffOldPath = oldPath;
+                diffWhitespace = mode;
+                return Task.FromResult(DiffResult(path, "commit line"));
+            });
+        await vm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        var commit = Assert.Single(vm.SelectedCommits);
+        var activated = new List<string>();
+        vm.CommitActivated += activated.Add;
+
+        vm.PreviewCommit(commit);
+        vm.PreviewCommit(commit);
+        await ui.WaitForObservedAsync();
+
+        Assert.Equal(1, changesCalls);
+        Assert.Equal("bbbbbbb", changesSha);
+        Assert.True(vm.IsPreviewingCommit);
+        Assert.Equal("Changes in bbbbbbb", vm.FilesTitle);
+        Assert.Equal("bbbbbbb Feature two", vm.FilesTitleTooltip);
+        Assert.Equal(["feature.txt", "new name.txt"], vm.ChangedFiles.Select(file => file.Path));
+        Assert.Equal("2 files", vm.FileCountText);
+        Assert.Equal("feature.txt", Assert.IsType<CommitFileRow>(vm.SelectedFileRow).File.Path);
+        Assert.Equal(("bbbbbbb", "feature.txt", (string?)null, (DiffWhitespace?)DiffWhitespace.Exact),
+            (diffSha, diffPath, diffOldPath, diffWhitespace));
+        Assert.Equal("feature.txt", vm.DiffHeader);
+        Assert.Contains(vm.DiffLines!, line => line.Text == "commit line");
+        Assert.Empty(activated);
+
+        var renameRow = vm.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>()
+            .Single(row => row.File.Path == "new name.txt");
+        vm.SelectedFileRow = renameRow;
+        await ui.WaitForObservedAsync();
+        Assert.Equal(("bbbbbbb", "new name.txt", (string?)"old name.txt"),
+            (diffSha, diffPath, diffOldPath));
+        Assert.Equal("old name.txt -> new name.txt", vm.DiffHeader);
+        Assert.Empty(activated);
+
+        vm.ShowBranchChanges();
+        await ui.WaitForObservedAsync();
+        Assert.False(vm.IsPreviewingCommit);
+        Assert.Equal("Changed files", vm.FilesTitle);
+        Assert.Equal("Changed files", vm.FilesTitleTooltip);
+        Assert.Equal(["branch.txt"], vm.ChangedFiles.Select(file => file.Path));
+        Assert.Equal("branch.txt", vm.DiffHeader);
+        Assert.Contains(vm.DiffLines!, line => line.Text == "branch line");
+        Assert.Empty(activated);
+        vm.Dispose();
+    });
+
+    [Fact]
+    public Task ShowBranchChanges_KeepsTheSelectedBranchFile() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => Stream([seed]),
+            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("a.txt", null, FileChangeStatus.Modified, false),
+                 new FileChange("b.txt", null, FileChangeStatus.Modified, false)]),
+            fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, $"branch {path}")),
+            commitFileChanges: (_, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("preview.txt", null, FileChangeStatus.Modified, false)]),
+            commitFileDiff: (_, path, _, _, _, _) => Task.FromResult(DiffResult(path, "preview line")),
+            filesAsTree: false);
+        await vm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        var commit = Assert.Single(vm.SelectedCommits);
+        var branchB = vm.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>()
+            .Single(row => row.File.Path == "b.txt");
+        vm.SelectedFileRow = branchB;
+        await ui.WaitForObservedAsync();
+        Assert.Equal("b.txt", vm.DiffHeader);
+
+        vm.PreviewCommit(commit);
+        await ui.WaitForObservedAsync();
+        Assert.Equal("preview.txt", vm.DiffHeader);
+        Assert.Single(vm.ChangedFiles);
+
+        vm.ShowBranchChanges();
+        await ui.WaitForObservedAsync();
+        Assert.Equal("b.txt", Assert.IsType<CommitFileRow>(vm.SelectedFileRow).File.Path);
+        Assert.Equal("b.txt", vm.DiffHeader);
+        Assert.Contains(vm.DiffLines!, line => line.Text == "branch b.txt");
+        vm.Dispose();
+    });
+
+    [Fact]
+    public Task PreviewCommit_FolderTree_IsSeparateFromTheBranchTree() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => Stream([seed]),
+            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("dir/branch.txt", null, FileChangeStatus.Modified, false)]),
+            fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, "branch line")),
+            commitFileChanges: (_, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("dir/preview.txt", null, FileChangeStatus.Modified, false)]),
+            commitFileDiff: (_, path, _, _, _, _) => Task.FromResult(DiffResult(path, "preview line")));
+        await vm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        var commit = Assert.Single(vm.SelectedCommits);
+        var branchFolder = vm.FileRows!.Cast<ITreeRow>().OfType<FileFolderRow>().Single();
+        vm.SetFolderExpanded(branchFolder, false);
+        Assert.False(branchFolder.IsExpanded);
+
+        vm.PreviewCommit(commit);
+        await ui.WaitForObservedAsync();
+        var previewFolder = Assert.Single(vm.FileRows!.Cast<ITreeRow>().OfType<FileFolderRow>());
+        Assert.True(previewFolder.IsExpanded);
+        vm.SetFolderExpanded(previewFolder, false);
+        Assert.False(previewFolder.IsExpanded);
+
+        vm.ShowBranchChanges();
+        await ui.WaitForObservedAsync();
+        var restoredFolder = Assert.Single(vm.FileRows!.Cast<ITreeRow>().OfType<FileFolderRow>());
+        Assert.False(restoredFolder.IsExpanded);
+        Assert.DoesNotContain(vm.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>(),
+            row => row.File.Path == "dir/branch.txt");
+        vm.Dispose();
+    });
+
+    [Fact]
+    public Task ChangingWhitespaceOption_ReloadsThePreviewDiff() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        var modes = new List<(string Sha, string Path, DiffWhitespace Mode)>();
+        var branchModes = new List<DiffWhitespace>();
+        var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => Stream([seed]),
+            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("branch.txt", null, FileChangeStatus.Modified, false)]),
+            fileDiff: (_, _, _, _, mode, _, _) =>
+            {
+                branchModes.Add(mode);
+                return Task.FromResult(DiffResult("branch.txt", "branch line"));
+            },
+            commitFileChanges: (_, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
+            commitFileDiff: (sha, path, _, mode, _, _) =>
+            {
+                modes.Add((sha, path, mode));
+                return Task.FromResult(mode == DiffWhitespace.Exact
+                    ? DiffResult("a.txt", "line")
+                    : new BoundedDiffResult(BoundedDiffStatus.Complete,
+                    [
+                        new DiffFile("a.txt", "a.txt", false, false, false, false, []),
+                    ]));
+            });
+        await vm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        var commit = Assert.Single(vm.SelectedCommits);
+        vm.PreviewCommit(commit);
+        await ui.WaitForObservedAsync();
+        Assert.Equal([("bbbbbbb", "a.txt", DiffWhitespace.Exact)], modes);
+        Assert.Contains(vm.DiffLines!, line => line.Text == "line");
+
+        vm.Diff.IgnoreLineEndingChanges = true;
+        await ui.WaitForObservedAsync();
+        Assert.Equal(
+            [("bbbbbbb", "a.txt", DiffWhitespace.Exact),
+             ("bbbbbbb", "a.txt", DiffWhitespace.IgnoreLineEndings),
+             ("bbbbbbb", "a.txt", DiffWhitespace.Exact)],
+            modes);
+        Assert.Equal([DiffWhitespace.Exact], branchModes);
+        Assert.Equal(WhitespaceDiff.HiddenNotice, vm.DiffHiddenNotice);
+        Assert.False(vm.HasDiffPlaceholder);
+        vm.Dispose();
+    });
+
+    [Fact]
+    public Task PreviewCommit_EmptyCommit_ShowsTheHint() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        var seed = Commit("bbbbbbb", "Empty commit", BranchCompareSide.Selected);
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => Stream([seed]),
+            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([]));
+        await vm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        var commit = Assert.Single(vm.SelectedCommits);
+        var activated = false;
+        vm.CommitActivated += _ => activated = true;
+
+        vm.PreviewCommit(commit);
+        await ui.WaitForObservedAsync();
+
+        Assert.True(vm.IsPreviewingCommit);
+        Assert.False(activated);
+        Assert.Empty(vm.ChangedFiles);
+        Assert.Null(vm.FileRows);
+        Assert.Null(vm.SelectedFileRow);
+        Assert.Equal("0 files", vm.FileCountText);
+        Assert.Equal("No file changes in this commit.", vm.FilesEmptyText);
+        Assert.Equal("No file changes in this commit.", vm.DiffPlaceholderText);
+        Assert.True(vm.HasDiffPlaceholder);
+        Assert.Null(vm.DiffLines);
+        Assert.False(vm.HasError);
+        vm.Dispose();
+    });
+
+    [Theory]
+    [InlineData("changes")]
+    [InlineData("diff")]
+    public Task PreviewCommit_ReadFailure_ShowsGenericMessageWithoutHidingTheComparison(string kind) =>
+        UiThread.Run(async () =>
+        {
+            var ui = new InlineUiDispatcher();
+            var exception = new GitException("git", ["show"], "/repo", 128, "fatal: secret stderr");
+            var featureSeed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
+            var mainSeed = Commit("aaaaaaa", "Main", BranchCompareSide.Current);
+            Func<string, CancellationToken, Task<IReadOnlyList<FileChange>>> commitChanges = kind == "changes"
+                ? (_, _) => Task.FromException<IReadOnlyList<FileChange>>(exception)
+                : (_, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                    [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]);
+            Func<string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? commitDiff =
+                kind == "diff"
+                    ? (_, _, _, _, _, _) => Task.FromException<BoundedDiffResult>(exception)
+                    : null;
+            var vm = Create(
+                ui,
+                commits: (_, _, _) => Stream([mainSeed, featureSeed]),
+                fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                    [new FileChange("branch.txt", null, FileChangeStatus.Modified, false)]),
+                fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, "branch line")),
+                commitFileChanges: commitChanges,
+                commitFileDiff: commitDiff,
+                describeError: (summary, _) => $"{summary} Details are in the log file.");
+            await vm.LoadAsync();
+            await ui.WaitForObservedAsync();
+            var commit = Assert.Single(vm.SelectedCommits);
+
+            vm.PreviewCommit(commit);
+            await ui.WaitForObservedAsync();
+
+            Assert.False(vm.HasError);
+            Assert.Null(vm.ErrorMessage);
+            Assert.Equal(["Main"], vm.CurrentCommits.Select(item => item.Subject));
+            Assert.Equal(["Feature"], vm.SelectedCommits.Select(item => item.Subject));
+            if (kind == "changes")
+            {
+                Assert.Equal("Could not load the commit changes. Try again. Details are in the log file.", vm.FilesEmptyText);
+                Assert.Equal(vm.FilesEmptyText, vm.DiffPlaceholderText);
+                Assert.DoesNotContain("secret stderr", vm.FilesEmptyText, StringComparison.Ordinal);
+                Assert.Null(vm.DiffLines);
+            }
+            else
+            {
+                Assert.NotNull(vm.DiffLines);
+                Assert.Contains(vm.DiffLines!,
+                    line => line.Text == "Could not load the diff. Try again. Details are in the log file.");
+                Assert.DoesNotContain(vm.DiffLines!, line => line.Text.Contains("secret stderr", StringComparison.Ordinal));
+                Assert.False(vm.HasDiffPlaceholder);
+            }
+
+            vm.Dispose();
+        });
+
+    [Fact]
+    public Task PreviewCommit_RapidSwitch_CancelsOldLoadAndIgnoresItsLateResult() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        var first = new TaskCompletionSource<IReadOnlyList<FileChange>>();
+        var second = new TaskCompletionSource<IReadOnlyList<FileChange>>();
+        CancellationToken firstToken = default;
+        var firstSeed = Commit("bbbbbbb", "First", BranchCompareSide.Selected);
+        var secondSeed = Commit("ccccccc", "Second", BranchCompareSide.Selected);
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => Stream([firstSeed, secondSeed]),
+            fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("branch.txt", null, FileChangeStatus.Modified, false)]),
+            commitFileChanges: (sha, token) =>
+            {
+                if (sha == "bbbbbbb")
+                {
+                    firstToken = token;
+                    return first.Task;
+                }
+
+                return second.Task;
+            },
+            commitFileDiff: (_, path, _, _, _, _) => Task.FromResult(DiffResult(path, "line")));
+        await vm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        var firstCommit = vm.SelectedCommits.Single(item => item.Sha == "bbbbbbb");
+        var secondCommit = vm.SelectedCommits.Single(item => item.Sha == "ccccccc");
+
+        vm.PreviewCommit(firstCommit);
+        await WaitForAsync(() => firstToken.CanBeCanceled);
+        vm.PreviewCommit(secondCommit);
+        Assert.True(firstToken.IsCancellationRequested);
+
+        second.SetResult([new FileChange("second.txt", null, FileChangeStatus.Modified, false)]);
+        await WaitForAsync(() => vm.DiffHeader == "second.txt" && vm.DiffLines is { Count: > 0 });
+        Assert.Equal("Changes in ccccccc", vm.FilesTitle);
+        Assert.Equal(["second.txt"], vm.ChangedFiles.Select(file => file.Path));
+
+        first.SetResult([new FileChange("first.txt", null, FileChangeStatus.Modified, false)]);
+        await ui.WaitForObservedAsync();
+        Assert.Equal("Changes in ccccccc", vm.FilesTitle);
+        Assert.Equal(["second.txt"], vm.ChangedFiles.Select(file => file.Path));
+        Assert.Equal("second.txt", vm.DiffHeader);
+        vm.Dispose();
+    });
+
+    [Fact]
+    public Task Dispose_CancelsPreviewLoadsAndClearsState() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        var changesStarted = new TaskCompletionSource();
+        CancellationToken changesToken = default;
+        var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => Stream([seed]),
+            commitFileChanges: async (_, token) =>
+            {
+                changesToken = token;
+                changesStarted.SetResult();
+                await Task.Delay(Timeout.Infinite, token);
+                return [];
+            });
+        await vm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        var commit = Assert.Single(vm.SelectedCommits);
+
+        vm.PreviewCommit(commit);
+        await changesStarted.Task;
+        vm.Dispose();
+
+        Assert.True(changesToken.IsCancellationRequested);
+        Assert.False(vm.IsPreviewingCommit);
+        Assert.Empty(vm.CurrentCommits);
+        Assert.Empty(vm.SelectedCommits);
+        Assert.Empty(vm.ChangedFiles);
+        Assert.Null(vm.FileRows);
+        Assert.Null(vm.SelectedFileRow);
+        Assert.Null(vm.DiffLines);
+        Assert.False(vm.HasDiffPlaceholder);
+
+        var diffStarted = new TaskCompletionSource();
+        CancellationToken diffToken = default;
+        var diffVm = Create(
+            ui,
+            commits: (_, _, _) => Stream([seed]),
+            commitFileChanges: (_, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
+            commitFileDiff: async (_, _, _, _, _, token) =>
+            {
+                diffToken = token;
+                diffStarted.SetResult();
+                await Task.Delay(Timeout.Infinite, token);
+                return new BoundedDiffResult(BoundedDiffStatus.Complete, []);
+            });
+        await diffVm.LoadAsync();
+        await ui.WaitForObservedAsync();
+        diffVm.PreviewCommit(Assert.Single(diffVm.SelectedCommits));
+        await diffStarted.Task;
+        diffVm.Dispose();
+
+        Assert.True(diffToken.IsCancellationRequested);
+        Assert.Null(diffVm.DiffLines);
+        Assert.False(diffVm.HasDiffPlaceholder);
+    });
+
+    [Fact]
+    public Task Dispose_CancelsLoadAndClearsState() => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        var started = new TaskCompletionSource();
+        CancellationToken loadToken = default;
+        var diffCalls = 0;
         var disposeVm = Create(
             ui,
             mergeBase: async (_, _, token) =>
@@ -508,7 +909,6 @@ public sealed class BranchCompareViewModelTests
         disposed.Dispose();
         diff.IgnoreWhitespaceChanges = true;
         Assert.Equal(calls, diffCalls);
-        vm.Dispose();
     });
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -533,7 +933,9 @@ public sealed class BranchCompareViewModelTests
         Func<string, string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? fileDiff = null,
         bool filesAsTree = true,
         DiffDisplayViewModel? diff = null,
-        Func<string, Exception, string>? describeError = null) =>
+        Func<string, Exception, string>? describeError = null,
+        Func<string, CancellationToken, Task<IReadOnlyList<FileChange>>>? commitFileChanges = null,
+        Func<string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? commitFileDiff = null) =>
         new(
             session: null,
             ui,
@@ -549,6 +951,8 @@ public sealed class BranchCompareViewModelTests
             commits ?? ((_, _, _) => Stream([])),
             fileChanges ?? ((_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([])),
             fileDiff ?? ((_, _, _, _, _, _, _) => Task.FromResult(new BoundedDiffResult(BoundedDiffStatus.Complete, []))),
+            commitFileChanges ?? ((_, _) => Task.FromResult<IReadOnlyList<FileChange>>([])),
+            commitFileDiff ?? ((_, _, _, _, _, _) => Task.FromResult(new BoundedDiffResult(BoundedDiffStatus.Complete, []))),
             describeError,
             clock: () => Now);
 

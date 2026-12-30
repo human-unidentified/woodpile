@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Compare branches previews the selected commit in the same window on a single click; double-click, Enter or the context menu opens it in History, and the commit menu can copy the SHA or return to the branch changes.
+
 ### Fixed
 - Keyboard focus on buttons, check boxes and radio buttons follows their rounded corners instead of a square outline.
 - Text inside single-line text boxes is centered vertically; multiline text boxes stay top-aligned.
