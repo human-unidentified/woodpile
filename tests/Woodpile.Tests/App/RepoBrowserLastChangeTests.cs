@@ -60,9 +60,15 @@ public sealed class RepoBrowserLastChangeTests
             return Task.FromResult(result);
         });
         await WaitAsync(() => oldToken.CanBeCanceled && model.HasContentsEntries);
+        var oldRows = model.ContentsEntries.ToList();
         model.SelectedRow = model.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "folder");
         await WaitAsync(() => model.ContentsEntries.Any(row => row.LastChange.Contains("new subject", StringComparison.Ordinal)));
         Assert.True(oldToken.IsCancellationRequested);
+        Assert.All(oldRows, row =>
+        {
+            Assert.False(row.IsLastChangeLoading);
+            Assert.Equal(string.Empty, row.LastChange);
+        });
         old.SetResult(new Dictionary<string, LastChange>
         {
             ["folder"] = new("old", DateOnly.FromDateTime(DateTime.UtcNow), "old subject"),
@@ -132,6 +138,11 @@ public sealed class RepoBrowserLastChangeTests
             return pending.Task;
         });
         await WaitAsync(() => token.CanBeCanceled && model.HasContentsEntries);
+        Assert.All(model.ContentsEntries, row =>
+        {
+            Assert.True(row.IsLastChangeLoading);
+            Assert.Equal("Loading…", row.LastChange);
+        });
         if (rejectBeforeResolution)
         {
             Assert.False(await model.SelectInputAsync(string.Empty));
@@ -145,7 +156,11 @@ public sealed class RepoBrowserLastChangeTests
         var change = new LastChange("id", DateOnly.FromDateTime(DateTime.UtcNow), "published");
         pending.SetResult(new Dictionary<string, LastChange> { ["folder"] = change, ["root.txt"] = change });
         await WaitAsync(() => model.ContentsEntries.All(row => row.LastChange.StartsWith("published", StringComparison.Ordinal)));
-        Assert.All(model.ContentsEntries, row => Assert.NotEqual("Loading…", row.LastChange));
+        Assert.All(model.ContentsEntries, row =>
+        {
+            Assert.False(row.IsLastChangeLoading);
+            Assert.StartsWith("published", row.LastChange, StringComparison.Ordinal);
+        });
     }
 
     [Theory]
@@ -246,9 +261,39 @@ public sealed class RepoBrowserLastChangeTests
             return pending.Task;
         });
         await WaitAsync(() => token.CanBeCanceled);
+        var rows = model.ContentsEntries.ToList();
         model.Dispose();
         Assert.True(token.IsCancellationRequested);
+        Assert.All(rows, row =>
+        {
+            Assert.False(row.IsLastChangeLoading);
+            Assert.Equal(string.Empty, row.LastChange);
+        });
         pending.SetResult(new Dictionary<string, LastChange>());
+    }
+
+    [Fact]
+    public async Task CancellingLastChange_KeepsLoadedSubjectWithTheLoadingText()
+    {
+        using var repo = CreateRepo();
+        using var model = await CreateAsync(repo, true, (_, _, _) =>
+        {
+            var change = new LastChange("id", DateOnly.FromDateTime(DateTime.UtcNow), "Loading…");
+            return Task.FromResult<IReadOnlyDictionary<string, LastChange>>(new Dictionary<string, LastChange>
+            {
+                ["folder"] = change,
+                ["root.txt"] = change,
+            });
+        });
+        await WaitAsync(() => model.ContentsEntries.Count == 2 && model.ContentsEntries.All(row => !row.IsLastChangeLoading));
+        var oldRows = model.ContentsEntries.ToList();
+        Assert.All(oldRows, row => Assert.StartsWith("Loading…", row.LastChange, StringComparison.Ordinal));
+
+        model.SelectedRow = model.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "folder");
+        await WaitAsync(() => model.ContentsEntries.Any(row => row.Path == "folder/child.txt") &&
+            model.ContentsEntries.All(row => !row.IsLastChangeLoading));
+
+        Assert.All(oldRows, row => Assert.StartsWith("Loading…", row.LastChange, StringComparison.Ordinal));
     }
 
     private static TempRepo CreateRepo()

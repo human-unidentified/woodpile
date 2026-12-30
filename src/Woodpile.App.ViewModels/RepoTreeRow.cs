@@ -10,6 +10,7 @@ public sealed class RepoTreeRow : IExpandableRow
 {
     private bool _isExpanded;
     private bool _isLoading;
+    private bool _isLastChangeLoading;
     private bool _showLastChange;
     private string _lastChange = string.Empty;
     private string _lastChangeSubject = string.Empty;
@@ -85,7 +86,39 @@ public sealed class RepoTreeRow : IExpandableRow
 
     public string LastChangeDisplay => _lastChangeDate.Length == 0 ? _lastChangeSubject : $"{_lastChangeDate} · {_lastChangeSubject}";
 
+    public bool IsLastChangeLoading => _isLastChangeLoading;
+
+    internal void BeginLastChangeLoading()
+    {
+        ShowLastChange = true;
+        SetLastChangeLoading(true);
+        SetLastChangeText("Loading…", string.Empty);
+    }
+
     internal void SetLastChange(string subject, string date)
+    {
+        SetLastChangeLoading(false);
+        SetLastChangeText(subject, date);
+    }
+
+    internal void ClearLastChange()
+    {
+        SetLastChangeLoading(false);
+        SetLastChangeText(string.Empty, string.Empty);
+    }
+
+    private void SetLastChangeLoading(bool value)
+    {
+        if (_isLastChangeLoading == value)
+        {
+            return;
+        }
+
+        _isLastChangeLoading = value;
+        OnPropertyChanged(nameof(IsLastChangeLoading));
+    }
+
+    private void SetLastChangeText(string subject, string date)
     {
         _lastChangeSubject = subject;
         _lastChangeDate = date;
