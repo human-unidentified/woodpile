@@ -67,12 +67,24 @@ public sealed class CommitOpsTests
     public async Task CommitAsync_CancelWhileHookRuns_FinishesCommit()
     {
         using var repo = new TempRepo();
-        InstallPreCommitHook(repo, "#!/bin/sh\nsleep 2\n");
+        var started = Path.Combine(repo.RepoPath, ".git", "hook-started");
+        var release = Path.Combine(repo.RepoPath, ".git", "hook-release");
+        InstallPreCommitHook(repo,
+            "#!/bin/sh\n: > .git/hook-started\ni=0\nwhile [ ! -f .git/hook-release ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done\n");
         repo.WriteFile("file.txt", "content");
         repo.Run("add", "file.txt");
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        using var cancellation = new CancellationTokenSource();
 
-        await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, "Slow commit", cancellationToken: cancellation.Token);
+        var commit = new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, "Slow commit", cancellationToken: cancellation.Token);
+        while (!File.Exists(started))
+        {
+            Assert.False(commit.IsCompleted, "The commit ended before the hook started.");
+            await Task.Delay(10);
+        }
+
+        await cancellation.CancelAsync();
+        File.WriteAllText(release, string.Empty);
+        await commit;
 
         Assert.Equal("Slow commit", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, ".git", "index.lock")));

@@ -83,6 +83,7 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
             output.WriteLine($"Graph width after fresh tab: {header.ColumnDefinitions[0].ActualWidth}");
             driver.Window.Close();
             await driver.ConfirmCloseAsync(driver.Window);
+            await driver.WaitForAsync(() => !driver.Window.IsVisible);
         });
 
         using (var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(HeadlessApp.ProfileFolder, "settings.json"))))

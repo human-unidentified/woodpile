@@ -100,12 +100,18 @@ public sealed class AutoFetchGitTests : IDisposable
     public async Task Run_StoppedByACommandOfTheUser_IsNoError()
     {
         _repo.Run("remote", "add", "origin", "ssh://host.invalid/repo");
-        _repo.Run("config", "core.sshCommand", "sleep 30 #");
+        var started = Path.Combine(_repo.RepoPath, ".git", "ssh-started");
+        _repo.Run("config", "core.sshCommand", ": > .git/ssh-started; sleep 30 #");
         _repo.Run("config", "ssh.variant", "simple");
         var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
 
         var fetch = AutoFetch.RunAsync(session, _coordinator);
-        await Task.Delay(300);
+        while (!File.Exists(started))
+        {
+            Assert.False(fetch.IsCompleted, "The fetch ended before ssh started.");
+            await Task.Delay(10);
+        }
+
         _coordinator.CancelRunning(session.CommonDir);
         await fetch.WaitAsync(TimeSpan.FromSeconds(20));
 
