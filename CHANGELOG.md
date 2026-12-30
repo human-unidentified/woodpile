@@ -9,6 +9,7 @@
 - Compare branches previews the selected commit in the same window on a single click; double-click, Enter or the context menu opens it in History, and the commit menu can copy the SHA or return to the branch changes.
 
 ### Fixed
+- Restoring a history backup or undoing a history edit warns before the reset removes commits that are already on a remote.
 - Force delete of a branch keeps the branch when another Git process adds a commit to it during the delete.
 - A worktree whose path has a line break, possible on Linux and macOS, is listed with its full path (needs Git 2.36 or later).
 - Actions > Backups reads a long backup list with at most eight git processes at once, and closing the tab stops the load.
