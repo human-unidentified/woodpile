@@ -184,7 +184,7 @@ public sealed class RewriteFlow(
             return;
         }
 
-        if (await tab.ReadHistoryEditBlockAsync(commit.Sha, "fixup") is { } reason)
+        if (await tab.ReadHistoryEditBlockAsync(commit.Sha, RewriteAction.Fixup) is { } reason)
         {
             main.StatusMessage = reason;
             return;
@@ -220,7 +220,7 @@ public sealed class RewriteFlow(
             return;
         }
 
-        if (await tab.ReadHistoryEditBlockAsync(commit.Sha, "drop") is { } reason)
+        if (await tab.ReadHistoryEditBlockAsync(commit.Sha, RewriteAction.Drop) is { } reason)
         {
             main.StatusMessage = reason;
             return;

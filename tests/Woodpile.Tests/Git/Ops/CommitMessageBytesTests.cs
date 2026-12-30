@@ -1,4 +1,5 @@
 using System.Text;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.Fixtures;
 
@@ -97,10 +98,10 @@ public sealed class CommitMessageBytesTests
     }
 
     [Theory]
-    [InlineData("reword")]
-    [InlineData("fixup")]
-    [InlineData("drop")]
-    public async Task HistoryEdit_Cp1251MessageThatWouldChange_WritesNothing(string action)
+    [InlineData(RewriteAction.Reword)]
+    [InlineData(RewriteAction.Fixup)]
+    [InlineData(RewriteAction.Drop)]
+    public async Task HistoryEdit_Cp1251MessageThatWouldChange_WritesNothing(RewriteAction action)
     {
         using var repo = CreateRepo(configured: false);
         repo.WriteFile("a.txt", "a");
@@ -183,10 +184,10 @@ public sealed class CommitMessageBytesTests
     }
 
     [Theory]
-    [InlineData("reword")]
-    [InlineData("fixup")]
-    [InlineData("drop")]
-    public async Task HistoryEdit_Utf8DescendantWithOtherCommitEncoding_IsBlocked(string action)
+    [InlineData(RewriteAction.Reword)]
+    [InlineData(RewriteAction.Fixup)]
+    [InlineData(RewriteAction.Drop)]
+    public async Task HistoryEdit_Utf8DescendantWithOtherCommitEncoding_IsBlocked(RewriteAction action)
     {
         using var repo = CreateRepo(configured: true);
         var target = CommitFile(repo, "a.txt");
@@ -210,7 +211,7 @@ public sealed class CommitMessageBytesTests
         await CommitRawAsync(repo, Cp1251Message);
         await CommitRawAsync(repo, Encoding.UTF8.GetBytes("Ship \U0001F680\n"));
 
-        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, "drop");
+        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, RewriteAction.Drop);
 
         Assert.NotNull(reason);
         Assert.Contains("mixed encodings", reason);
@@ -218,10 +219,10 @@ public sealed class CommitMessageBytesTests
     }
 
     [Theory]
-    [InlineData("reword")]
-    [InlineData("fixup")]
-    [InlineData("drop")]
-    public async Task HistoryEdit_DamagedCommitOnMergedSideBranch_IsAllowed(string action)
+    [InlineData(RewriteAction.Reword)]
+    [InlineData(RewriteAction.Fixup)]
+    [InlineData(RewriteAction.Drop)]
+    public async Task HistoryEdit_DamagedCommitOnMergedSideBranch_IsAllowed(RewriteAction action)
     {
         using var repo = CreateRepo(configured: false);
         repo.Run("switch", "--quiet", "-c", "side");

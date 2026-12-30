@@ -53,7 +53,7 @@ public sealed class RewriteOps
             return false;
         }
 
-        if (plan.Action is not ("reword" or "fixup" or "drop"))
+        if (RewriteActionText.ToGitWord(plan.Action) is not { } action)
         {
             return false;
         }
@@ -83,7 +83,7 @@ public sealed class RewriteOps
 
             var lineEnding = line.EndsWith('\r') ? "\r" : string.Empty;
             var remainder = separator >= 0 ? rest[separator..].TrimEnd('\r') : string.Empty;
-            lines[i] = $"{line[..leading]}{plan.Action} {shortSha}{remainder}{lineEnding}";
+            lines[i] = $"{line[..leading]}{action} {shortSha}{remainder}{lineEnding}";
             File.WriteAllText(todoPath, string.Join('\n', lines), TextEncodings.Utf8NoBom);
             return true;
         }
@@ -124,7 +124,7 @@ public sealed class RewriteOps
         return await ExecuteRebaseAsync(
             repoPath,
             sha,
-            "reword",
+            RewriteAction.Reword,
             newMessage,
             executablePath,
             onOutput,
@@ -137,7 +137,7 @@ public sealed class RewriteOps
         CancellationToken cancellationToken = default)
     {
         var message = await new StoredMessageReader(_runner).ReadAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
-        var rewritten = await ReadRewrittenMessagesAsync(repoPath, sha, "reword", cancellationToken).ConfigureAwait(false);
+        var rewritten = await ReadRewrittenMessagesAsync(repoPath, sha, RewriteAction.Reword, cancellationToken).ConfigureAwait(false);
         // Git labels the new message with i18n.commitEncoding, unless the rebase runs as UTF-8.
         // It cannot run as UTF-8 when it must keep the bytes of another message.
         var nonAsciiReason = rewritten is { OwnEncoding: not null, LegacyCommit: { } legacy }
@@ -156,7 +156,7 @@ public sealed class RewriteOps
         return await ExecuteRebaseAsync(
             repoPath,
             sha,
-            "fixup",
+            RewriteAction.Fixup,
             await ReadCommitMessageAsync(repoPath, sha, cancellationToken).ConfigureAwait(false),
             executablePath,
             onOutput,
@@ -173,7 +173,7 @@ public sealed class RewriteOps
         return await ExecuteRebaseAsync(
             repoPath,
             sha,
-            "drop",
+            RewriteAction.Drop,
             await ReadCommitMessageAsync(repoPath, sha, cancellationToken).ConfigureAwait(false),
             executablePath,
             onOutput,
@@ -183,7 +183,7 @@ public sealed class RewriteOps
     private async Task<RewriteOperationResult> ExecuteRebaseAsync(
         string repoPath,
         string sha,
-        string action,
+        RewriteAction action,
         string editorMessage,
         string executablePath,
         Action<string>? onOutput,
@@ -196,7 +196,7 @@ public sealed class RewriteOps
             throw new InvalidOperationException(eligibility.Reason);
         }
 
-        if (action == "fixup" && eligibility.IsRoot)
+        if (action == RewriteAction.Fixup && eligibility.IsRoot)
         {
             throw new InvalidOperationException("Cannot fixup the first commit of the repository.");
         }
@@ -214,7 +214,7 @@ public sealed class RewriteOps
         try
         {
             var headSha = await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            if (action == "reword" && string.Equals(headSha, sha, StringComparison.OrdinalIgnoreCase))
+            if (action == RewriteAction.Reword && string.Equals(headSha, sha, StringComparison.OrdinalIgnoreCase))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var unchanged = CommitMessageRules.IsUnchanged(stored, editorMessage);
@@ -264,7 +264,7 @@ public sealed class RewriteOps
                     arguments.Add($"{sha}^");
                 }
 
-                if (action == "reword" && rewritten is { OwnEncoding: not null, LegacyCommit: null })
+                if (action == RewriteAction.Reword && rewritten is { OwnEncoding: not null, LegacyCommit: null })
                 {
                     arguments.InsertRange(0, ["-c", "i18n.commitEncoding=UTF-8"]);
                 }
@@ -322,24 +322,24 @@ public sealed class RewriteOps
     /// <summary>
     /// Why a history edit of <paramref name="sha"/> would damage another commit message, or null.
     /// </summary>
-    /// <param name="action">The rebase action: reword, fixup or drop.</param>
+    /// <param name="action">The history edit action.</param>
     public async Task<string?> ReadHistoryEditBlockAsync(
         string repoPath,
         string sha,
-        string action,
+        RewriteAction action,
         CancellationToken cancellationToken = default) =>
         (await ReadRewrittenMessagesAsync(repoPath, sha, action, cancellationToken).ConfigureAwait(false)).BlockedReason;
 
     private async Task<RewrittenMessages> ReadRewrittenMessagesAsync(
         string repoPath,
         string sha,
-        string action,
+        RewriteAction action,
         CancellationToken cancellationToken)
     {
         // Only descendants are written again. A merged side branch from before the commit stays.
         var ranges = new List<string[]> { new[] { "--ancestry-path", $"{sha}..HEAD" } };
         // A fixup writes the parent again, with the parent's message.
-        if (action == "fixup")
+        if (action == RewriteAction.Fixup)
         {
             bool parentPublished;
             try

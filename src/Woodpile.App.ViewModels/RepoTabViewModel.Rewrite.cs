@@ -94,7 +94,7 @@ public partial class RepoTabViewModel
     public Task<RewordCheck> ReadRewordCheckAsync(string sha) =>
         new RewriteOps(Session.Runner).ReadRewordCheckAsync(RepoPath, sha);
 
-    public Task<string?> ReadHistoryEditBlockAsync(string sha, string action) =>
+    public Task<string?> ReadHistoryEditBlockAsync(string sha, RewriteAction action) =>
         new RewriteOps(Session.Runner).ReadHistoryEditBlockAsync(RepoPath, sha, action);
 
     public Task<string?> RewordCommitAsync(string sha, string message, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
