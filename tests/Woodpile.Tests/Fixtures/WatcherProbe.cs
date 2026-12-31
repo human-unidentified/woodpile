@@ -9,16 +9,19 @@ namespace Woodpile.Tests.Fixtures;
 // Counts the events of one watcher and records the git commands that it runs.
 internal sealed class WatcherProbe : ICommandLog, IDisposable
 {
-    // Longer than the 300 ms debounce of the watchers.
-    public static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(600);
-
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
 
     // A watcher reports a change when git does not answer within its limit. On a loaded machine the product
     // limit of 1 s is too short, and a test that expects no event then fails.
     private static readonly TimeSpan GitLimit = TimeSpan.FromSeconds(30);
 
+    private const string BarrierPrefix = "woodpile-barrier-";
+
     private readonly ConcurrentQueue<string> _commands = new();
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _barriers = new();
+    private readonly List<string> _barrierFolders = [];
+    private readonly WatcherClock _clock = new();
     private readonly IDisposable _watcher;
     private readonly string _tree;
     private int _events;
@@ -28,9 +31,11 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
     {
         _tree = tree;
         var runner = new GitRunner(repo.Runner.ExecutablePath, this);
+        // Both watchers ignore this folder. It exists first, so only the barrier files raise events in it.
+        var workingBarriers = Directory.CreateDirectory(Path.Combine(tree, ".worktrees")).FullName;
         if (worktreeWatcher)
         {
-            var watcher = new WorktreeWatcher(tree, runner, GitLimit);
+            var watcher = new WorktreeWatcher(tree, runner, GitLimit, _clock);
             watcher.Activity += (_, _) => Interlocked.Increment(ref _events);
             _watcher = watcher;
         }
@@ -38,9 +43,23 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         {
             var commonDir = Path.Combine(repo.RepoPath, ".git");
             var gitDir = tree == repo.RepoPath ? commonDir : Path.Combine(commonDir, "worktrees", Path.GetFileName(tree));
-            var watcher = new RepoWatcher(tree, gitDir, commonDir, runner, GitLimit);
+            var watcher = new RepoWatcher(tree, gitDir, commonDir, runner, GitLimit, _clock);
             watcher.Changed += (_, _) => Interlocked.Increment(ref _events);
             _watcher = watcher;
+        }
+
+        foreach (var field in _watcher.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+        {
+            // The index watcher sees only the index, so it cannot get a barrier file.
+            if (field.GetValue(_watcher) is not FileSystemWatcher { Filter: not "index" } files)
+            {
+                continue;
+            }
+
+            // Added after the handlers of the watcher, so it runs after them.
+            files.Created += OnBarrier;
+            var isWorking = string.Equals(files.Path, Path.GetFullPath(tree), StringComparison.OrdinalIgnoreCase);
+            _barrierFolders.Add(isWorking ? workingBarriers : files.Path);
         }
     }
 
@@ -69,6 +88,8 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
     /// <summary>The commands that the command log shows as errors.</summary>
     public int Errors => Volatile.Read(ref _errors);
 
+    private int Events => Volatile.Read(ref _events);
+
     public void Log(CommandLogEntry entry)
     {
         if (entry.ExitCode != 0 && !entry.IsNormalExit)
@@ -87,7 +108,7 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         while (!_commands.Any(command => command.Contains(text, StringComparison.Ordinal)))
         {
             Assert.True(DateTime.UtcNow < end, $"No \"git {text}\" command ran.");
-            await Task.Delay(20);
+            await Task.Delay(PollInterval);
         }
     }
 
@@ -100,7 +121,7 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
     }
 
     // A real buffer overflow is not repeatable, so this stops the events and reports the error of an overflow.
-    public async Task LoseEventsAsync(Action change)
+    public void LoseEvents(Action change)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var isWorktree = _watcher is WorktreeWatcher;
@@ -108,21 +129,23 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         var files = (FileSystemWatcher)type.GetField(isWorktree ? "_watcher" : "_workingWatcher", flags)!.GetValue(_watcher)!;
         files.EnableRaisingEvents = false;
         change();
-        await Task.Delay(Settle);
         files.EnableRaisingEvents = true;
         type.GetMethod(isWorktree ? "OnError" : "OnWatcherError", flags)!
             .Invoke(_watcher, [files, new ErrorEventArgs(new InternalBufferOverflowException())]);
     }
 
+    /// <summary>Drops the answers of git, as their reuse time does.</summary>
+    public void ExpireAnswers() => _clock.ExpireLongTimers();
+
     public async Task AssertQuietAsync()
     {
-        await Task.Delay(Settle);
-        Assert.Equal(0, Volatile.Read(ref _events));
+        await FlushAsync();
+        Assert.Equal(0, Events);
     }
 
     public async Task SettleAsync()
     {
-        await Task.Delay(Settle);
+        await FlushAsync();
         Interlocked.Exchange(ref _events, 0);
     }
 
@@ -132,25 +155,58 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         Interlocked.Exchange(ref _events, 0);
         change();
         var end = DateTime.UtcNow + Limit;
-        while (Volatile.Read(ref _events) == 0)
+        while (Events == 0)
         {
             Assert.True(DateTime.UtcNow < end, "The watcher did not raise an event.");
-            await Task.Delay(20);
+            await Task.Delay(PollInterval);
         }
 
         await SettleAsync();
     }
 
-    // Repeats the change, so a slow machine or a late watcher does not fail the test.
-    public async Task WaitForEventAsync(Action<int> change, TimeSpan? pause = null)
+    // Repeats the change, because on Linux the watch for a new folder can miss its first file.
+    public async Task WaitForEventAsync(Action<int> change)
     {
         Interlocked.Exchange(ref _events, 0);
-        var end = DateTime.UtcNow + Limit;
-        for (var attempt = 0; Volatile.Read(ref _events) == 0; attempt++)
+        var end = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        for (var attempt = 0; Events == 0; attempt++)
         {
             Assert.True(DateTime.UtcNow < end, "The watcher did not raise an event.");
             change(attempt);
-            await Task.Delay(pause ?? Settle);
+            await FlushAsync();
+            if (Events == 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100));
+            }
+        }
+    }
+
+    // Waits until the watcher handled all earlier file events and finished its checks. The events of one
+    // FileSystemWatcher arrive in order, so they all came before the event of the barrier file.
+    private async Task FlushAsync()
+    {
+        foreach (var folder in _barrierFolders)
+        {
+            // Git and the watcher of the git folder ignore "*.lock".
+            var name = $"{BarrierPrefix}{Guid.NewGuid():N}.lock";
+            var seen = _barriers[name] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            File.WriteAllText(Path.Combine(folder, name), string.Empty);
+            await seen.Task.WaitAsync(Limit);
+        }
+
+        var end = DateTime.UtcNow + Limit;
+        while (!_clock.IsIdle)
+        {
+            Assert.True(DateTime.UtcNow < end, "The watcher did not finish its work.");
+            await Task.Delay(PollInterval);
+        }
+    }
+
+    private void OnBarrier(object sender, FileSystemEventArgs e)
+    {
+        if (_barriers.TryGetValue(Path.GetFileName(e.FullPath), out var seen))
+        {
+            seen.TrySetResult();
         }
     }
 }
