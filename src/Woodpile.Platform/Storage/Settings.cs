@@ -315,6 +315,10 @@ public sealed class Settings
 
         public string DiffViewMode { get; set; } = DefaultDiffViewMode;
 
+        public const string DefaultImageDiffMode = "TwoUp";
+
+        public string ImageDiffMode { get; set; } = DefaultImageDiffMode;
+
         public bool DiffIgnoreLineEndings { get; set; }
 
         public bool DiffIgnoreWhitespace { get; set; }

@@ -133,6 +133,7 @@ public sealed class SettingsStore
         settings.Ui.DiffFontFamily ??= Settings.UiSettings.DefaultDiffFontFamily;
         settings.Ui.DiffFontWeight ??= Settings.UiSettings.DefaultFontWeight;
         settings.Ui.DiffViewMode ??= Settings.UiSettings.DefaultDiffViewMode;
+        settings.Ui.ImageDiffMode ??= Settings.UiSettings.DefaultImageDiffMode;
         settings.Ui.SyntaxMaxFileMegabytes =
             Settings.UiSettings.ClampSyntaxMaxFileMegabytes(settings.Ui.SyntaxMaxFileMegabytes);
         settings.Ui.SyntaxThemeLight ??= Settings.UiSettings.DefaultSyntaxThemeLight;

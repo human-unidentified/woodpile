@@ -45,6 +45,7 @@
                               Images="{Binding $parent[views:DiffPane].Images}"
                               IsCovered="{Binding $parent[views:DiffPane].IsCovered}"
                               Mode="{Binding Mode}"
+                              ImageMode="{Binding ImageMode}"
                               CompactLineHeight="{Binding CompactLineHeight}"
                               DiffTypeface="{Binding Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
                               DiffFontSize="{Binding Font.Size}" />

@@ -5,6 +5,7 @@
 ### Added
 - Image files (PNG, JPEG, GIF, BMP, ICO, WebP) show as pictures in Changes, commit details, comparisons, file history and Browse files: the old and the new version side by side, with their size in pixels and in bytes. A selection of several files shows the pictures of up to 1 MB; an image over 20 MB or 40 megapixels is not previewed.
 - Text selection in the Contents view of Browse files: drag, double and triple click, Shift+click and the keyboard, `Ctrl+A` and `Ctrl+C`, and a context menu with Copy, Copy line, Select all, Find and Blame this line.
+- A changed image that is shown alone also has Swipe and Onion skin modes: a slider moves a line between the two versions or fades the new one over the old one. The chosen mode is saved.
 
 ### Changed
 - In a diff of several files each file starts with a full-width bar with its name. A long path is cut at its start, and the tooltip shows it whole. The bar text is not selectable.
@@ -24,13 +25,9 @@
 - Pull with rebase, rebase and history edits start much faster on a branch with many local commits or merges: the check for files that git would overwrite no longer starts several git processes for each commit.
 - A status bar message no longer stays after you switch to another tab.
 - At the minimum window size the conflict banner shows two files, so the commit details stay visible. With a large UI font the minimum window height grows, up to the height of the screen.
-
-### Fixed
 - The question to skip a step, and the question to abort after a stop, do not open together with the dialog of another command.
 - A failed operation, such as a rejected push, shows the text of git once in the progress sheet.
 - A git command that only asks a question no longer shows as an error in the command log and the log file.
-
-### Fixed
 - Browse files calls the history of a submodule a submodule history, not a file history.
 - The questions of Use ours, Use theirs and Mark resolved do not open together with the dialog of another command.
 

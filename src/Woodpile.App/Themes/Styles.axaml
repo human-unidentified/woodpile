@@ -952,6 +952,16 @@
         <Setter Property="RowSpacing" Value="{StaticResource Space4}" />
         <Setter Property="ColumnSpacing" Value="{StaticResource Space12}" />
     </Style>
+    <Style Selector="controls|ImageOverlay">
+        <Setter Property="LineBrush" Value="{DynamicResource WoodpileAccentTextBrush}" />
+    </Style>
+    <Style Selector="Slider.imageSlider">
+        <Setter Property="Width" Value="240" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.segments">
+        <Setter Property="Spacing" Value="{StaticResource Space2}" />
+    </Style>
     <Style Selector="StackPanel.imageList">
         <Setter Property="Spacing" Value="{StaticResource Space8}" />
     </Style>
