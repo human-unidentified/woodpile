@@ -122,6 +122,12 @@
                            Classes="meta muted"
                            IsVisible="{Binding IsFindVisible}"
                            VerticalAlignment="Center" />
+                <TextBlock Text="{Binding #BlameControl.LayoutErrorText}"
+                           Classes="caption danger"
+                           IsVisible="{Binding #BlameControl.HasLayoutError}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding #BlameControl.LayoutErrorText}" />
             </StackPanel>
         </Border>
 

@@ -29,7 +29,9 @@ public partial class BlameView : UserControl
     private readonly MenuItem _blamePrevious = new() { Header = "Blame previous revision" };
     private readonly MenuItem _showChange = new() { Header = "Show change" };
     private readonly MenuItem _copySha = new() { Header = "Copy SHA" };
+    private readonly MenuItem _copy = new() { Header = "Copy", InputGesture = new KeyGesture(Key.C, Shortcuts.PlatformModifier) };
     private readonly MenuItem _copyLine = new() { Header = "Copy line" };
+    private readonly MenuItem _selectAll = new() { Header = "Select all", InputGesture = new KeyGesture(Key.A, Shortcuts.PlatformModifier) };
 
     public BlameView()
     {
@@ -139,8 +141,15 @@ public partial class BlameView : UserControl
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            TryCloseFind();
-            FocusLines();
+            if (BlameControl.HasSelection)
+            {
+                BlameControl.ClearSelection();
+            }
+            else
+            {
+                TryCloseFind();
+                FocusLines();
+            }
         }
         else if (e.Key == Key.Enter)
         {
@@ -218,7 +227,13 @@ public partial class BlameView : UserControl
             else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.C)
             {
                 e.Handled = true;
-                await CopyAsync(viewModel.CurrentLineText);
+                await CopyAsync(BlameControl.HasSelection ? BlameControl.SelectedText : viewModel.CurrentLineText);
+            }
+            // Avalonia opens the menu for the Menu key itself, but not for Shift+F10.
+            else if (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift && BlameControl.IsFocused)
+            {
+                e.Handled = true;
+                BlameControl.RaiseEvent(new ContextRequestedEventArgs());
             }
         }, "Blame");
     }
@@ -241,8 +256,13 @@ public partial class BlameView : UserControl
         };
         _showChange.Click += async (_, _) => await ShowChangeAsync();
         _copySha.Click += async (_, _) => await CopyAsync(ViewModel?.CurrentCommit?.Sha);
+        _copy.Click += async (_, _) => await CopyAsync(BlameControl.SelectedText);
         _copyLine.Click += async (_, _) => await CopyAsync(ViewModel?.CurrentLineText);
-        var flyout = new MenuFlyout { Items = { _showInHistory, _blamePrevious, _showChange, _copySha, _copyLine } };
+        _selectAll.Click += (_, _) => BlameControl.SelectAll();
+        var flyout = new MenuFlyout
+        {
+            Items = { _showInHistory, _blamePrevious, _showChange, new Separator(), _copy, _copyLine, _copySha, _selectAll },
+        };
         flyout.Opening += (_, _) =>
         {
             var commit = ViewModel?.CurrentCommit;
@@ -252,6 +272,7 @@ public partial class BlameView : UserControl
             _showChange.IsEnabled = committed;
             _copySha.IsEnabled = committed;
             _blamePrevious.IsEnabled = committed && ViewModel!.CanBlamePrevious;
+            _copy.IsEnabled = BlameControl.HasSelection;
             _copyLine.IsEnabled = ViewModel?.CurrentLineText is not null;
         };
         return flyout;
