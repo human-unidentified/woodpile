@@ -12,6 +12,7 @@
 - In Contents, Home and End go to the start and end of the line; Ctrl+Home and Ctrl+End go to the start and end of the file.
 
 ### Fixed
+- History keeps your place when you scroll during the first load. It no longer jumps to HEAD at the end of the load.
 - The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.
 - Blame is off for a submodule in Changes, commit details and file history, where git cannot annotate it.
 - Stash drop puts an entry back when another tool added a stash just before the drop and git removed that one.
