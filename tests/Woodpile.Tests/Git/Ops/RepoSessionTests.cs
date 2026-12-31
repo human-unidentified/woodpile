@@ -100,6 +100,7 @@ public sealed class RepoSessionTests
         var session = await RepoSession.OpenAsync(runner, repo.RepoPath);
         var active = 0;
         var maxActive = 0;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         async Task MutateAsync(string path)
         {
@@ -114,7 +115,7 @@ public sealed class RepoSessionTests
                 try
                 {
                     await new IndexOps(runner).StageAsync(repo.RepoPath, [path], cancellationToken: token);
-                    await Task.Delay(50, token);
+                    await release.Task.WaitAsync(token);
                 }
                 finally
                 {
@@ -123,7 +124,13 @@ public sealed class RepoSessionTests
             });
         }
 
-        await Task.WhenAll(MutateAsync("a.txt"), MutateAsync("b.txt"));
+        var first = MutateAsync("a.txt");
+        var second = MutateAsync("b.txt");
+
+        // A free queue runs the action before the call returns, so only the first one is in.
+        Assert.Equal(1, maxActive);
+        release.SetResult();
+        await Task.WhenAll(first, second);
 
         Assert.Equal(1, maxActive);
         var stageEntries = log.Entries

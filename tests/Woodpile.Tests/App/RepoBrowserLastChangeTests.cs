@@ -46,6 +46,7 @@ public sealed class RepoBrowserLastChangeTests
         using var repo = CreateRepo();
         var old = new TaskCompletionSource<IReadOnlyDictionary<string, LastChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken oldToken = default;
+        var ui = new InlineUiDispatcher();
         using var model = await CreateAsync(repo, true, (_, path, token) =>
         {
             if (path.Length == 0)
@@ -59,7 +60,7 @@ public sealed class RepoBrowserLastChangeTests
                 ["folder/child.txt"] = new("id", new DateOnly(2026, 1, 2), "new subject"),
             };
             return Task.FromResult(result);
-        });
+        }, ui: ui);
         await WaitAsync(() => oldToken.CanBeCanceled && model.HasContentsEntries);
         var oldRows = model.ContentsEntries.ToList();
         model.SelectedRow = model.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "folder");
@@ -74,7 +75,7 @@ public sealed class RepoBrowserLastChangeTests
         {
             ["folder"] = new("old", DateOnly.FromDateTime(DateTime.UtcNow), "old subject"),
         });
-        await Task.Yield();
+        await ui.WaitForObservedAsync();
         var row = Assert.Single(model.ContentsEntries);
         Assert.Contains("new subject", row.LastChange);
         Assert.DoesNotContain("old subject", row.LastChange);
@@ -100,6 +101,7 @@ public sealed class RepoBrowserLastChangeTests
         var old = new TaskCompletionSource<IReadOnlyDictionary<string, LastChange>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
         CancellationToken oldToken = default;
+        var ui = new InlineUiDispatcher();
         using var model = await CreateAsync(repo, true, (_, _, token) =>
         {
             if (Interlocked.Increment(ref calls) == 1)
@@ -114,14 +116,14 @@ public sealed class RepoBrowserLastChangeTests
                 ["folder"] = change,
                 ["root.txt"] = change,
             });
-        });
+        }, ui: ui);
         await WaitAsync(() => oldToken.CanBeCanceled);
         await model.SelectReferenceAsync(BrowserReference.Named("refs/heads/alternate"));
         await WaitAsync(() => model.ContentsEntries.Count == 2 &&
             model.ContentsEntries.All(row => row.LastChange.StartsWith("fresh", StringComparison.Ordinal)));
         Assert.True(oldToken.IsCancellationRequested);
         old.SetException(new IOException("old error"));
-        await Task.Yield();
+        await ui.WaitForObservedAsync();
         Assert.False(model.HasContentsNotice);
     }
 
@@ -309,10 +311,11 @@ public sealed class RepoBrowserLastChangeTests
     private static async Task<RepoBrowserViewModel> CreateAsync(
         TempRepo repo, bool supported,
         Func<string, string, CancellationToken, Task<IReadOnlyDictionary<string, LastChange>>> read,
-        Action<Exception>? report = null)
+        Action<Exception>? report = null,
+        InlineUiDispatcher? ui = null)
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
-        var ui = new InlineUiDispatcher();
+        ui ??= new InlineUiDispatcher();
         var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var dependencies = new RepoBrowserDependencies(ui, syntax, new DiffDisplayViewModel(), SupportsLastModified: supported);
         var model = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "test", "main",

@@ -153,10 +153,12 @@ public sealed class SyntaxServiceFileTests
         var fileLoad = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 4, default);
         var fileCall = await _loader.NextCallAsync();
         var diff = Attach("b.cs");
+        var invokes = _ui.ResultInvokes;
         diff.Show(0, 0);
         _ui.Timers[0].Tick();
 
-        Assert.False(await _loader.Started.WaitAsync(TimeSpan.FromMilliseconds(200)));
+        // A run that has the worker asks the UI thread for its file before the call above returns.
+        Assert.Equal(invokes, _ui.ResultInvokes);
         Assert.Single(_loader.Calls);
 
         fileCall.Complete(lines: 4);

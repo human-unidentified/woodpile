@@ -67,13 +67,16 @@ public sealed class SyntaxServiceTests
 
         // The view shows the new diff in place of the old one.
         var newer = Attach("new.cs");
+        var invokes = _ui.ResultInvokes;
         old.Hide();
         newer.Show(0, 0);
         Assert.True(first.Token.IsCancellationRequested);
         _ui.Timers[0].Tick();
 
-        // The first load is still in its parse. One worker: the second one waits.
-        Assert.False(await _loader.Started.WaitAsync(TimeSpan.FromMilliseconds(200)));
+        // The first load is still in its parse. One worker: the second one waits. A run that has the worker
+        // asks the UI thread for its file before the call above returns.
+        Assert.Equal(invokes, _ui.ResultInvokes);
+        Assert.Single(_loader.Calls);
 
         first.Complete();
         var second = await _loader.NextCallAsync();

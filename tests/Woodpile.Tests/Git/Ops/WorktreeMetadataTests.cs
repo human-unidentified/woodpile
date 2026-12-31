@@ -212,8 +212,10 @@ public sealed class WorktreeMetadataTests
         try
         {
             using var cancellation = new CancellationTokenSource();
+            var busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            operations.MetadataLockBusy = () => busy.TrySetResult();
             var pending = operations.UpdateStatusAsync(repo.RepoPath, "running tests", cancellation.Token);
-            await Task.Delay(200);
+            await busy.Task.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.False(pending.IsCompleted);
             cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);

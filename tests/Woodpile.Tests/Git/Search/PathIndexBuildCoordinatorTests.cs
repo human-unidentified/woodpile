@@ -55,19 +55,35 @@ public sealed class PathIndexBuildCoordinatorTests
     }
 
     [Fact]
-    public async Task GetOrLoad_TwoCallers_LoadOnce()
+    public void GetOrLoad_TwoCallers_LoadOnce()
     {
         var loads = 0;
+        using var canFinish = new ManualResetEventSlim();
         var coordinator = new PathIndexBuildCoordinator(_ =>
         {
             Interlocked.Increment(ref loads);
-            Thread.Sleep(100);
+            canFinish.Wait(TimeSpan.FromSeconds(30));
             return new PathIndex();
         }, ProcessPriorityClass.Normal);
+        var indexes = new PathIndex[2];
+        var callers = Enumerable.Range(0, indexes.Length)
+            .Select(caller => new Thread(() => indexes[caller] = coordinator.GetOrLoad(CommonDir, CachePath)))
+            .ToArray();
+        foreach (var caller in callers)
+        {
+            caller.Start();
+        }
 
-        var indexes = await Task.WhenAll(
-            Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath)),
-            Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath)));
+        // One caller waits in the load, and the other one waits for it.
+        Assert.True(SpinWait.SpinUntil(
+            () => Volatile.Read(ref loads) > 0
+                && callers.All(caller => caller.ThreadState.HasFlag(System.Threading.ThreadState.WaitSleepJoin)),
+            TimeSpan.FromSeconds(30)));
+        canFinish.Set();
+        foreach (var caller in callers)
+        {
+            caller.Join();
+        }
 
         Assert.Same(indexes[0], indexes[1]);
         Assert.Equal(1, loads);

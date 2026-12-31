@@ -544,12 +544,14 @@ public sealed class RepoBrowserViewModelTests
         }
 
         Assert.False(host.HasSubscribers);
-        await Task.Delay(10);
-        for (var attempt = 0; attempt < 3; attempt++)
+        // A call that ends late can hold a model for a moment.
+        await WaitUntilAsync(() =>
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
-        }
+            GC.Collect();
+            return references.All(reference => !reference.IsAlive);
+        });
 
         Assert.True(cache.Count > 0);
         Assert.All(references, reference => Assert.False(reference.IsAlive));
