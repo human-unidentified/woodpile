@@ -15,6 +15,10 @@ The repository is public. These rules cover files, commit messages, branch names
 ## Build and verify
 
 - `dotnet build Woodpile.sln` — must be warning-free (`TreatWarningsAsErrors` is on). Do not hide warnings with `#pragma` or `NoWarn`.
+  - The build also checks code style and unused code: usings, locals, assigned values, parameters and private members. `.editorconfig` has the list of rules. `dotnet format whitespace Woodpile.sln` fixes the formatting.
+  - Name a parameter `_` (or `_1`, `_2`) if only a delegate or an event needs it.
+  - A XAML event handler whose second parameter is not an `EventArgs` type must be `internal`. The analyzer does not see its use in the XAML.
+  - XML documentation is not required.
 - `dotnet test Woodpile.sln` — must pass. Run it before you push.
 - `.\build.cmd` — Native AOT publish for `win-x64` into `output\win-x64\` (no trim/AOT warnings). `.\build.cmd win-arm64` needs the C++ ARM64 build tools.
 - `dotnet run --project src/Woodpile.App` — run the app.
