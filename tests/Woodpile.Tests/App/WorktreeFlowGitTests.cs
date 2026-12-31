@@ -524,8 +524,28 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
         await _main.Worktree.ShowDiffAgainstBaseAsync(_tab, Item());
 
-        var request = Assert.IsType<DiffPreviewDialogRequest>(Assert.Single(_dialogs.Shown));
+        var request = Assert.IsType<DiffWindowDialogRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal(("Worktree branch diff", "main...feature · 1 file"), (request.Title, request.Header));
+    });
+
+    [Fact]
+    public Task DiffAgainstBase_WithWhitespaceHidden_CountsTheHiddenFiles() => UiThread.Run(async () =>
+    {
+        _repo.WriteFile("spaces.txt", "one\n");
+        _repo.Commit("Base");
+        AddWorktree();
+        File.WriteAllText(Path.Combine(WorktreePath, "spaces.txt"), "    one\n");
+        _repo.Run("-C", WorktreePath, "add", "spaces.txt");
+        _repo.Run("-C", WorktreePath, "commit", "--quiet", "-m", "Indent");
+        await OpenAsync();
+        _main.Diff.IgnoreWhitespaceChanges = true;
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Worktree.ShowDiffAgainstBaseAsync(_tab, Item());
+
+        var request = Assert.IsType<DiffWindowDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal("main...feature · 1 file", request.Header);
+        Assert.Equal("Only whitespace changes. They are hidden.", request.Diff.HiddenNotice);
     });
 
     // A tab loads its file list in the background and puts that in the status bar at any time.

@@ -9,6 +9,7 @@
 - The diff headers of commit details and Changes have a `Blame` button. Blame shows the files of the commit or of Changes in a list next to the lines, so you can move between them without closing it. In Changes, Blame of a deleted file shows the version from HEAD.
 
 ### Changed
+- The Stash diff and worktree diff windows use the diff settings of the main window: Inline or Side by side, the whitespace options, the compact line height and the diff font. You can change them in the window.
 - In a diff of several files each file starts with a full-width bar with its name. A long path is cut at its start, and the tooltip shows it whole. The bar text is not selectable.
 - While you scroll such a diff, the bar of the file at the top stays there until the bar of the next file pushes it out. Page Up and Page Down, the search and the arrow keys do not leave a line under it.
 - In Contents, Home and End go to the start and end of the line; Ctrl+Home and Ctrl+End go to the start and end of the file.

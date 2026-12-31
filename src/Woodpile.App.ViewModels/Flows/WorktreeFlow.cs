@@ -2,7 +2,6 @@ using System.Globalization;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
-using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Text;
@@ -307,19 +306,28 @@ public sealed class WorktreeFlow(
     {
         try
         {
-            Task<IReadOnlyList<DiffFile>> ReadAsync(int? maxFileBytes) => new WorktreeOps(tab.Session.Runner)
-                .ReadBranchDiffAsync(tab.RepoPath, baseBranch, branchName, maxFileBytes);
-            IReadOnlyList<DiffLine> Lines(IReadOnlyList<DiffFile> diff) => tab.PreviewDiff(diff, "No differences against base.");
+            IReadOnlyList<DiffFile> files = [];
+            async Task<IReadOnlyList<DiffFile>> ReadAsync(DiffWhitespace whitespace, int? maxFileBytes, CancellationToken token)
+            {
+                var read = await new WorktreeOps(tab.Session.Runner)
+                    .ReadBranchDiffAsync(tab.RepoPath, baseBranch, branchName, maxFileBytes, whitespace, token);
+                // Only the exact diff names all the files, for the count in the header.
+                if (whitespace == DiffWhitespace.Exact)
+                {
+                    files = read;
+                }
 
-            var files = await ReadAsync(DiffParser.MaxFileDiffBytes);
+                return read;
+            }
+
+            using var diff = new DiffPreviewViewModel(main.Diff, tab, ReadAsync, "No differences against base.");
+            await diff.LoadAsync();
             var count = files.Count == 1 ? "1 file" : $"{files.Count} files";
             // The read stops at a file that is too large, so more files can follow it.
             var atLeast = files.Any(file => file.IsTooLarge) ? "at least " : string.Empty;
             var header = $"{baseBranch}...{branchName} · {atLeast}{count}";
-            var lines = Lines(files);
             main.BeginDialog(tab);
-            await dialogs.ShowDiffPreviewAsync(
-                new DiffPreviewDialogRequest(title, header, lines, async () => Lines(await ReadAsync(null))));
+            await dialogs.ShowDiffWindowAsync(new DiffWindowDialogRequest(title, header, diff));
         }
         catch (GitException exception)
         {

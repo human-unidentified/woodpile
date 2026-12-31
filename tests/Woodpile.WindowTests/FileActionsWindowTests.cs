@@ -635,6 +635,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) => throw new NotSupportedException();
 
+        public Task ShowDiffWindowAsync(DiffWindowDialogRequest request) => throw new NotSupportedException();
+
         public Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request) => throw new NotSupportedException();
 
         public Task<bool> ConfirmAsync(ConfirmRequest request)

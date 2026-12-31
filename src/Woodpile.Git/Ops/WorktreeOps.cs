@@ -428,12 +428,13 @@ public sealed class WorktreeOps
         string baseBranch,
         string branchName,
         int? maxFileBytes = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default)
     {
         return await new DiffParser(_runner).ReadFilesAsync(
             repoPath,
-            ["diff", .. DiffArgs.Patch, "-M", $"{baseBranch}...{branchName}"],
-            DiffWhitespace.Exact,
+            ["diff", .. DiffArgs.Patch, .. DiffArgs.Whitespace(whitespace), "-M", $"{baseBranch}...{branchName}"],
+            whitespace,
             maxFileBytes,
             cancellationToken).ConfigureAwait(false);
     }

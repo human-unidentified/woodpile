@@ -102,9 +102,9 @@ public sealed class StashFlowGitTests : IDisposable
 
         await _main.Stashes.ShowDiffAsync(_tab, entry);
 
-        var request = Assert.IsType<DiffPreviewDialogRequest>(Assert.Single(_dialogs.Shown));
+        var request = Assert.IsType<DiffWindowDialogRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal(("Stash diff", entry.Display), (request.Title, request.Header));
-        Assert.Contains(request.Lines, line => line.Text.Contains("changed", StringComparison.Ordinal));
+        Assert.Contains(request.Diff.Lines!, line => line.Text.Contains("changed", StringComparison.Ordinal));
         Assert.Contains("stash@{0}", _repo.Run("stash", "list").StandardOutput, StringComparison.Ordinal);
         Assert.Equal(settings, ReadSettings());
     });
@@ -120,9 +120,73 @@ public sealed class StashFlowGitTests : IDisposable
 
         await _main.Stashes.ShowDiffAsync(_tab, entry);
 
-        var request = Assert.IsType<DiffPreviewDialogRequest>(Assert.Single(_dialogs.Shown));
-        Assert.Contains(request.Lines, LargeDiffState.IsLargeLine);
-        Assert.Contains(await request.ShowAnyway!(), line => line.Kind == DiffLineKind.Added);
+        var diff = Assert.IsType<DiffWindowDialogRequest>(Assert.Single(_dialogs.Shown)).Diff;
+        Assert.Contains(diff.Lines!, LargeDiffState.IsLargeLine);
+        var reloads = 0;
+        diff.ReloadRequested += () => reloads++;
+        diff.LargeDiff.ShowAnywayCommand.Execute(null);
+        await diff.LoadAsync();
+        Assert.Equal(1, reloads);
+        Assert.Contains(diff.Lines!, line => line.Kind == DiffLineKind.Added);
+    });
+
+    [Fact]
+    public Task ShowDiff_FollowsTheWhitespaceOptions() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _repo.WriteFile("b.txt", "one\ntwo\n");
+        _repo.Commit("Add b");
+        _repo.WriteFile("a.txt", "changed");
+        _repo.WriteFile("b.txt", "one\n    two\n");
+        await _tab.CreateStashAsync("Spaces", includeUntracked: false, onOutput: null, CancellationToken.None);
+        var entry = new StashItem(Assert.Single(await new StashOps(_tab.Session.Runner).ListAsync(_tab.RepoPath)));
+        _main.Diff.IgnoreWhitespaceChanges = true;
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Stashes.ShowDiffAsync(_tab, entry);
+
+        var diff = Assert.IsType<DiffWindowDialogRequest>(Assert.Single(_dialogs.Shown)).Diff;
+        Assert.Equal("Some files have only whitespace changes. They are hidden.", diff.HiddenNotice);
+        Assert.Contains(diff.Lines!, line => line is { Kind: DiffLineKind.FileHeader, Text: "b.txt" });
+        Assert.DoesNotContain(diff.Lines!, line => line.Text == "    two");
+    });
+
+    [Fact]
+    public Task ShowDiff_ReadsAgainWhenAWhitespaceOptionChanges() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _repo.WriteFile("a.txt", "one\ntwo\n");
+        _repo.Commit("Lines");
+        _repo.WriteFile("a.txt", "one\n    two\n");
+        await _tab.CreateStashAsync("Spaces", includeUntracked: false, onOutput: null, CancellationToken.None);
+        var entry = new StashItem(Assert.Single(await new StashOps(_tab.Session.Runner).ListAsync(_tab.RepoPath)));
+        var reloads = 0;
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Stashes.ShowDiffAsync(_tab, entry);
+        var diff = Assert.IsType<DiffWindowDialogRequest>(Assert.Single(_dialogs.Shown)).Diff;
+        diff.ReloadRequested += () => reloads++;
+        _main.Diff.IgnoreWhitespaceChanges = true;
+
+        // The window is closed, so the diff no longer follows the options.
+        Assert.Equal(0, reloads);
+
+        using var open = new DiffPreviewViewModel(
+            _main.Diff,
+            _tab,
+            (whitespace, maxFileBytes, token) => new StashOps(_tab.Session.Runner)
+                .ReadDiffAsync(_tab.RepoPath, entry.Sha, maxFileBytes, whitespace, token),
+            "No changes.");
+        await open.LoadAsync();
+        Assert.Equal("Only whitespace changes. They are hidden.", open.HiddenNotice);
+        open.ReloadRequested += () => reloads++;
+
+        _main.Diff.ShowHiddenChanges();
+        await open.LoadAsync();
+
+        Assert.Equal(1, reloads);
+        Assert.Null(open.HiddenNotice);
+        Assert.Contains(open.Lines!, line => line is { Kind: DiffLineKind.Added, Text: "    two" });
     });
 
     [Fact]
