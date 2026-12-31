@@ -17,8 +17,10 @@ public sealed class HardResetOps
     }
 
     /// <summary>What a hard reset to <paramref name="commit"/> destroys. Changes nothing.</summary>
-    public Task<ResetScan> ScanAsync(string commit, CancellationToken cancellationToken = default) =>
-        new ResetCollisionReader(_session.Runner).ReadAsync(_session.RepoPath, commit, cancellationToken);
+    public async Task<ResetScan> ScanAsync(string commit, CancellationToken cancellationToken = default) =>
+        await new HiddenEditCheck(_session.Runner).ReadResetRefusalAsync(_session.RepoPath, cancellationToken).ConfigureAwait(false) is { } hidden
+            ? new ResetScan([], hidden)
+            : await new ResetCollisionReader(_session.Runner).ReadAsync(_session.RepoPath, commit, cancellationToken).ConfigureAwait(false);
 
     /// <summary>The changes of the status that a hard reset to <paramref name="commit"/> discards.</summary>
     public async Task<IReadOnlyList<FileChange>> ReadLostChangesAsync(string commit, CancellationToken cancellationToken = default)
@@ -62,6 +64,7 @@ public sealed class HardResetOps
     /// <param name="confirmed">The files of the scan that the question showed. With other files now, nothing changes.</param>
     public async Task ResetAsync(string commit, IReadOnlyList<string> confirmed, CancellationToken cancellationToken = default)
     {
+        await new HiddenEditCheck(_session.Runner).ForHardResetAsync(_session.RepoPath, cancellationToken).ConfigureAwait(false);
         var scan = await ScanAsync(commit, cancellationToken).ConfigureAwait(false);
         if (scan.Refusal is not null)
         {

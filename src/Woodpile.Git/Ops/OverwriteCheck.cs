@@ -159,14 +159,15 @@ internal sealed class OverwriteCheck
         }
     }
 
-    public async Task ForAbortAsync(string repoPath, RepoState state, CancellationToken cancellationToken)
+    /// <returns>The commit that an abort goes back to, or null when it moves nothing.</returns>
+    public async Task<string?> ReadAbortTargetAsync(string repoPath, RepoState state, CancellationToken cancellationToken)
     {
         if (state == RepoState.ApplyingPatches && !await AmAbortRewindsAsync(repoPath, cancellationToken).ConfigureAwait(false))
         {
-            return;
+            return null;
         }
 
-        // The commit that the abort goes back to. Without such a file it is HEAD.
+        // Without such a file it is HEAD.
         string[] names = state switch
         {
             RepoState.Rebasing => ["rebase-merge/orig-head", "rebase-apply/orig-head"],
@@ -185,7 +186,12 @@ internal sealed class OverwriteCheck
             }
         }
 
-        if (await ResolveAsync(repoPath, target, cancellationToken).ConfigureAwait(false) is { } commit)
+        return await ResolveAsync(repoPath, target, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ForAbortAsync(string repoPath, RepoState state, CancellationToken cancellationToken)
+    {
+        if (await ReadAbortTargetAsync(repoPath, state, cancellationToken).ConfigureAwait(false) is { } commit)
         {
             var written = await ReadMissingInIndexAsync(repoPath, commit, cancellationToken).ConfigureAwait(false);
             if (state == RepoState.Rebasing)

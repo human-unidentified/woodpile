@@ -1,10 +1,11 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
 
 /// <summary>
 /// Stops a command that loses the changes of a file marked assume-unchanged. git does not show them and no stash
-/// saves them, but "git stash", "git reset --hard" and a merge that changes the file write over them.
+/// saves them, but "git stash", "git reset --hard", "git rebase --abort" and a merge that changes the file write over them.
 /// git keeps a skip-worktree file, and an autostash keeps both kinds.
 /// </summary>
 internal sealed class HiddenEditCheck
@@ -20,13 +21,33 @@ internal sealed class HiddenEditCheck
         _runner = runner;
     }
 
-    public async Task ForStashAsync(string repoPath, CancellationToken cancellationToken)
+    /// <summary>For a hard reset, and for a stash, which does one.</summary>
+    public async Task ForHardResetAsync(string repoPath, CancellationToken cancellationToken)
     {
         if (await ReadResetRefusalAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
             throw new InvalidOperationException(refusal);
         }
     }
+
+    public async Task ForAbortAsync(string repoPath, RepoState state, CancellationToken cancellationToken)
+    {
+        if (state == RepoState.Rebasing)
+        {
+            await ForHardResetAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        }
+        else if (await new OverwriteCheck(_runner).ReadAbortTargetAsync(repoPath, state, cancellationToken).ConfigureAwait(false) is { } target)
+        {
+            // "git am --abort" first resets to HEAD, then goes back to ORIG_HEAD.
+            string[] commits = state == RepoState.ApplyingPatches ? ["HEAD", target] : [target];
+            await ForMergeResetAsync(repoPath, commits, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public Task ForSkipAsync(string repoPath, RepoState state, CancellationToken cancellationToken) =>
+        state == RepoState.Rebasing
+            ? ForHardResetAsync(repoPath, cancellationToken)
+            : ForMergeResetAsync(repoPath, ["HEAD"], cancellationToken);
 
     /// <returns>Why a stash or a hard reset cannot run now, or null.</returns>
     public async Task<string?> ReadResetRefusalAsync(string repoPath, CancellationToken cancellationToken)
@@ -46,6 +67,36 @@ internal sealed class HiddenEditCheck
 
         var written = await ReadWrittenAsync(repoPath, revision, marked, cancellationToken).ConfigureAwait(false);
         if (await ReadRefusalAsync(repoPath, written, cancellationToken).ConfigureAwait(false) is { } refusal)
+        {
+            throw new InvalidOperationException(refusal);
+        }
+    }
+
+    // "git reset --merge" keeps a marked file that it does not write. For one that it writes, git refuses and does not
+    // say how to go on.
+    private async Task ForMergeResetAsync(string repoPath, string[] commits, CancellationToken cancellationToken)
+    {
+        var marked = await ReadMarkedAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (marked.Count == 0)
+        {
+            return;
+        }
+
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var commit in commits)
+        {
+            // "git am" can run on a branch with no commits.
+            var diff = await RunAsync(
+                repoPath,
+                ["diff-index", "--cached", "--no-renames", "--name-only", "-z", commit, "--"],
+                null,
+                cancellationToken,
+                throwOnError: false).ConfigureAwait(false);
+            written.UnionWith(diff.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        var lost = marked.Where(entry => written.Contains(entry.Path)).ToList();
+        if (await ReadRefusalAsync(repoPath, lost, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
             throw new InvalidOperationException(refusal);
         }

@@ -48,7 +48,7 @@ public sealed class StashOps
         }
 
         await new StashLossCheck(_runner).ForStashAsync(repoPath, includeUntracked, autostash: false, cancellationToken).ConfigureAwait(false);
-        await new HiddenEditCheck(_runner).ForStashAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        await new HiddenEditCheck(_runner).ForHardResetAsync(repoPath, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
             arguments,
