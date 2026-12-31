@@ -46,7 +46,7 @@ public sealed class DiscardHiddenChangesWindowTests(HeadlessApp app)
 
             var question = await driver.WaitForDialogAsync<ConfirmDialog>();
 
-            Assert.Equal(expected, Texts(question).Any(text => text.EndsWith("\n" + DiscardQuestion.HiddenChangesLine)));
+            Assert.Equal(expected, Texts(question).Any(text => text.EndsWith("\n" + DiscardQuestion.HiddenChangesLine, StringComparison.Ordinal)));
             WindowDriver.Press(question, PhysicalKey.Escape);
             await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
         });
@@ -70,8 +70,8 @@ public sealed class DiscardHiddenChangesWindowTests(HeadlessApp app)
             var question = await driver.WaitForDialogAsync<ConfirmDialog>();
 
             var texts = Texts(question);
-            Assert.Contains(texts, text => text.EndsWith("but not the whitespace changes."));
-            Assert.Contains(texts, text => text.EndsWith("\n" + DiscardQuestion.HiddenChangesLine));
+            Assert.Contains(texts, text => text.EndsWith("but not the whitespace changes.", StringComparison.Ordinal));
+            Assert.Contains(texts, text => text.EndsWith("\n" + DiscardQuestion.HiddenChangesLine, StringComparison.Ordinal));
             WindowDriver.Press(question, PhysicalKey.Escape);
             await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
         });

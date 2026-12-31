@@ -300,10 +300,7 @@ public sealed class SyntaxService(
         }
         catch (Exception exception)
         {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (token.IsCancellationRequested)
             {

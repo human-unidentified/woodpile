@@ -97,7 +97,7 @@ public sealed class CloseWindowTests(HeadlessApp app)
                 }
 
                 var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
-                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.EndsWith("they do not run.") == true);
+                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.EndsWith("they do not run.", StringComparison.Ordinal) == true);
                 Confirm(dialog);
 
                 await driver.WaitForAsync(() => wholeWindow ? closed : driver.ViewModel.Tabs.Count == 0);

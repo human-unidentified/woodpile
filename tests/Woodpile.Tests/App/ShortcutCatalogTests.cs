@@ -61,7 +61,7 @@ public sealed class ShortcutCatalogTests
     public void EveryCommand_HasOneHandlerCase()
     {
         var wrong = Enum.GetValues<ShortcutCommand>()
-            .Where(command => Regex.Matches(ShortcutsSource, $@"\bcase ShortcutCommand\.{command}\b").Count != 1)
+            .Where(command => Regex.Count(ShortcutsSource, $@"\bcase ShortcutCommand\.{command}\b") != 1)
             .Select(command => command.ToString())
             .ToList();
 

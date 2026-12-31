@@ -19,10 +19,7 @@ internal sealed class ManualTimeProvider : TimeProvider
 
     public void Advance(TimeSpan time)
     {
-        if (time < TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(time));
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero);
 
         lock (_gate)
         {
