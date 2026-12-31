@@ -142,6 +142,7 @@ Add this paragraph to the `AGENTS.md` or `CLAUDE.md` of your project:
 Apart from the Git operations that you start, Woodpile writes only this into your repositories:
 
 - backup refs `refs/woodpile/backup/*` before a history edit and before a discard of tracked edits;
+- a `woodpile-discard-*` copy of the file in the Git folder during a discard of a hunk or lines; it stays only when the discard does not finish, and the status bar then shows it;
 - `woodpile.json` in the Git folder of a worktree, and the branch description in the Git config, for worktree labels;
 - a `/.worktrees/` line in `.git/info/exclude` when you create a worktree in the default location;
 - Git settings and a commit-graph when you accept a fix from the repository health checks.

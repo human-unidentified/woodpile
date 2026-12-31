@@ -172,7 +172,7 @@ public sealed class PartialDiscardFailureGitTests : IDisposable
     public void GitLeftNoFile_PutsTheFileBackWithItsMode()
     {
         SetMode(FullPath);
-        var copy = WorktreeFileCopy.Create(FullPath, Path.Combine(_root, ".git"));
+        using var copy = WorktreeFileCopy.Create(FullPath, Path.Combine(_root, ".git"));
         File.SetAttributes(FullPath, FileAttributes.Normal);
         File.Delete(FullPath);
 
@@ -200,7 +200,7 @@ public sealed class PartialDiscardFailureGitTests : IDisposable
             File.CreateSymbolicLink(path, "target.txt");
         }
 
-        var copy = WorktreeFileCopy.Create(path, Path.Combine(_root, ".git"));
+        using var copy = WorktreeFileCopy.Create(path, Path.Combine(_root, ".git"));
         File.Delete(path);
         if (replacedByALink)
         {
@@ -262,6 +262,10 @@ public sealed class PartialDiscardFailureGitTests : IDisposable
         Assert.True(Path.IsPathFullyQualified(named));
         Assert.Equal(Edited, File.ReadAllText(named));
         Assert.Equal(Path.GetFileName(Path.GetDirectoryName(copy)), Path.GetFileName(Path.GetDirectoryName(named)));
+        if (gitFolder == ".git")
+        {
+            Assert.Equal(Name, Assert.Single(DiscardCopyOps.Read(Path.Combine(_repo.RepoPath, gitFolder))).RelativePath);
+        }
     }
 
     private async Task<DiffFile> ReadDiffAsync() =>

@@ -87,6 +87,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<RewriteBackupsDialogResult?> ShowRewriteBackupsAsync(RewriteBackupsDialogRequest request) =>
         new RewriteBackupsDialog(request).ShowDialog<RewriteBackupsDialogResult?>(Owner);
 
+    public Task<DiscardCopiesDialogResult?> ShowDiscardCopiesAsync(DiscardCopiesDialogRequest request) =>
+        new DiscardCopiesDialog(request).ShowDialog<DiscardCopiesDialogResult?>(Owner);
+
     public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         new CommitMessageDialog(request).ShowDialog<string?>(Owner);
 

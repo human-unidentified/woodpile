@@ -124,6 +124,28 @@ public sealed class DiffParser
         return Parse(result.StandardOutput, whitespace);
     }
 
+    /// <summary>Compares two files on disk. It runs no diff program of the repository.</summary>
+    public async Task<IReadOnlyList<DiffFile>> ReadFileDiffAsync(
+        string repoPath,
+        string oldPath,
+        string newPath,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["diff", "--no-index", "--no-ext-diff", "--no-textconv", ..DiffArgs.Patch, "--", oldPath, newPath],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        // 1 means that the files differ.
+        if (result.ExitCode is not (0 or 1))
+        {
+            throw new InvalidOperationException($"Git could not compare the files.\n{result.StandardError}");
+        }
+
+        return Parse(result.StandardOutput, DiffWhitespace.Exact);
+    }
+
     public async Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(
         string repoPath,
         string sha,

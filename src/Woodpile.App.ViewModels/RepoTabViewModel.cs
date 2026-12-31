@@ -123,6 +123,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             }
         };
         Health = new HealthViewModel(session, fileLog, ExecuteAndRefreshAsync);
+        DiscardCopies = new DiscardCopiesViewModel(session.GitDir);
         CommitDetails = new CommitDetailsViewModel(
             session,
             ui,
