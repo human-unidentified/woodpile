@@ -20,9 +20,7 @@ internal static class FileSystemIdentity
     private const int FileFlagBackupSemantics = 0x02000000;
     private const int FileFlagOpenReparsePoint = 0x00200000;
 
-    private const int AtFdCwd = -100;
     private const int AtEmptyPath = 0x1000;
-    private const int AtSymlinkNoFollow = 0x100;
     private const uint StatxBasicStats = 0x07ff;
     private const int ModeTypeMask = 0xF000;
     private const int ModeRegular = 0x8000;
