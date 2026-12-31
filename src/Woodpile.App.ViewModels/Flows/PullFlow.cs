@@ -182,6 +182,12 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             detail += "\n\nA rebase does not make again the changes that only a merge commit has.";
         }
 
+        // The pull after this question turns the setting off.
+        if (loss.UpdateRefs)
+        {
+            detail += "\n\nOther branches are not moved, although rebase.updateRefs is on.";
+        }
+
         return new ConfirmRequest(
             "Rebase removes commits",
             $"{loss.Upstream} does not have the changes of {(count == 1 ? "1 commit" : $"{count} commits")} of your branch.",
@@ -234,6 +240,12 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             }
 
             tab.Progress.Dismiss();
+            if (!ReferenceEquals(main.ActiveTab, tab))
+            {
+                main.StatusMessage = $"The pull of {tab.Title} stopped, because the rebase would remove commits. Pull again to see them.";
+                return false;
+            }
+
             main.BeginDialog(tab);
             if (!await dialogs.ConfirmAsync(LossQuestion(loss)))
             {

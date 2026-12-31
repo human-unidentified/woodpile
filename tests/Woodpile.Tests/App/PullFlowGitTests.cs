@@ -383,6 +383,49 @@ public sealed class PullFlowGitTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "c.txt")));
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task PullRebase_LossQuestion_SaysThatNoOtherBranchMoves_OnlyWithUpdateRefs(bool updateRefs) => UiThread.Run(async () =>
+    {
+        _repo.Run("config", "rebase.updateRefs", updateRefs ? "true" : "false");
+        RewrittenUpstream.Create(_repo, _other, dropSecond: true, fetch: false);
+        _repo.Branch("stacked");
+        var stacked = Head(_repo);
+        RewrittenUpstream.Commit(_repo, "d");
+        await OpenRebaseAsync();
+        _dialogs.Answer(true);
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        var question = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(updateRefs, question.Detail!.Contains("Other branches are not moved", StringComparison.Ordinal));
+        Assert.Null(_tab.Progress.Error);
+        Assert.Equal(stacked, _repo.Run("rev-parse", "stacked").StandardOutput.Trim());
+    });
+
+    [Fact]
+    public Task PullRebase_TabLeftBeforeTheLossQuestion_SaysWhyThePullStopped() => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other, dropSecond: true, fetch: false);
+        await OpenRebaseAsync();
+        var head = Head(_repo);
+        _tab.Progress.PropertyChanged += (_, _) =>
+        {
+            if (_tab.Progress.IsVisible)
+            {
+                _main.ActiveTab = null;
+            }
+        };
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.Empty(_dialogs.Shown);
+        Assert.Equal(head, Head(_repo));
+        Assert.Contains("would remove commits", _main.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains(_tab.Title, _main.StatusMessage, StringComparison.Ordinal);
+    });
+
     [Fact]
     public Task FailedRewriteCheck_DoesNotStopThePull() => UiThread.Run(async () =>
     {

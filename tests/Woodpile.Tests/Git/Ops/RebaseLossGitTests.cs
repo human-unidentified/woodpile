@@ -35,28 +35,96 @@ public sealed class RebaseLossGitTests : IDisposable
         Assert.Equal(("origin/main", "Add b"), (loss?.Upstream, Assert.Single(loss!.Commits).Subject));
     }
 
+    // Another ref can move with the pull, so it does not keep the commit for sure.
     [Theory]
     [InlineData("branch", "kept")]
     [InlineData("tag", "kept")]
     [InlineData("update-ref", "refs/remotes/origin/kept", "HEAD")]
-    public async Task RemovedCommitThatAnotherRefHas_IsNoLoss(params string[] keep)
+    public async Task RemovedCommitThatAnotherRefHas_IsALoss(params string[] keep)
     {
         Push("a", "b");
         _repo.Run(keep);
         ForcePushWithout(1);
 
-        Assert.Null(await LossAsync());
-        Assert.False(File.Exists(Path.Combine(_repo.RepoPath, "b.txt")));
+        var loss = await LossAsync();
+
+        Assert.Equal("Add b", Assert.Single(loss!.Commits).Subject);
     }
 
     [Fact]
-    public async Task RemoteHeadThatNamesTheUpstream_DoesNotHoldTheCommit()
+    public async Task RemovedCommitBelowAStackedBranch_IsALoss_WhenTheRebaseMovesThatBranch()
     {
-        _repo.Run("remote", "set-head", "origin", "main");
-        Push("a");
+        _repo.Run("config", "rebase.updateRefs", "true");
+        Push("a", "b");
+        RewrittenUpstream.Commit(_repo, "c");
+        _repo.Branch("stacked");
+        RewrittenUpstream.Commit(_repo, "d");
         ForcePushWithout(1);
 
-        Assert.NotNull(await LossAsync());
+        var loss = await LossAsync();
+
+        Assert.Equal("Add b", Assert.Single(loss!.Commits).Subject);
+    }
+
+    [Fact]
+    public async Task RemovedCommitOfARemoteBranch_IsALoss_WhenThePullMovesThatBranch()
+    {
+        Push("a", "b");
+        _repo.Run("push", "--quiet", "origin", "main:feature");
+        ForcePushWithout(1);
+        _other.Run("push", "--quiet", "--force", "origin", "HEAD:feature");
+
+        var loss = await LossAsync();
+
+        Assert.Equal("Add b", Assert.Single(loss!.Commits).Subject);
+    }
+
+    [Theory]
+    [InlineData(false, null, false)]
+    [InlineData(true, null, true)]
+    [InlineData(true, "2.32.0", true)]
+    public async Task DroppedMerge_IsALoss_OnlyWithAResolutionOfItsOwn(bool conflict, string? gitVersion, bool lost)
+    {
+        _repo.Run("switch", "--quiet", "-c", "side");
+        _repo.WriteFile(conflict ? "file.txt" : "side.txt", "side");
+        _repo.Commit("Add side");
+        _repo.Run("switch", "--quiet", "main");
+        _repo.WriteFile(conflict ? "file.txt" : "local.txt", "local");
+        _repo.Commit("Add local");
+        MergeSide(_repo, "Merge side", "resolved");
+        _repo.Run("push", "--quiet", "origin", "main");
+
+        // The other clone makes the same commits again under new names and resolves in its own way.
+        _other.Run("pull", "--quiet", "origin", "main");
+        _other.Run("checkout", "--quiet", "-B", "side", "HEAD^2");
+        _other.Run("commit", "--quiet", "--amend", "-m", "Add side again");
+        _other.Run("checkout", "--quiet", "main");
+        _other.Run("reset", "--quiet", "--hard", "HEAD^1");
+        _other.Run("commit", "--quiet", "--amend", "-m", "Add local again");
+        MergeSide(_other, "Merge side again", "resolved in the other clone");
+        _other.Run("push", "--quiet", "--force", "origin", "main");
+
+        var loss = await LossAsync(gitVersion: gitVersion);
+
+        Assert.Equal(lost ? ["Merge side"] : [], loss?.Commits.Select(commit => commit.Subject) ?? []);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergeOfAnUnrelatedHistory_IsNoLoss(bool conflict)
+    {
+        _repo.Run("checkout", "--quiet", "--orphan", "side");
+        _repo.Run("rm", "--quiet", "-r", "-f", ".");
+        _repo.WriteFile(conflict ? "file.txt" : "side.txt", "side");
+        _repo.Commit("Add side");
+        _repo.Run("checkout", "--quiet", "main");
+        RewrittenUpstream.Commit(_repo, "local");
+        MergeSide(_repo, "Merge side", "resolved", "--allow-unrelated-histories");
+
+        var error = await Record.ExceptionAsync(() => PullAsync());
+
+        Assert.IsNotType<RebaseLossException>(error);
     }
 
     [Theory]
@@ -136,6 +204,16 @@ public sealed class RebaseLossGitTests : IDisposable
         await PullAsync(confirmed: loss!.Commits.Select(commit => commit.Sha).ToList());
 
         Assert.False(File.Exists(Path.Combine(_repo.RepoPath, "b.txt")));
+    }
+
+    /// <summary>Merges "side" and writes the resolution into "file.txt" when the merge stops on a conflict.</summary>
+    private static void MergeSide(TempRepo repo, string message, string resolution, params string[] options)
+    {
+        if (Record.Exception(() => repo.Run(["merge", "--quiet", "--no-ff", "-m", message, .. options, "side"])) is not null)
+        {
+            repo.WriteFile("file.txt", resolution);
+            repo.Commit(message);
+        }
     }
 
     private void Push(params string[] names)
