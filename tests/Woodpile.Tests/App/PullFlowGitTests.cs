@@ -221,6 +221,68 @@ public sealed class PullFlowGitTests : IDisposable
         Assert.Equal(fromDialog, _store.Load().Pull.NoFastForward);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task SecondForcePush_WhileTheQuestionIsOpen_StopsTheRebase(bool fromDialog) => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other);
+        await OpenAsync();
+        var head = Head(_repo);
+        if (fromDialog)
+        {
+            _dialogs.Answer(Choice());
+        }
+
+        _dialogs.Answer(true, () =>
+        {
+            _other.Run("reset", "--quiet", "--hard", "HEAD~1");
+            RewrittenUpstream.Commit(_other, "other");
+            _other.Run("push", "--quiet", "--force", "origin", "main");
+        });
+
+        await PullAsync(fromDialog);
+
+        Assert.Equal("The upstream was rewritten again. Fetch and pull again.", _tab.Progress.Error);
+        Assert.Equal(head, Head(_repo));
+        Assert.Equal(string.Empty, _repo.Run("for-each-ref", "refs/woodpile/backup").StandardOutput);
+    });
+
+    [Fact]
+    public Task UpstreamThatMovedForward_WhileTheQuestionIsOpen_IsRebasedOnto() => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other);
+        await OpenAsync();
+        _dialogs.Answer(true, () =>
+        {
+            RewrittenUpstream.Commit(_other, "other");
+            _other.Run("push", "--quiet", "origin", "main");
+        });
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.Null(_tab.Progress.Error);
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "other.txt")));
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "c.txt")));
+    });
+
+    [Fact]
+    public Task RewrittenUpstream_RebaseMovesNoOtherBranch() => UiThread.Run(async () =>
+    {
+        _repo.Run("config", "rebase.updateRefs", "true");
+        RewrittenUpstream.Create(_repo, _other);
+        _repo.Branch("kept");
+        var kept = Head(_repo);
+        RewrittenUpstream.Commit(_repo, "d");
+        await OpenAsync();
+        _dialogs.Answer(true);
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.Null(_tab.Progress.Error);
+        Assert.Equal(kept, _repo.Run("rev-parse", "kept").StandardOutput.Trim());
+    });
+
     [Fact]
     public Task RewrittenUpstream_WithRebaseChosen_AsksNothing() => UiThread.Run(async () =>
     {

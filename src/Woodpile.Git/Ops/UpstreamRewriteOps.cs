@@ -41,12 +41,36 @@ public sealed class UpstreamRewriteOps
             return null;
         }
 
-        var range = $"{upstream}...HEAD";
+        // One commit for all reads and for the check of the pull. A fetch can move the ref at any time.
+        var upstreamSha = await ReadLineAsync(repoPath, ["rev-parse", "--verify", "--quiet", $"{upstream}^{{commit}}"], cancellationToken).ConfigureAwait(false);
+        if (upstreamSha is null)
+        {
+            return null;
+        }
+
+        var range = $"{upstreamSha}...HEAD";
         var counts = (await ReadLineAsync(repoPath, ["rev-list", "--left-right", "--count", range, "--"], cancellationToken).ConfigureAwait(false))?
             .Split('\t');
         if (counts is not [var left, var right]
             || !int.TryParse(left, out var behind) || !int.TryParse(right, out var ahead)
             || behind == 0 || ahead == 0)
+        {
+            return null;
+        }
+
+        // The upstream had the commits up to the fork point and lost them. Equal patches alone also come from a reword
+        // in this repository or from a cherry-pick on the upstream. It needs the ref name, because it reads its reflog.
+        var forkPoint = await ReadLineAsync(repoPath, ["merge-base", "--fork-point", upstream, "HEAD"], cancellationToken).ConfigureAwait(false);
+        if (forkPoint is null)
+        {
+            return null;
+        }
+
+        // "git pull --rebase" replays only the commits after the fork point, so it drops these.
+        var belowForkPoint = (await ReadAsync(repoPath, ["rev-list", $"{upstreamSha}..{forkPoint}", "--"], cancellationToken).ConfigureAwait(false))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.Ordinal);
+        if (belowForkPoint.Count == 0)
         {
             return null;
         }
@@ -71,26 +95,29 @@ public sealed class UpstreamRewriteOps
             return null;
         }
 
-        // "git pull --rebase" replays only the commits after the fork point. The upstream had the older ones before,
-        // so the rebase drops them even when no commit of the upstream has their patch.
-        var forkPoint = await ReadLineAsync(repoPath, ["merge-base", "--fork-point", upstream, "HEAD"], cancellationToken).ConfigureAwait(false);
-        var belowForkPoint = forkPoint is null
-            ? []
-            : (await ReadAsync(repoPath, ["rev-list", $"{upstream}..{forkPoint}", "--"], cancellationToken).ConfigureAwait(false))
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .ToHashSet(StringComparer.Ordinal);
-
-        // A rebase does not make merge commits again.
+        var keepsMerges = await KeepsMergesAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var removed = local
             .Where(entry => entry.Marker != BranchCompareMarker.Equivalent
-                && (entry.Commit.Parents.Count > 1 || belowForkPoint.Contains(entry.Commit.Sha)))
+                && (belowForkPoint.Contains(entry.Commit.Sha) || (entry.Commit.Parents.Count > 1 && !keepsMerges)))
             .Select(entry => entry.Commit)
             .ToList();
-        var name = upstream.StartsWith("refs/remotes/", StringComparison.Ordinal)
-            ? upstream["refs/remotes/".Length..]
-            : upstream["refs/heads/".Length..];
-        return new UpstreamRewriteInfo(name, ahead, behind, equivalent, removed);
+        var name = upstream;
+        foreach (var prefix in new[] { "refs/remotes/", "refs/heads/" })
+        {
+            if (upstream.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                name = upstream[prefix.Length..];
+            }
+        }
+
+        return new UpstreamRewriteInfo(name, upstreamSha, ahead, behind, equivalent, removed);
     }
+
+    // "git pull --rebase" makes merge commits again only with this setting.
+    private async Task<bool> KeepsMergesAsync(string repoPath, CancellationToken cancellationToken) =>
+        GitVersionRequirement.SupportsRebaseMergesSetting(_runner.Version)
+        && await ReadLineAsync(repoPath, ["config", "--get", "rebase.rebaseMerges"], cancellationToken).ConfigureAwait(false)
+            is "true" or "yes" or "on" or "1" or "rebase-cousins" or "no-rebase-cousins";
 
     private async Task<string> ReadAsync(string repoPath, string[] arguments, CancellationToken cancellationToken)
     {

@@ -268,6 +268,7 @@ public sealed class RemoteOps
             options.Rebase ? "--rebase" : options.FastForwardOnly ? "--ff-only" : "--no-rebase",
             [.. mergeOptions],
             options is { Remote: { } remote, RemoteBranch: { } branch } ? (remote, branch) : null,
+            options.ExpectedUpstream,
             onOutput,
             cancellationToken).ConfigureAwait(false);
     }
@@ -278,13 +279,16 @@ public sealed class RemoteOps
         string strategy,
         string[] mergeOptions,
         (string Remote, string Branch)? source,
+        string? expectedUpstream,
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
         var rebase = strategy == "--rebase";
-        await new PullCheck(_runner).RunAsync(repoPath, rebase, source, onOutput, cancellationToken).ConfigureAwait(false);
+        await new PullCheck(_runner).RunAsync(repoPath, rebase, source, expectedUpstream, onOutput, cancellationToken).ConfigureAwait(false);
         string[] sourceArguments = source is { } named ? ["--end-of-options", named.Remote, named.Branch] : [];
-        string[] arguments = [.. encoding, "pull", strategy, .. mergeOptions, "--progress", .. sourceArguments];
+        // The question before this rebase names one branch, so no other branch moves with it.
+        string[] settings = expectedUpstream is null ? encoding : [.. encoding, "-c", "rebase.updateRefs=false"];
+        string[] arguments = [.. settings, "pull", strategy, .. mergeOptions, "--progress", .. sourceArguments];
         var backup = rebase
             ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
             : null;

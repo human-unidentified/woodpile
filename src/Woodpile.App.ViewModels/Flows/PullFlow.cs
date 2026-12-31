@@ -135,7 +135,7 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
 
         main.BeginDialog(tab);
         return await dialogs.ConfirmAsync(RewriteQuestion(rewrite))
-            ? options with { Rebase = true, FastForwardOnly = false }
+            ? options with { Rebase = true, FastForwardOnly = false, ExpectedUpstream = rewrite.UpstreamSha }
             : null;
     }
 

@@ -18,10 +18,12 @@ internal sealed class PullCheck
     }
 
     /// <param name="source">The remote and its branch, or null for the upstream of the current branch.</param>
+    /// <param name="expectedUpstream">A commit that the fetched upstream must contain, or null.</param>
     public async Task RunAsync(
         string repoPath,
         bool rebase,
         (string Remote, string Branch)? source,
+        string? expectedUpstream,
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
@@ -71,6 +73,12 @@ internal sealed class PullCheck
         }
 
         var fetched = await ReadFetchedAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (expectedUpstream is not null && fetched.Count > 0
+            && !await ContainsAsync(repoPath, fetched[0], expectedUpstream, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("The upstream was rewritten again. Fetch and pull again.");
+        }
+
         if (forkPoint is not null && fetched.Count == 1
             && await ReadAsync(repoPath, ["merge-base", "--octopus", head, fetched[0], forkPoint], cancellationToken).ConfigureAwait(false) == forkPoint)
         {
@@ -174,6 +182,16 @@ internal sealed class PullCheck
         }
 
         return [remote, .. merged.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+    }
+
+    private async Task<bool> ContainsAsync(string repoPath, string commit, string ancestor, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["merge-base", "--is-ancestor", ancestor, commit],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0;
     }
 
     /// <returns>Null when git has no answer.</returns>

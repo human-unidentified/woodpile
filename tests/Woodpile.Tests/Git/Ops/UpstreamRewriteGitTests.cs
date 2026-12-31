@@ -1,5 +1,6 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -35,9 +36,13 @@ public sealed class UpstreamRewriteGitTests : IDisposable
         Assert.Equal(before, Snapshot());
     }
 
-    [Fact]
-    public async Task Removed_ListsTheOldUpstreamCommitsAndTheMerges()
+    [Theory]
+    [InlineData("false", new[] { "Add b", "Merge side" })]
+    [InlineData("true", new[] { "Add b" })]
+    [InlineData("rebase-cousins", new[] { "Add b" })]
+    public async Task Removed_ListsTheOldUpstreamCommitsAndTheMergesThatTheRebaseDoesNotKeep(string rebaseMerges, string[] removed)
     {
+        _repo.Run("config", "rebase.rebaseMerges", rebaseMerges);
         RewrittenUpstream.Create(_repo, _other, dropSecond: true);
         _repo.Run("checkout", "--quiet", "-b", "side", "HEAD~1");
         RewrittenUpstream.Commit(_repo, "s");
@@ -48,7 +53,44 @@ public sealed class UpstreamRewriteGitTests : IDisposable
 
         Assert.NotNull(info);
         Assert.Equal((5, 1, 1), (info.Ahead, info.Behind, info.Equivalent));
-        Assert.Equal(["Add b", "Merge side"], info.Removed.Select(commit => commit.Subject).Order(StringComparer.Ordinal));
+        Assert.Equal(removed, info.Removed.Select(commit => commit.Subject).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task LocalReword_IsNoRewrite()
+    {
+        RewrittenUpstream.Commit(_repo, "a");
+        _repo.Run("push", "--quiet", "origin", "main");
+        _repo.Run("commit", "--quiet", "--amend", "-m", "Add a, reworded here");
+        _other.Run("pull", "--quiet", "origin", "main");
+        RewrittenUpstream.Commit(_other, "remote");
+        _other.Run("push", "--quiet", "origin", "main");
+        _repo.Run("fetch", "--quiet");
+
+        Assert.Null(await ReadAsync());
+    }
+
+    [Fact]
+    public async Task CommitThatTheUpstreamAlsoGot_IsNoRewrite()
+    {
+        RewrittenUpstream.Commit(_repo, "local");
+        RewrittenUpstream.Commit(_other, "remote");
+        RewrittenUpstream.Commit(_other, "local");
+        _other.Run("push", "--quiet", "origin", "main");
+        _repo.Run("fetch", "--quiet");
+
+        Assert.Null(await ReadAsync());
+    }
+
+    [Fact]
+    public async Task UpstreamOutsideTheUsualNamespaces_KeepsItsFullName()
+    {
+        _repo.Run("config", "core.logAllRefUpdates", "always");
+        _repo.Run("config", "remote.origin.fetch", "+refs/heads/*:refs/x/*");
+        _repo.Run("fetch", "--quiet");
+        RewrittenUpstream.Create(_repo, _other);
+
+        Assert.Equal("refs/x/main", (await ReadAsync())?.Upstream);
     }
 
     [Fact]
@@ -93,10 +135,13 @@ public sealed class UpstreamRewriteGitTests : IDisposable
     {
         _repo.Run("checkout", "--quiet", "-b", "topic");
         _repo.Run("branch", "--quiet", "--set-upstream-to=main");
+        _repo.Checkout("main");
+        RewrittenUpstream.Commit(_repo, "a");
+        _repo.Checkout("topic");
+        _repo.Run("merge", "--quiet", "--ff-only", "main");
         RewrittenUpstream.Commit(_repo, "local");
         _repo.Checkout("main");
-        RewrittenUpstream.Commit(_repo, "main");
-        _repo.Run("cherry-pick", "topic");
+        _repo.Run("commit", "--quiet", "--amend", "-m", RewrittenUpstream.Reworded);
         _repo.Checkout("topic");
 
         var info = await ReadAsync();
@@ -104,8 +149,12 @@ public sealed class UpstreamRewriteGitTests : IDisposable
         Assert.Equal(("main", 1), (info?.Upstream, info?.Equivalent));
     }
 
-    private Task<UpstreamRewriteInfo?> ReadAsync((string Remote, string Branch)? source = null) =>
-        new UpstreamRewriteOps(_repo.Runner).ReadAsync(_repo.RepoPath, source);
+    private async Task<UpstreamRewriteInfo?> ReadAsync((string Remote, string Branch)? source = null)
+    {
+        var git = await new GitLocator().LocateAsync();
+        var runner = new GitRunner(git.ExecutablePath, version: GitVersion.Parse(git.Version));
+        return await new UpstreamRewriteOps(runner).ReadAsync(_repo.RepoPath, source);
+    }
 
     private string Snapshot() => string.Join(
         '\n',
