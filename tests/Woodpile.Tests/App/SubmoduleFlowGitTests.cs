@@ -136,6 +136,8 @@ public sealed class SubmoduleFlowGitTests : IDisposable
         _tab = await TestTab.OpenAsync(_repo, _ui, runner: _runner);
         _main.Tabs.Add(_tab);
         _main.ActiveTab = _tab;
+        // Becoming the active tab turns the watcher on again; these tests drive refreshes themselves.
+        _tab.SetRefreshMode(RefreshMode.Paused);
     }
 
     private string CommitInSubmodule(string path = SubmodulePath)
