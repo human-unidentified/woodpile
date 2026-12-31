@@ -9,6 +9,6 @@ public sealed record CommandLogEntry(
     string? Error,
     string? Tab = null)
 {
-    /// <summary>The exit code is not zero, but it is a normal answer of the command.</summary>
+    /// <summary>No zero exit code, but no error: a normal answer of the command, or a cancel.</summary>
     public bool IsNormalExit { get; init; }
 }

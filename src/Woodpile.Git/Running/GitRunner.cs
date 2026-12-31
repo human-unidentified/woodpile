@@ -314,7 +314,7 @@ public sealed class GitRunner
     private const string PatchFileLimitError = "Stopped: the diff of one file is over the size limit";
 
     private void LogCancelled(string repoPath, IReadOnlyList<string> arguments, TimeSpan elapsed) =>
-        _log?.Log(new CommandLogEntry(_executablePath, arguments, repoPath, elapsed, null, "Cancelled"));
+        _log?.Log(new CommandLogEntry(_executablePath, arguments, repoPath, elapsed, null, "Cancelled") { IsNormalExit = true });
 
     internal static readonly string[] DefaultConfig = ["core.quotepath=false", "color.ui=false"];
 
