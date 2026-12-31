@@ -241,8 +241,8 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             var window = driver.Window;
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
-            var overlay = window.FindControl<Grid>("FileHistoryOverlay")!;
-            var grid = window.FindControl<Grid>("FileHistoryGrid")!;
+            var overlay = driver.Find<FileHistoryView>("FileHistoryOverlay");
+            var grid = driver.Find<Grid>("FileHistoryGrid");
             grid.ColumnDefinitions[0].Width = new GridLength(LayoutLimits.FileHistoryListMinWidth);
             window.UpdateLayout();
             var blame = overlay.GetVisualDescendants().OfType<Button>()

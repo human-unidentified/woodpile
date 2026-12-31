@@ -2151,87 +2151,13 @@
                         </Grid>
                     </Grid>
 
-                    <Grid x:Name="FileHistoryOverlay"
-                          Grid.Row="0"
-                          Grid.Column="0"
-                          Grid.RowSpan="3"
-                          Grid.ColumnSpan="3"
-                          ZIndex="11"
-                          IsVisible="{Binding IsFileHistoryOverlayVisible}"
-                          Background="{DynamicResource WpCardBrush}">
-                        <Grid x:Name="FileHistoryGrid">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="360" MinWidth="220" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" MinWidth="260" />
-                            </Grid.ColumnDefinitions>
-                            <Grid Margin="{StaticResource WpPanePadding}" RowDefinitions="Auto,Auto,*">
-                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                                    <TextBlock Text="{Binding ActiveTab.FileHistory.Header}"
-                                               Classes="title"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <StackPanel Grid.Column="1"
-                                                Orientation="Horizontal"
-                                                Spacing="{StaticResource Space8}">
-                                        <Button Classes="mini"
-                                                Content="Open in browser"
-                                                Click="OnOpenFileHistoryInBrowserClick"
-                                                IsEnabled="{Binding ActiveTab.FileHistory.CanOpenInBrowser, FallbackValue=False}"
-                                                ToolTip.Tip="{Binding ActiveTab.FileHistory.BrowserOpenToolTip}"
-                                                AutomationProperties.Name="Open in browser" />
-                                        <Button Classes="mini"
-                                                Content="Blame"
-                                                Click="OnBlameClick"
-                                                IsEnabled="{Binding ActiveTab.FileHistory.CanBlame, FallbackValue=True}"
-                                                ToolTip.Tip="{Binding ActiveTab.FileHistory.BlameToolTip}"
-                                                ToolTip.ShowOnDisabled="True"
-                                                AutomationProperties.Name="Blame" />
-                                        <Button Classes="mini"
-                                                Content="Close"
-                                                Click="OnCloseFileHistoryClick" />
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Grid.Row="1"
-                                           Text="{Binding ActiveTab.FileHistory.Summary}"
-                                           Classes="meta muted"
-                                           Margin="0,0,0,8" />
-                                <ListBox Grid.Row="2"
-                                         Classes="fileHistory"
-                                         Padding="{DynamicResource WpScrollBarGutter}"
-                                         ItemsSource="{Binding ActiveTab.FileHistory.Entries}"
-                                         SelectedItem="{Binding ActiveTab.FileHistory.SelectedEntry, Mode=TwoWay}"
-                                         SelectionMode="Multiple"
-                                         SelectionChanged="OnFileHistorySelectionChanged"
-                                         Background="Transparent">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:FileHistoryEntry">
-                                            <StackPanel Margin="0,2" Spacing="1">
-                                                <TextBlock Text="{Binding Label}"
-                                                           Classes="caption"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Meta}"
-                                                           Classes="meta muted"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </Grid>
-                            <GridSplitter Focusable="False" Grid.Column="1"
-                                          Width="6"
-                                          ResizeDirection="Columns"
-                                          Background="Transparent" />
-                            <views:DiffPane Grid.Column="2"
-                                            Title="{Binding ActiveTab.FileHistory.DiffHeader}"
-                                            Display="{Binding Diff}"
-                                            Lines="{Binding ActiveTab.FileHistory.DiffLines}"
-                                            HiddenNotice="{Binding ActiveTab.FileHistory.DiffHiddenNotice}"
-                                            LargeDiff="{Binding ActiveTab.FileHistory.LargeDiff}"
-                                            Images="{Binding ActiveTab.FileHistory.DiffImages}"
-                                            IsCovered="{Binding IsBlameOverlayVisible}" />
-                        </Grid>
-                    </Grid>
+                    <views:FileHistoryView x:Name="FileHistoryOverlay"
+                                           Grid.Row="0"
+                                           Grid.Column="0"
+                                           Grid.RowSpan="3"
+                                           Grid.ColumnSpan="3"
+                                           ZIndex="11"
+                                           IsVisible="{Binding IsFileHistoryOverlayVisible}" />
 
                     <Grid x:Name="BlameOverlay"
                           Grid.Row="0"

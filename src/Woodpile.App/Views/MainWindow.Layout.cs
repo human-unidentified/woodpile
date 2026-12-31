@@ -452,7 +452,7 @@ public sealed partial class MainWindow
             ClampMainContent();
             ClampDetails();
             ClampChanges();
-            ClampFileHistory();
+            FileHistoryOverlay.ClampColumns();
         }
         finally
         {
@@ -673,39 +673,6 @@ public sealed partial class MainWindow
             available - LayoutLimits.ChangesDiffMinWidth - splitter);
         var current = columns[0].Width.Value;
         var clamped = Math.Clamp(current, LayoutLimits.ChangesListMinWidth, maxList);
-        if (Math.Abs(current - clamped) > 0.5)
-        {
-            columns[0].Width = new GridLength(clamped);
-        }
-    }
-
-    private void ClampFileHistory()
-    {
-        if (FileHistoryGrid.ColumnDefinitions.Count < 3)
-        {
-            return;
-        }
-
-        var columns = FileHistoryGrid.ColumnDefinitions;
-        columns[0].MinWidth = LayoutLimits.FileHistoryListMinWidth;
-        columns[2].MinWidth = LayoutLimits.FileHistoryDiffMinWidth;
-        if (!columns[0].Width.IsAbsolute)
-        {
-            return;
-        }
-
-        var available = FileHistoryGrid.Bounds.Width;
-        if (available <= 0)
-        {
-            return;
-        }
-
-        var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
-        var maxList = Math.Max(
-            LayoutLimits.FileHistoryListMinWidth,
-            available - LayoutLimits.FileHistoryDiffMinWidth - splitter);
-        var current = columns[0].Width.Value;
-        var clamped = Math.Clamp(current, LayoutLimits.FileHistoryListMinWidth, maxList);
         if (Math.Abs(current - clamped) > 0.5)
         {
             columns[0].Width = new GridLength(clamped);
