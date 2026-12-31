@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -250,7 +251,7 @@ public sealed partial class MainWindow
                 new ColumnDefinition
                 {
                     Width = new GridLength(1, GridUnitType.Star),
-                    MinWidth = LayoutLimits.RightHistoryMinWidth,
+                    MinWidth = RightHistoryMinWidth,
                 },
                 new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition
@@ -434,8 +435,36 @@ public sealed partial class MainWindow
         FilesDiffSplitter.VerticalAlignment = VerticalAlignment.Stretch;
     }
 
+    // A large UI font makes the History header wider than the usual minimum of the pane.
+    private double HistoryHeaderWidth =>
+        HistoryScopeRow.TranslatePoint(default, HistoryGrid) is { } start && HistoryScopeRow.ShortWidth > 0
+            ? Math.Ceiling(start.X + HistoryScopeRow.ShortWidth + UiTokens.Space(12))
+            : 0;
+
+    private double RightHistoryMinWidth => Math.Max(LayoutLimits.RightHistoryMinWidth, HistoryHeaderWidth);
+
     private double GetMainContentMinWidth() =>
-        _currentLayout == LayoutMode.Right ? LayoutLimits.RightLayoutMinWidth : LayoutLimits.HistoryMinWidth;
+        _currentLayout == LayoutMode.Right
+            ? RightHistoryMinWidth + LayoutLimits.SplitterSize + LayoutLimits.RightDetailsMinWidth
+            : Math.Max(LayoutLimits.HistoryMinWidth, HistoryHeaderWidth);
+
+    private void ApplyMinWidth()
+    {
+        var sidebar = _currentSidebarMode == SidebarMode.Pinned
+            ? LayoutLimits.SidebarMinWidth + LayoutLimits.SplitterSize
+            : 0;
+        var needed = sidebar + GetMainContentMinWidth();
+        if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen)
+        {
+            needed = Math.Min(needed, Math.Floor(screen.WorkingArea.Width / screen.Scaling));
+        }
+
+        MinWidth = Math.Max(_defaultMinWidth, needed);
+        if (WindowState == WindowState.Normal && Width < MinWidth)
+        {
+            Width = MinWidth;
+        }
+    }
 
     private void EnforceLayoutConstraints()
     {
@@ -447,6 +476,7 @@ public sealed partial class MainWindow
         _enforcingConstraints = true;
         try
         {
+            ApplyMinWidth();
             ClampWorkspaceColumns();
             ClampMainContent();
             ClampDetails();
@@ -509,7 +539,7 @@ public sealed partial class MainWindow
         if (_currentLayout == LayoutMode.Right && MainContentGrid.ColumnDefinitions.Count >= 3)
         {
             var columns = MainContentGrid.ColumnDefinitions;
-            columns[0].MinWidth = LayoutLimits.RightHistoryMinWidth;
+            columns[0].MinWidth = RightHistoryMinWidth;
             columns[2].MinWidth = LayoutLimits.RightDetailsMinWidth;
             if (!columns[2].Width.IsAbsolute)
             {
@@ -525,7 +555,7 @@ public sealed partial class MainWindow
             var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
             var maxRight = Math.Max(
                 LayoutLimits.RightDetailsMinWidth,
-                available - LayoutLimits.RightHistoryMinWidth - splitter);
+                available - RightHistoryMinWidth - splitter);
             var current = columns[2].Width.Value;
             var clamped = Math.Clamp(current, LayoutLimits.RightDetailsMinWidth, maxRight);
             if (Math.Abs(current - clamped) > 0.5)

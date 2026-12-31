@@ -78,6 +78,7 @@ public sealed partial class MainWindow : Window
     private readonly ReusedRowTemplate _historyCompactRowTemplate;
     private double _commandLogHeight = CommandLogMinHeight;
     private readonly double _defaultMinHeight;
+    private readonly double _defaultMinWidth;
     private double _baseMinHeight;
     private Control? _focusBeforeProgress;
     private readonly FindShortcut _findShortcut;
@@ -100,6 +101,7 @@ public sealed partial class MainWindow : Window
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
         _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = _defaultMinHeight = MinHeight;
+        _defaultMinWidth = MinWidth;
         _branchClickTimer.OnTick(OnBranchClickTimerTick);
         ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;
         ProgressCancelButton.PropertyChanged += OnProgressCancelButtonPropertyChanged;

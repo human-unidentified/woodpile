@@ -1324,7 +1324,7 @@
                               Background="{DynamicResource WpCardBrush}">
                             <Border Classes="paneBar">
                                 <Grid RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space8}">
-                                    <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space12}">
+                                    <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
                                         <Border Classes="seg"
                                                 VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
@@ -1340,27 +1340,31 @@
                                                               ToolTip.Tip="Show the commit history. Shortcut: Ctrl+Shift+H" />
                                             </StackPanel>
                                         </Border>
-                                        <Border Grid.Column="1"
-                                                Classes="seg"
-                                                VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                                                <ToggleButton Classes="seg"
-                                                              Content="Current branch"
-                                                              IsChecked="{Binding ActiveTab.IsCurrentBranchScope, Mode=OneWay}"
-                                                              Click="OnShowCurrentBranchClick"
-                                                              ToolTip.Tip="Show commits from the current branch" />
-                                                <ToggleButton Classes="seg"
-                                                              Content="All branches"
-                                                              IsChecked="{Binding ActiveTab.IsAllBranches, Mode=OneWay}"
-                                                              Click="OnShowAllBranchesClick"
-                                                              ToolTip.Tip="Show commits from all branches" />
-                                            </StackPanel>
-                                        </Border>
-                                        <TextBlock Grid.Column="2"
-                                                   Text="{Binding ActiveTab.HistorySummary}"
-                                                   Classes="caption muted"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
+                                        <controls:ShortLabelRow x:Name="HistoryScopeRow" Grid.Column="1" Spacing="{StaticResource Space12}">
+                                            <Border Classes="seg"
+                                                    VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                                                    <ToggleButton Classes="seg"
+                                                                  IsChecked="{Binding ActiveTab.IsCurrentBranchScope, Mode=OneWay}"
+                                                                  Click="OnShowCurrentBranchClick"
+                                                                  ToolTip.Tip="Show commits from the current branch"
+                                                                  AutomationProperties.Name="Current branch">
+                                                        <controls:ShortLabel FullText="Current branch" ShortText="Current" />
+                                                    </ToggleButton>
+                                                    <ToggleButton Classes="seg"
+                                                                  IsChecked="{Binding ActiveTab.IsAllBranches, Mode=OneWay}"
+                                                                  Click="OnShowAllBranchesClick"
+                                                                  ToolTip.Tip="Show commits from all branches"
+                                                                  AutomationProperties.Name="All branches">
+                                                        <controls:ShortLabel FullText="All branches" ShortText="All" />
+                                                    </ToggleButton>
+                                                </StackPanel>
+                                            </Border>
+                                            <TextBlock Text="{Binding ActiveTab.HistorySummary}"
+                                                       Classes="caption muted"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </controls:ShortLabelRow>
                                     </Grid>
                                     <Grid Grid.Row="1" RowDefinitions="Auto,Auto">
                                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto">
