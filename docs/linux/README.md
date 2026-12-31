@@ -73,5 +73,5 @@ On Windows 11, WSL can show Linux windows (WSLg). You can run `./Woodpile` insid
 ## Known limits
 
 - The author has not run the app on Linux yet.
-- 15 of 308 tests fail on Linux because they assume Windows (`Woodpile.exe`, Windows paths, the Windows Git location). The CI job does not fail on them until they are fixed.
+- CI runs both test projects on Linux, and they must pass. Some cases are about Windows only (for example Windows paths) and do not run there.
 - Opening a terminal and a file manager uses Linux defaults. Set the terminal and editor commands in **Settings → General** if the defaults do not work.
