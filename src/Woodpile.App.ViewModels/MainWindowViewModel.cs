@@ -460,6 +460,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         BranchCompare = new BranchCompareFlow(this, dialogs, LogCritical);
         Submodule = new SubmoduleFlow(Operations);
+        UpdateAll = new UpdateAllFlow(this, Operations, dialogs);
     }
 
     public OperationRunner Operations { get; }
@@ -489,6 +490,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public BranchCompareFlow BranchCompare { get; }
 
     public SubmoduleFlow Submodule { get; }
+
+    public UpdateAllFlow UpdateAll { get; }
 
     public FileActionsFlow FileActions =>
         _fileActions ??= CreateFileActions(_dialogs, text => StatusMessage = text);

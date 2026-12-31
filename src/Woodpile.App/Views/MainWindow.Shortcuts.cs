@@ -97,6 +97,10 @@ public sealed partial class MainWindow
                     e.Handled = true;
                     RunTabShortcut(viewModel, e);
                     return;
+                case ShortcutCommand.UpdateAll:
+                    e.Handled = true;
+                    RunTabShortcut(viewModel, e);
+                    return;
                 case ShortcutCommand.StageAll:
                     e.Handled = true;
                     RunTabShortcut(viewModel, e);
@@ -239,6 +243,9 @@ public sealed partial class MainWindow
                 break;
             case Key.P:
                 OnPushClick(this, e);
+                break;
+            case Key.U:
+                OnUpdateAllClick(this, e);
                 break;
             case Key.S when tab.HasUnstagedChanges:
                 OnStageAllClick(this, e);

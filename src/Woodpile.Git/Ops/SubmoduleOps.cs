@@ -28,6 +28,16 @@ public sealed class SubmoduleOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    /// <summary>Updates one submodule without its nested submodules.</summary>
+    public Task UpdateOneAsync(string repoPath, string path, CancellationToken cancellationToken = default) =>
+        _runner.RunAsync(
+            repoPath,
+            // "submodule.recurse" also moves the nested submodules, before their own checks.
+            ["-c", "submodule.recurse=false", "submodule", "update", "--", $":(literal){path}"],
+            // In literal pathspec mode git finds no match for the patterns of "submodule.active".
+            new GitOptions { AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" } },
+            cancellationToken: cancellationToken);
+
     public async Task<bool> IsSubmoduleAsync(
         string repoPath,
         string path,

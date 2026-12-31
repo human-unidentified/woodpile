@@ -27,6 +27,22 @@ public sealed partial class MainWindow
         }
     }
 
+    private async void OnUpdateAllClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await RunDialogCommandAsync(() => viewModel.UpdateAll.RunAsync(tab), "Update all branches");
+        }
+    }
+
+    private async void OnFetchAllClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await RunDialogCommandAsync(() => viewModel.Fetch.RunAllAsync(tab), "Fetch all");
+        }
+    }
+
     private async void OnPushClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)

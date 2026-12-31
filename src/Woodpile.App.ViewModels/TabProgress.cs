@@ -52,6 +52,11 @@ public sealed partial class TabProgress : ObservableObject
     [ObservableProperty]
     private bool _showOutput;
 
+    /// <summary>The user must read the output, so the sheet stays open after a success too.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLog))]
+    private bool _keepOpen;
+
     [ObservableProperty]
     private string? _error;
 
@@ -94,7 +99,7 @@ public sealed partial class TabProgress : ObservableObject
 
     public bool HasPendingError => HasError && IsVisible;
 
-    public bool ShowLog => ShowOutput || HasError;
+    public bool ShowLog => ShowOutput || KeepOpen || HasError;
 
     partial void OnShowOutputChanged(bool value) => OnPropertyChanged(nameof(ShowLog));
 
@@ -138,6 +143,7 @@ public sealed partial class TabProgress : ObservableObject
         Detail = detail;
         Log = string.Empty;
         Error = null;
+        KeepOpen = false;
         Succeeded = false;
         Elapsed = "0:00";
         StepIndex = 0;

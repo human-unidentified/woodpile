@@ -9,6 +9,7 @@ internal enum ShortcutCommand
     Fetch,
     Pull,
     Push,
+    UpdateAll,
     StageAll,
     GoToCommitMessage,
     ExternalDiff,

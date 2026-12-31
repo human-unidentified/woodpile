@@ -103,6 +103,7 @@ public sealed class ShortcutCatalogTests
     {
         Assert.Equal(ShortcutCommand.Pull, ShortcutCatalog.Find("Ctrl+Shift+L"));
         Assert.Equal(ShortcutCommand.Pull, ShortcutCatalog.Find("Shift+Ctrl+L"));
+        Assert.Equal(ShortcutCommand.UpdateAll, ShortcutCatalog.Find("Ctrl+Shift+U"));
         Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+1"));
         Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+D1"));
         Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+NumPad1"));

@@ -17,6 +17,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
     public int QuietFailures { get; private set; }
 
     /// <summary>Runs a command with the progress sheet of the tab.</summary>
+    /// <param name="offerAbort">False when the command never leaves an unfinished merge or rebase, so one that exists is older.</param>
     /// <returns>Null or empty on success, else the reason why the command did not run or failed.</returns>
     public async Task<string?> RunAsync(
         RepoTabViewModel tab,
@@ -24,7 +25,8 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         Func<Action<string>, CancellationToken, Task<string?>> action,
         string? detail = null,
         bool closeOnSuccess = false,
-        ProgressKind kind = ProgressKind.Local)
+        ProgressKind kind = ProgressKind.Local,
+        bool offerAbort = true)
     {
         tab.DialogCommands.ReleaseOwn();
         if (CloseAfterOperations)
@@ -87,12 +89,12 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             }
         }
 
-        if (string.IsNullOrEmpty(error) && !progress.StopRequested && (!progress.ShowOutput || closeOnSuccess))
+        if (string.IsNullOrEmpty(error) && !progress.StopRequested && !progress.KeepOpen && (!progress.ShowOutput || closeOnSuccess))
         {
             progress.Dismiss();
         }
 
-        if (progress.StopRequested && kind != ProgressKind.Network)
+        if (offerAbort && progress.StopRequested && kind != ProgressKind.Network)
         {
             await OfferRecoveryAfterStopAsync(tab, kind, cancelled);
         }

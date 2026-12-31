@@ -300,8 +300,9 @@
                 <MenuItem x:Name="BrowseFilesMenuItem" Header="_Browse files" InputGesture="Ctrl+Shift+E" IsEnabled="{Binding CanRunCommands}" Click="OnBrowseFilesClick" />
                 <Separator />
                 <MenuItem Header="_Fetch…" InputGesture="Ctrl+Shift+F" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
-                <MenuItem Header="_Pull…" InputGesture="Ctrl+Shift+L" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
+                <MenuItem x:Name="PullMenuItem" Header="_Pull…" InputGesture="Ctrl+Shift+L" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
                 <MenuItem Header="P_ush…" InputGesture="Ctrl+Shift+P" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
+                <MenuItem x:Name="UpdateAllMenuItem" Header="Update _all branches" InputGesture="Ctrl+Shift+U" IsEnabled="{Binding CanRunCommands}" Click="OnUpdateAllClick" ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees. Overwrites local tags that differ from the remote." />
                 <Separator />
                 <MenuItem Header="_Open remote in browser" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" />
                 <MenuItem Header="Open in _terminal" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" />
@@ -477,6 +478,25 @@
                                          IsEnabled="{Binding CanRunCommands}"
                                          Click="OnPullClick"
                                          ToolTip.Tip="Download new commits and merge them into this branch (git pull). Shortcut: Ctrl+Shift+L" />
+                    <Button x:Name="PullMenuButton"
+                            Classes="tbig menuArrow"
+                            IsEnabled="{Binding CanRunCommands}"
+                            ToolTip.Tip="Show more ways to pull and fetch"
+                            AutomationProperties.Name="More pull actions">
+                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}" Size="10" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuItem Header="Pull…" InputGesture="{Binding #PullMenuItem.InputGesture}" Click="OnPullClick" />
+                                <MenuItem Header="Update all branches"
+                                          InputGesture="{Binding #UpdateAllMenuItem.InputGesture}"
+                                          Click="OnUpdateAllClick"
+                                          ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees. Overwrites local tags that differ from the remote." />
+                                <MenuItem Header="Fetch all"
+                                          Click="OnFetchAllClick"
+                                          ToolTip.Tip="Download new commits from every remote without changing your files (git fetch --all --prune)" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                     <views:ToolbarButton Icon="{StaticResource IconPush}"
                                          Label="Push"
                                          HasCount="{Binding HasAheadBadge}"
@@ -1093,7 +1113,17 @@
                                                                 Count="{Binding ActiveTab.BranchesCount}"
                                                                 IsExpanded="{Binding SidebarBranchesExpanded}"
                                                                 Click="OnSidebarSectionClick"
-                                                                Tag="Branches" />
+                                                                Tag="Branches">
+                                        <views:SidebarSectionHeader.ContextFlyout>
+                                            <MenuFlyout>
+                                                <MenuItem Header="Update all branches"
+                                                          InputGesture="{Binding #UpdateAllMenuItem.InputGesture}"
+                                                          IsEnabled="{Binding #UpdateAllMenuItem.IsEnabled}"
+                                                          Click="OnUpdateAllClick"
+                                                          ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees. Overwrites local tags that differ from the remote." />
+                                            </MenuFlyout>
+                                        </views:SidebarSectionHeader.ContextFlyout>
+                                    </views:SidebarSectionHeader>
                                     <ListBox x:Name="LocalBranchesList"
                                              AutoScrollToSelectedItem="False"
                                              SelectionChanged="OnSidebarListSelectionChanged"
