@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Win32.SafeHandles;
 using Woodpile.App.ViewModels;
@@ -252,6 +253,25 @@ public sealed class WindowDriver(MainWindow window)
             await Task.Delay(PollInterval);
         }
     }
+
+    /// <summary>Collects garbage until nothing holds the references.</summary>
+    public Task WaitForReleaseAsync(IReadOnlyList<WeakReference> references) =>
+        WaitForAsync(
+            () =>
+            {
+                // The collection takes longer than the poll interval, so the poll alone starves jobs of a lower
+                // priority. The end of a cancelled read is such a job, and it holds the data of the closed view.
+                Dispatcher.UIThread.RunJobs();
+                for (var attempt = 0; attempt < 3; attempt++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                }
+
+                return references.All(reference => !reference.IsAlive);
+            },
+            () => $"Still alive: {references.Count(reference => reference.IsAlive)} of {references.Count}",
+            "every reference is released");
 
     internal string Diagnostics()
     {
