@@ -269,6 +269,7 @@ public sealed class RemoteOps
             [.. mergeOptions],
             options is { Remote: { } remote, RemoteBranch: { } branch } ? (remote, branch) : null,
             options.ExpectedUpstream,
+            options.ConfirmedLosses,
             onOutput,
             cancellationToken).ConfigureAwait(false);
     }
@@ -280,11 +281,12 @@ public sealed class RemoteOps
         string[] mergeOptions,
         (string Remote, string Branch)? source,
         string? expectedUpstream,
+        IReadOnlyList<string>? confirmedLosses,
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
         var rebase = strategy == "--rebase";
-        await new PullCheck(_runner).RunAsync(repoPath, rebase, source, expectedUpstream, onOutput, cancellationToken).ConfigureAwait(false);
+        await new PullCheck(_runner).RunAsync(repoPath, rebase, source, expectedUpstream, confirmedLosses, onOutput, cancellationToken).ConfigureAwait(false);
         string[] sourceArguments = source is { } named ? ["--end-of-options", named.Remote, named.Branch] : [];
         // The question before this rebase names one branch, so no other branch moves with it.
         string[] settings = expectedUpstream is null ? encoding : [.. encoding, "-c", "rebase.updateRefs=false"];

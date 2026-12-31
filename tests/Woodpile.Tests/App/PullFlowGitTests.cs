@@ -296,6 +296,93 @@ public sealed class PullFlowGitTests : IDisposable
         Assert.Equal(ProgressKind.Rewrite, _tab.Progress.Kind);
     });
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task PullRebase_ThatRemovesACommit_CancelChangesNothing(bool fromDialog, bool fetched) => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other, dropSecond: true, fetched);
+        await OpenRebaseAsync();
+        var settings = ReadSettings();
+        var head = Head(_repo);
+        if (fromDialog)
+        {
+            _dialogs.Answer(Choice(rebase: true));
+        }
+
+        _dialogs.Answer(false);
+
+        await PullAsync(fromDialog);
+
+        var question = Assert.IsType<ConfirmRequest>(_dialogs.Shown[^1]);
+        Assert.Equal(("Rebase removes commits", "Rebase", true), (question.Title, question.ConfirmText, question.Dangerous));
+        Assert.EndsWith(" Add b", Assert.Single(question.Items!));
+        Assert.Equal(head, Head(_repo));
+        Assert.Equal(string.Empty, _repo.Run("status", "--porcelain").StandardOutput);
+        Assert.Equal(string.Empty, _repo.Run("for-each-ref", "refs/woodpile/backup").StandardOutput);
+        Assert.Equal(settings, ReadSettings());
+        Assert.False(_tab.Progress.IsVisible);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task PullRebase_ConfirmedLoss_RebasesAndKeepsABackup(bool fromDialog) => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other, dropSecond: true, fetch: false);
+        await OpenRebaseAsync();
+        var head = Head(_repo);
+        if (fromDialog)
+        {
+            _dialogs.Answer(Choice(rebase: true));
+        }
+
+        _dialogs.Answer(true);
+
+        await PullAsync(fromDialog);
+
+        Assert.Null(_tab.Progress.Error);
+        Assert.Equal(
+            ["Add c", RewrittenUpstream.Reworded, "Base commit"],
+            _repo.Run("log", "--format=%s").StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(head, _repo.Run("for-each-ref", "--format=%(objectname)", "refs/woodpile/backup").StandardOutput.Trim());
+        Assert.Equal(fromDialog, _store.Load().Pull.Rebase);
+    });
+
+    [Fact]
+    public Task PullRebase_SecondForcePush_WhileTheQuestionIsOpen_Stops() => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other, dropSecond: true, fetch: false);
+        await OpenRebaseAsync();
+        var head = Head(_repo);
+        _dialogs.Answer(true, () =>
+        {
+            _other.Run("reset", "--quiet", "--hard", "HEAD~1");
+            RewrittenUpstream.Commit(_other, "other");
+            _other.Run("push", "--quiet", "--force", "origin", "main");
+        });
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.Equal("The upstream was rewritten again. Fetch and pull again.", _tab.Progress.Error);
+        Assert.Equal(head, Head(_repo));
+    });
+
+    [Fact]
+    public Task PullRebase_RewriteThatKeepsEveryCommit_AsksNothing() => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other, dropSecond: false, fetch: false);
+        await OpenRebaseAsync();
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.Null(_tab.Progress.Error);
+        Assert.Empty(_dialogs.Shown);
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "c.txt")));
+    });
+
     [Fact]
     public Task FailedRewriteCheck_DoesNotStopThePull() => UiThread.Run(async () =>
     {
@@ -308,6 +395,15 @@ public sealed class PullFlowGitTests : IDisposable
         Assert.Empty(_dialogs.Shown);
         Assert.Equal("Pull failed", _tab.Progress.Title);
     });
+
+    private Task OpenRebaseAsync()
+    {
+        _store.Save(new Settings
+        {
+            Repositories = new() { [_repo.RepoPath] = new Settings.RepositorySettings { PullBehavior = "rebase" } },
+        });
+        return OpenAsync();
+    }
 
     private Task PullAsync(bool fromDialog) => fromDialog ? _main.Pull.RunAsync(_tab) : _main.Pull.RunUpstreamAsync(_tab);
 

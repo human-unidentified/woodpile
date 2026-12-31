@@ -18,6 +18,7 @@
 - Deleting a tag with "Also delete on remote" deletes the remote tag first and keeps the local tag when the remote delete fails.
 - Force delete of a branch keeps the branch when another Git process adds a commit to it during the delete.
 - A worktree whose path has a line break, possible on Linux and macOS, is listed with its full path (needs Git 2.36 or later).
+- Pull with rebase asks before it removes commits without a word: commits that a force push removed from the upstream, and merge commits with changes of their own. It lists them, and Cancel changes nothing.
 - Actions > Backups reads a long backup list with at most eight git processes at once, and closing the tab stops the load.
 - Deleting a remote branch or a remote tag keeps it when it is not what you saw, for example after someone else pushed to it. Fetch first, then try again.
 - A `file:` search that starts while the file list is still built keeps the selected commit when the full results arrive.
