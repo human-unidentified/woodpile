@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
@@ -22,6 +23,7 @@ internal sealed class PullCheck
     /// <param name="expectedUpstream">A commit that the fetched upstream must contain, or null.</param>
     /// <param name="confirmedLosses">The commits that a rebase may lose.</param>
     /// <exception cref="RebaseLossException">A rebase would lose other commits.</exception>
+    /// <exception cref="UpstreamRewrittenException">A merge or a fast-forward would pull from a rewritten upstream.</exception>
     public async Task RunAsync(
         string repoPath,
         bool rebase,
@@ -95,13 +97,20 @@ internal sealed class PullCheck
             forkPoint = null;
         }
 
+        // After the fetch, so a force push that this pull brings counts too.
+        if (!rebase && fetched.Count == 1
+            && await ReadRewriteAsync(repoPath, source, fetched[0], cancellationToken).ConfigureAwait(false) is { } rewrite)
+        {
+            throw new UpstreamRewrittenException(rewrite, await UpdatesRefsAsync(repoPath, cancellationToken).ConfigureAwait(false));
+        }
+
         if (rebase && fetched.Count == 1)
         {
             var lost = await new UpstreamRewriteOps(_runner).ReadLostAsync(repoPath, fetched[0], forkPoint, cancellationToken).ConfigureAwait(false);
             if (lost.Any(commit => confirmedLosses?.Contains(commit.Sha) != true))
             {
                 var name = UpstreamRewriteOps.ShortName(tracking ?? $"{refspecs[0]}/{refspecs[1]}");
-                var updateRefs = await ReadAsync(repoPath, ["config", "--type=bool", "--get", "rebase.updateRefs"], cancellationToken).ConfigureAwait(false) == "true";
+                var updateRefs = await UpdatesRefsAsync(repoPath, cancellationToken).ConfigureAwait(false);
                 throw new RebaseLossException(new RebaseLoss(name, fetched[0], lost, updateRefs));
             }
         }
@@ -114,6 +123,26 @@ internal sealed class PullCheck
                 : check.ForMergeAsync(repoPath, commit, cancellationToken)).ConfigureAwait(false);
         }
     }
+
+    private async Task<UpstreamRewriteInfo?> ReadRewriteAsync(
+        string repoPath,
+        (string Remote, string Branch)? source,
+        string fetched,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await new UpstreamRewriteOps(_runner).ReadAsync(repoPath, source, fetched, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is GitException or FormatException or IOException or Win32Exception)
+        {
+            // The check only warns. The pull reports its own errors.
+            return null;
+        }
+    }
+
+    private async Task<bool> UpdatesRefsAsync(string repoPath, CancellationToken cancellationToken) =>
+        await ReadAsync(repoPath, ["config", "--type=bool", "--get", "rebase.updateRefs"], cancellationToken).ConfigureAwait(false) == "true";
 
     // With an empty --refmap the fetch writes only FETCH_HEAD. A refspec of the config can write into a local branch,
     // the checked-out one too, and only the fetch of "git pull" can do that.

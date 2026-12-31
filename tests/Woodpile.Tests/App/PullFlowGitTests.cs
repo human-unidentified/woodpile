@@ -166,11 +166,13 @@ public sealed class PullFlowGitTests : IDisposable
     });
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task RewrittenUpstream_CancelChangesNothing(bool fromDialog) => UiThread.Run(async () =>
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task RewrittenUpstream_CancelChangesNothing(bool fromDialog, bool fetched) => UiThread.Run(async () =>
     {
-        RewrittenUpstream.Create(_repo, _other);
+        RewrittenUpstream.Create(_repo, _other, fetch: fetched);
         await OpenAsync();
         var settings = ReadSettings();
         var refs = Refs();
@@ -190,15 +192,17 @@ public sealed class PullFlowGitTests : IDisposable
         Assert.Equal(string.Empty, _repo.Run("status", "--porcelain").StandardOutput);
         Assert.Equal(settings, ReadSettings());
         Assert.False(_main.PullNoFastForward);
-        Assert.Equal(string.Empty, _tab.Progress.Title);
+        Assert.False(_tab.Progress.IsVisible);
     });
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task RewrittenUpstream_RebaseRemovesOnlyTheListedCommitsAndKeepsABackup(bool fromDialog) => UiThread.Run(async () =>
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task RewrittenUpstream_RebaseRemovesOnlyTheListedCommitsAndKeepsABackup(bool fromDialog, bool fetched) => UiThread.Run(async () =>
     {
-        RewrittenUpstream.Create(_repo, _other, dropSecond: true);
+        RewrittenUpstream.Create(_repo, _other, dropSecond: true, fetched);
         await OpenAsync();
         var head = Head(_repo);
         if (fromDialog)
@@ -279,8 +283,31 @@ public sealed class PullFlowGitTests : IDisposable
 
         await _main.Pull.RunUpstreamAsync(_tab);
 
+        Assert.Contains("Other branches are not moved", Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown)).Detail, StringComparison.Ordinal);
         Assert.Null(_tab.Progress.Error);
         Assert.Equal(kept, _repo.Run("rev-parse", "kept").StandardOutput.Trim());
+    });
+
+    [Fact]
+    public Task RewrittenUpstream_WithAMergeOfItsOwnChanges_AsksOnce() => UiThread.Run(async () =>
+    {
+        _repo.Run("config", "rebase.rebaseMerges", "true");
+        RewrittenUpstream.Create(_repo, _other, fetch: false);
+        _repo.Run("switch", "--quiet", "-c", "side");
+        RewrittenUpstream.Commit(_repo, "side");
+        _repo.Run("switch", "--quiet", "main");
+        _repo.Run("merge", "--quiet", "--no-ff", "--no-commit", "side");
+        _repo.WriteFile("own.txt", "own");
+        _repo.Run("add", "own.txt");
+        _repo.Run("commit", "--quiet", "-m", "Merge side");
+        await OpenAsync();
+        _dialogs.Answer(true);
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        var question = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+        Assert.EndsWith(" Merge side", Assert.Single(question.Items!));
+        Assert.Null(_tab.Progress.Error);
     });
 
     [Fact]
@@ -422,7 +449,7 @@ public sealed class PullFlowGitTests : IDisposable
 
         Assert.Empty(_dialogs.Shown);
         Assert.Equal(head, Head(_repo));
-        Assert.Contains("would remove commits", _main.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Rebase removes commits", _main.StatusMessage, StringComparison.Ordinal);
         Assert.Contains(_tab.Title, _main.StatusMessage, StringComparison.Ordinal);
     });
 

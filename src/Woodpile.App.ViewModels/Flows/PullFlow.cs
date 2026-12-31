@@ -1,8 +1,6 @@
-using System.ComponentModel;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
-using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels.Flows;
 
@@ -57,18 +55,14 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             return;
         }
 
-        var options = await CheckRewriteAsync(tab, new PullOptions(
+        var options = new PullOptions(
             result.Remote,
             result.RemoteBranch,
             result.CommitMerged,
             result.IncludeMessages,
             result.NoFastForward,
             result.Rebase,
-            result.FastForwardOnly));
-        if (options is null)
-        {
-            return;
-        }
+            result.FastForwardOnly);
 
         var detail = $"{result.Remote}/{result.RemoteBranch} into {tab.BranchName}";
         if (await PullAsync(tab, ProgressTitle.Pull, options, detail))
@@ -98,60 +92,15 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
     {
         // A pull without the dialog does not show its mode, so a last choice from another repository must not start a rebase.
         var strategy = PullMode.For(PullBehaviorText.Parse(main.GetRepositorySettings(tab.RepoPath).PullBehavior), lastWasRebase: false);
-        var options = await CheckRewriteAsync(tab, new PullOptions(
+        await PullAsync(tab, ProgressTitle.For("Pull"), new PullOptions(
             Rebase: strategy == PullStrategy.Rebase,
             FastForwardOnly: strategy == PullStrategy.FastForwardOnly));
-        if (options is not null)
-        {
-            await PullAsync(tab, ProgressTitle.For("Pull"), options);
-        }
-    }
-
-    /// <summary>Asks before a merge or a fast-forward pull from a rewritten upstream.</summary>
-    /// <returns>The options of the pull, or null when the user cancels it.</returns>
-    private async Task<PullOptions?> CheckRewriteAsync(RepoTabViewModel tab, PullOptions options)
-    {
-        if (options.Rebase)
-        {
-            return options;
-        }
-
-        UpstreamRewriteInfo? rewrite;
-        try
-        {
-            rewrite = await new UpstreamRewriteOps(tab.Session.Runner).ReadAsync(
-                tab.RepoPath,
-                options is { Remote: { } remote, RemoteBranch: { } branch } ? (remote, branch) : null,
-                tab.LifetimeToken);
-        }
-        catch (Exception exception) when (exception is GitException or FormatException or IOException or Win32Exception)
-        {
-            // The check only warns. The pull reports its own errors.
-            return options;
-        }
-
-        if (rewrite is null)
-        {
-            return options;
-        }
-
-        main.BeginDialog(tab);
-        return await dialogs.ConfirmAsync(RewriteQuestion(rewrite))
-            ? options with
-            {
-                Rebase = true,
-                FastForwardOnly = false,
-                ExpectedUpstream = rewrite.UpstreamSha,
-                ConfirmedLosses = rewrite.Removed.Select(commit => commit.Sha).ToList(),
-            }
-            : null;
     }
 
     private static ConfirmRequest RewriteQuestion(UpstreamRewriteInfo rewrite)
     {
         var one = rewrite.Equivalent == 1;
-        var detail = $"Commits only on your branch: {rewrite.Ahead}. Only on the upstream: {rewrite.Behind}. "
-            + "Counted at the last fetch.\n\n"
+        var detail = $"Commits only on your branch: {rewrite.Ahead}. Only on the upstream: {rewrite.Behind}.\n\n"
             + "Rebase your commits onto the upstream? Woodpile creates a backup ref first.";
         var removed = rewrite.Removed.Count;
         if (removed > 0)
@@ -182,12 +131,6 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             detail += "\n\nA rebase does not make again the changes that only a merge commit has.";
         }
 
-        // The pull after this question turns the setting off.
-        if (loss.UpdateRefs)
-        {
-            detail += "\n\nOther branches are not moved, although rebase.updateRefs is on.";
-        }
-
         return new ConfirmRequest(
             "Rebase removes commits",
             $"{loss.Upstream} does not have the changes of {(count == 1 ? "1 commit" : $"{count} commits")} of your branch.",
@@ -196,6 +139,13 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             Dangerous: true,
             Items(loss.Commits));
     }
+
+    // The pull after a question turns "rebase.updateRefs" off.
+    private static ConfirmRequest WithUpdateRefsNote(ConfirmRequest question, bool updateRefs) => updateRefs
+        ? question with { Detail = question.Detail + "\n\nOther branches are not moved, although rebase.updateRefs is on." }
+        : question;
+
+    private static List<string> Shas(IEnumerable<Commit> commits) => commits.Select(commit => commit.Sha).ToList();
 
     private static List<string> Items(IEnumerable<Commit> commits) =>
         commits.Select(commit => $"{commit.ShortSha} {commit.Subject}").ToList();
@@ -206,12 +156,14 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
         return dialogs.ShowErrorAsync("Pull", message);
     }
 
-    /// <returns>False when the user keeps the commits that a rebase would remove.</returns>
+    /// <summary>Pulls. When the pull stops after its fetch with a question, asks it and pulls again.</summary>
+    /// <returns>False when the pull stopped at a question.</returns>
     private async Task<bool> PullAsync(RepoTabViewModel tab, ProgressTitle title, PullOptions options, string? detail = null)
     {
         while (true)
         {
-            RebaseLoss? loss = null;
+            ConfirmRequest? question = null;
+            var confirmed = options;
             await operations.RunAsync(
                 tab,
                 title,
@@ -221,15 +173,32 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
                     {
                         return await tab.PullAsync(options, output, token);
                     }
+                    catch (UpstreamRewrittenException exception)
+                    {
+                        question = WithUpdateRefsNote(RewriteQuestion(exception.Rewrite), exception.UpdateRefs);
+                        confirmed = options with
+                        {
+                            Rebase = true,
+                            FastForwardOnly = false,
+                            ExpectedUpstream = exception.Rewrite.UpstreamSha,
+                            ConfirmedLosses = Shas(exception.Rewrite.Removed),
+                        };
+                    }
                     catch (RebaseLossException exception)
                     {
-                        loss = exception.Loss;
-                        return null;
+                        question = WithUpdateRefsNote(LossQuestion(exception.Loss), exception.Loss.UpdateRefs);
+                        confirmed = options with
+                        {
+                            ExpectedUpstream = exception.Loss.UpstreamSha,
+                            ConfirmedLosses = Shas(exception.Loss.Commits),
+                        };
                     }
+
+                    return null;
                 },
                 detail,
                 kind: options.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
-            if (loss is null)
+            if (question is null)
             {
                 return true;
             }
@@ -242,21 +211,17 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             tab.Progress.Dismiss();
             if (!ReferenceEquals(main.ActiveTab, tab))
             {
-                main.StatusMessage = $"The pull of {tab.Title} stopped, because the rebase would remove commits. Pull again to see them.";
+                main.StatusMessage = $"The pull of {tab.Title} stopped with the question \"{question.Title}\". Pull again to see it.";
                 return false;
             }
 
             main.BeginDialog(tab);
-            if (!await dialogs.ConfirmAsync(LossQuestion(loss)))
+            if (!await dialogs.ConfirmAsync(question))
             {
                 return false;
             }
 
-            options = options with
-            {
-                ExpectedUpstream = loss.UpstreamSha,
-                ConfirmedLosses = loss.Commits.Select(commit => commit.Sha).ToList(),
-            };
+            options = confirmed;
         }
     }
 }

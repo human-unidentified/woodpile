@@ -15,10 +15,12 @@ public sealed class UpstreamRewriteOps
     }
 
     /// <param name="source">The remote and its branch, or null for the upstream of the current branch.</param>
+    /// <param name="fetched">The fetched commit of the upstream, or null for the commit of the last fetch.</param>
     /// <returns>Null when the source is not a rewritten upstream of the current branch.</returns>
     public async Task<UpstreamRewriteInfo?> ReadAsync(
         string repoPath,
         (string Remote, string Branch)? source,
+        string? fetched = null,
         CancellationToken cancellationToken = default)
     {
         var head = await ReadLineAsync(repoPath, ["symbolic-ref", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
@@ -42,7 +44,7 @@ public sealed class UpstreamRewriteOps
         }
 
         // One commit for all reads and for the check of the pull. A fetch can move the ref at any time.
-        var upstreamSha = await ReadLineAsync(repoPath, ["rev-parse", "--verify", "--quiet", $"{upstream}^{{commit}}"], cancellationToken).ConfigureAwait(false);
+        var upstreamSha = fetched ?? await ReadLineAsync(repoPath, ["rev-parse", "--verify", "--quiet", $"{upstream}^{{commit}}"], cancellationToken).ConfigureAwait(false);
         if (upstreamSha is null)
         {
             return null;
@@ -81,9 +83,15 @@ public sealed class UpstreamRewriteOps
         }
 
         var keepsMerges = await KeepsMergesAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        // With rebaseMerges, a merge with changes of its own is still lost. The pull must not ask a second time for it.
+        var lost = (await ReadLostAsync(repoPath, upstreamSha, forkPoint, cancellationToken).ConfigureAwait(false))
+            .Select(commit => commit.Sha)
+            .ToHashSet(StringComparer.Ordinal);
         var removed = local
             .Where(entry => entry.Marker != BranchCompareMarker.Equivalent
-                && (belowForkPoint.Contains(entry.Commit.Sha) || (entry.Commit.Parents.Count > 1 && !keepsMerges)))
+                && (lost.Contains(entry.Commit.Sha)
+                    || belowForkPoint.Contains(entry.Commit.Sha)
+                    || (entry.Commit.Parents.Count > 1 && !keepsMerges)))
             .Select(entry => entry.Commit)
             .ToList();
         return new UpstreamRewriteInfo(ShortName(upstream), upstreamSha, ahead, behind, equivalent, removed);
