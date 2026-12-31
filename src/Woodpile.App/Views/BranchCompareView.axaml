@@ -8,7 +8,7 @@
              x:DataType="vm:BranchCompareViewModel">
     <UserControl.DataTemplates>
         <DataTemplate x:DataType="vm:BranchCompareCommitItem">
-            <Grid Classes="commitRow"
+            <Grid Classes="commitRow twoLine"
                   ColumnDefinitions="*,Auto"
                   RowDefinitions="Auto,Auto"
                   ColumnSpacing="{StaticResource Space8}"

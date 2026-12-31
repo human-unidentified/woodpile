@@ -1050,6 +1050,10 @@
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="Background" Value="Transparent" />
     </Style>
+    <!-- Two-line rows keep their text clear of the focus frame. -->
+    <Style Selector="Grid.commitRow.twoLine">
+        <Setter Property="Margin" Value="0,4" />
+    </Style>
     <Style Selector="Panel.chevronSpace">
         <Setter Property="Width" Value="16" />
     </Style>

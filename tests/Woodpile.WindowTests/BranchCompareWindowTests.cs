@@ -228,6 +228,34 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task CommitRow_LeavesRoomForTheFocusFrame()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var currentList = List(ViewOf(dialog), "CurrentCommitsList");
+            await driver.WaitForAsync(() => currentList.GetRealizedContainers().Any(item => item.Bounds.Height > 0));
+            var row = currentList.GetRealizedContainers().OfType<ListBoxItem>().First();
+
+            // The frame is drawn inside the row: 2 px outer and 1 px inner line.
+            const double frame = 3;
+            var texts = row.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).ToList();
+            var top = texts.Min(block => block.TranslatePoint(default, row)!.Value.Y);
+            var bottom = texts.Max(block => block.TranslatePoint(new Point(0, block.Bounds.Height), row)!.Value.Y);
+
+            Assert.True(top >= frame, $"top gap: {top}");
+            Assert.True(row.Bounds.Height - bottom >= frame, $"bottom gap: {row.Bounds.Height - bottom}");
+            Assert.Equal(top, row.Bounds.Height - bottom, 1.0);
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await flow;
+        });
+    }
+
+    [Fact]
     public async Task ClickingTheInitiallySelectedCommit_PreviewsIt()
     {
         using var repo = CreateRepo();
