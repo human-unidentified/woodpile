@@ -7,7 +7,7 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private async void OnBlameFileHistoryClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private async void OnBlameClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
@@ -38,15 +38,20 @@ public sealed partial class MainWindow
             }
         }
 
+        var path = change?.Path ?? commitFile?.Path;
         var menuItem = new MenuItem
         {
             Header = header,
             IsEnabled = target is not null,
+            [ToolTip.TipProperty] = target is not null ? null
+                : change is not null ? tab.ChangeBlameToolTip
+                : tab.CommitDetails.BlameToolTip,
+            [ToolTip.ShowOnDisabledProperty] = true,
             InputGesture = new KeyGesture(Key.A, Shortcuts.PlatformModifier | KeyModifiers.Shift),
         };
-        if (target is not null)
+        if (target is not null && path is not null)
         {
-            menuItem.Click += async (_, _) => await RunUiAsync(() => tab.OpenBlameAsync(target), "Blame");
+            menuItem.Click += async (_, _) => await RunUiAsync(() => tab.OpenBlameForFileAsync(path), "Blame");
         }
 
         flyout.Items.Add(menuItem);
@@ -59,30 +64,30 @@ public sealed partial class MainWindow
             return;
         }
 
-        BlameTarget? target = null;
         if (tab.IsFileHistoryView)
         {
-            target = await tab.FileHistory.ReadBlameTargetAsync();
-            if (!tab.IsFileHistoryView || tab.IsBlameView)
+            var target = await tab.FileHistory.ReadBlameTargetAsync();
+            if (target is not null && tab.IsFileHistoryView && !tab.IsBlameView)
             {
-                return;
+                await tab.OpenBlameAsync(target);
             }
-        }
-        else if (tab.IsChangesView)
-        {
-            if (tab.ToolChange is { } change)
-            {
-                target = RepoTabViewModel.BlameTargetFor(change);
-            }
-        }
-        else if (!tab.CommitDetails.IsCommitFilesStale && tab.CommitDetails.SelectedCommitFile is { } file)
-        {
-            target = tab.BlameTargetFor(file)?.Target;
+
+            return;
         }
 
-        if (target is not null)
+        string? path = null;
+        if (tab.IsChangesView)
         {
-            await tab.OpenBlameAsync(target);
+            path = tab.CanBlameSelectedChange ? tab.ToolChange?.Path : null;
+        }
+        else if (!tab.CommitDetails.IsCommitFilesStale && tab.CommitDetails.CanBlameSelectedFile)
+        {
+            path = tab.CommitDetails.SelectedCommitFile?.Path;
+        }
+
+        if (path is not null)
+        {
+            await tab.OpenBlameForFileAsync(path);
         }
     }
 }

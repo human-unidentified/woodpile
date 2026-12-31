@@ -1937,7 +1937,11 @@
                                                 HiddenNotice="{Binding ActiveTab.CommitDetails.DiffHiddenNotice}"
                                                 LargeDiff="{Binding ActiveTab.CommitDetails.LargeDiff}"
                                                 Images="{Binding ActiveTab.CommitDetails.DiffImages}"
-                                                IsCovered="{Binding IsHistoryDiffCovered}" />
+                                                IsCovered="{Binding IsHistoryDiffCovered}"
+                                                ShowsBlame="True"
+                                                CanBlame="{Binding ActiveTab.CommitDetails.CanBlameSelectedFile, FallbackValue=False}"
+                                                BlameToolTip="{Binding ActiveTab.CommitDetails.BlameToolTip}"
+                                                BlameClick="OnBlameClick" />
                             </Grid>
                             </Grid>
                         </Border>
@@ -2211,6 +2215,12 @@
                                                        Grid.Column="1"
                                                        Classes="diffActions">
                                                 <Button Classes="outline"
+                                                        Content="Blame"
+                                                        Click="OnBlameClick"
+                                                        IsEnabled="{Binding ActiveTab.CanBlameSelectedChange, FallbackValue=False}"
+                                                        ToolTip.Tip="{Binding ActiveTab.ChangeBlameToolTip}"
+                                                        ToolTip.ShowOnDisabled="True" />
+                                                <Button Classes="outline"
                                                         Content="{Binding ActiveTab.PartialStagingActionLabel}"
                                                         Click="OnApplySelectedLinesClick"
                                                         IsEnabled="{Binding ActiveTab.CanApplySelectedLines}"
@@ -2375,7 +2385,7 @@
                                                 AutomationProperties.Name="Open in browser" />
                                         <Button Classes="mini"
                                                 Content="Blame"
-                                                Click="OnBlameFileHistoryClick"
+                                                Click="OnBlameClick"
                                                 IsEnabled="{Binding ActiveTab.FileHistory.CanBlame, FallbackValue=True}"
                                                 ToolTip.Tip="{Binding ActiveTab.FileHistory.BlameToolTip}"
                                                 ToolTip.ShowOnDisabled="True"

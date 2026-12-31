@@ -34,6 +34,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     private LoadRun? _run;
     private IReadOnlyList<string> _ignoreRevsFiles = [];
     private bool _disposed;
+    private int _fileVersion;
 
     [ObservableProperty]
     private string _path = string.Empty;
@@ -96,7 +97,10 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         _operations = new BlameOps(session.Runner);
         _showCommit = showCommit;
         _batchTimer = ui.CreateTimer(BatchInterval, DrainRun);
+        FileList.Chosen += item => _ui.Observe(ShowFileAsync(item), "Blame file");
     }
+
+    public BlameFilesViewModel FileList { get; } = new();
 
     public event EventHandler? CloseRequested;
 
@@ -148,6 +152,10 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         await LoadAsync(target, allowLarge: false);
     }
 
+    /// <summary>Opens Blame with a list of files next to it.</summary>
+    public Task OpenFromListAsync(IReadOnlyList<BlameFileItem> files, string path, bool fromChanges) =>
+        !_disposed && FileList.Show(files, path, fromChanges) is { } file ? ShowFileAsync(file) : Task.CompletedTask;
+
     [RelayCommand]
     private void Optimize() => OptimizeRequested?.Invoke(this, EventArgs.Empty);
 
@@ -197,6 +205,8 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     /// <summary>Stops all work and forgets the file. Call it when the view closes.</summary>
     public void Reset()
     {
+        _fileVersion++;
+        FileList.Clear();
         CancelLoad();
         CancelMessageReads();
         _navigation.Clear();
@@ -367,6 +377,50 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
         var line = CurrentLine > 0 ? CurrentLine : target.Line;
         _ui.Observe(LoadAsync(target with { Line = line }, allowLarge: false), "Reload blame");
+    }
+
+    // Another file starts a new history of Back and Forward.
+    private async Task ShowFileAsync(BlameFileItem file)
+    {
+        var version = ++_fileVersion;
+        CancelLoad();
+        _navigation.Clear();
+        UpdateNavigation();
+        FindStatus = string.Empty;
+        var target = file.Target;
+        var reason = file.Reason;
+        if (target?.Sha == BlameTargetRule.Head)
+        {
+            var head = await _session.ReadHeadAsync();
+            if (version != _fileVersion)
+            {
+                return;
+            }
+
+            target = head.Sha is { } sha ? target with { Sha = sha } : null;
+            reason = "The file was never committed.";
+        }
+
+        if (target is null)
+        {
+            ShowUnavailable(file.Path, reason!);
+            return;
+        }
+
+        await OpenAsync(target);
+    }
+
+    private void ShowUnavailable(string path, string reason)
+    {
+        Path = path;
+        RevisionText = string.Empty;
+        Model = null;
+        Lines = null;
+        CurrentLine = 0;
+        StatusText = string.Empty;
+        ShowOptimizeHint = false;
+        StateMessage = reason;
+        State = BlameState.Unavailable;
     }
 
     private void UpdateNavigation()

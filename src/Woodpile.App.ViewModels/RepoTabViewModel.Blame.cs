@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Blame;
-using Woodpile.Git.Model;
 
 namespace Woodpile.App.ViewModels;
 
@@ -10,6 +9,14 @@ public partial class RepoTabViewModel
     private bool _isBlameView;
 
     public BlameViewModel Blame { get; }
+
+    public bool CanBlameSelectedChange => ChangeBlameReason is null;
+
+    public string ChangeBlameToolTip => ChangeBlameReason ?? CommitDetailsViewModel.BlameTip;
+
+    private string? ChangeBlameReason => ToolChange is { } change
+        ? BlameTargetRule.For(change, StagedChanges.FirstOrDefault(staged => staged.Path == change.Path)).Reason
+        : "Select one file to blame.";
 
     public async Task OpenBlameAsync(BlameTarget target)
     {
@@ -22,17 +29,52 @@ public partial class RepoTabViewModel
         await Blame.OpenAsync(target);
     }
 
+    /// <summary>Blame of a file of Changes or of the commit details, with the other files next to it.</summary>
+    public async Task OpenBlameForFileAsync(string path)
+    {
+        var fromChanges = IsChangesView;
+        var sha = CommitDetails.IsComparingCommits ? CommitDetails.ComparisonToSha : CommitDetails.SelectedCommit?.Sha;
+        var files = fromChanges ? BlameFilesViewModel.ForChanges(StagedChanges, UnstagedChanges)
+            : sha is null ? []
+            : BlameFilesViewModel.ForCommit(CommitDetails.CommitFiles, sha, CommitDetails.IsComparingCommits);
+        if (_disposed || files.All(file => file.Path != path))
+        {
+            return;
+        }
+
+        IsBlameView = true;
+        await Blame.OpenFromListAsync(files, path, fromChanges);
+    }
+
+    /// <summary>Close and Esc: the screen below selects the file that the user looked at last.</summary>
+    public void LeaveBlame()
+    {
+        var path = Blame.FileList.MovedTo;
+        var fromChanges = Blame.FileList.FromChanges;
+        CloseBlame();
+        if (path is null)
+        {
+            return;
+        }
+
+        if (fromChanges)
+        {
+            SelectChangeFile(path);
+        }
+        else
+        {
+            CommitDetails.SelectCommitFile(path);
+        }
+    }
+
     public void CloseBlame()
     {
         IsBlameView = false;
         Blame.Reset();
     }
 
-    /// <summary>Blame of the file on disk. A new file, a deleted file and a submodule have no blame.</summary>
-    public static BlameTarget? BlameTargetFor(FileChangeItem change) =>
-        change.IsSubmodule || change.Status is FileChangeStatus.Untracked or FileChangeStatus.Deleted
-            ? null
-            : new BlameTarget(change.Path);
+    /// <summary>Null when Blame has nothing to show for the change.</summary>
+    public static BlameTarget? BlameTargetFor(FileChangeItem change) => BlameTargetRule.For(change).Target;
 
     /// <summary>
     /// Blame of a file of the selected commit, or of the newer commit when two commits are compared.
@@ -41,19 +83,18 @@ public partial class RepoTabViewModel
     public (BlameTarget Target, string MenuText)? BlameTargetFor(CommitFileItem file)
     {
         var sha = CommitDetails.IsComparingCommits ? CommitDetails.ComparisonToSha : CommitDetails.SelectedCommit?.Sha;
-        if (string.IsNullOrEmpty(sha) || file.Kind == TreeEntryKind.Submodule)
+        if (string.IsNullOrEmpty(sha))
         {
             return null;
         }
 
-        if (CommitDetails.IsComparingCommits)
+        var comparing = CommitDetails.IsComparingCommits;
+        if (BlameTargetRule.For(file, sha, comparing).Target is not { } target)
         {
-            return file.IsDeleted ? null : (new BlameTarget(file.Path, sha), "Blame at newer commit");
+            return null;
         }
 
-        return file.IsDeleted
-            ? (new BlameTarget(file.Path, sha + "^"), "Blame before this commit")
-            : (new BlameTarget(file.Path, sha), "Blame at this commit");
+        return (target, comparing ? "Blame at newer commit" : file.IsDeleted ? "Blame before this commit" : "Blame at this commit");
     }
 
     private void ShowCommitFromBlame(string sha)

@@ -32,7 +32,36 @@ public sealed partial class DiffPane : Grid
     public static readonly StyledProperty<LargeDiffState?> LargeDiffProperty =
         AvaloniaProperty.Register<DiffPane, LargeDiffState?>(nameof(LargeDiff));
 
+    public static readonly StyledProperty<bool> ShowsBlameProperty =
+        AvaloniaProperty.Register<DiffPane, bool>(nameof(ShowsBlame));
+
+    public static readonly StyledProperty<bool> CanBlameProperty =
+        AvaloniaProperty.Register<DiffPane, bool>(nameof(CanBlame));
+
+    public static readonly StyledProperty<string?> BlameToolTipProperty =
+        AvaloniaProperty.Register<DiffPane, string?>(nameof(BlameToolTip));
+
     public DiffPane() => InitializeComponent();
+
+    public event EventHandler<RoutedEventArgs>? BlameClick;
+
+    public bool ShowsBlame
+    {
+        get => GetValue(ShowsBlameProperty);
+        set => SetValue(ShowsBlameProperty, value);
+    }
+
+    public bool CanBlame
+    {
+        get => GetValue(CanBlameProperty);
+        set => SetValue(CanBlameProperty, value);
+    }
+
+    public string? BlameToolTip
+    {
+        get => GetValue(BlameToolTipProperty);
+        set => SetValue(BlameToolTipProperty, value);
+    }
 
     public LargeDiffState? LargeDiff
     {
@@ -75,6 +104,8 @@ public sealed partial class DiffPane : Grid
         get => GetValue(LinesProperty);
         set => SetValue(LinesProperty, value);
     }
+
+    private void OnBlameButtonClick(object? sender, RoutedEventArgs e) => BlameClick?.Invoke(this, e);
 
     private void OnDiffModeInlineClick(object? sender, RoutedEventArgs e)
     {

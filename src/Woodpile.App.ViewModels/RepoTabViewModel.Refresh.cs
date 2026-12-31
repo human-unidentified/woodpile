@@ -279,6 +279,7 @@ public partial class RepoTabViewModel
             }
 
             UpdateChangeRows(selectedPath);
+            Blame.FileList.RefreshChanges(StagedChanges, UnstagedChanges);
             ConflictFiles = new ObservableCollection<ConflictFileItem>(BuildConflictRows(status, unmergedPaths));
             unmergedCount = unmergedPaths.Count;
         }

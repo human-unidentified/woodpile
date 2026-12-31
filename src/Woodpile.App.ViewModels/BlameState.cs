@@ -9,4 +9,5 @@ public enum BlameState
     Empty,
     TooLarge,
     Error,
+    Unavailable,
 }
