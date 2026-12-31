@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.Tests.App;
@@ -48,5 +49,5 @@ public sealed class HistoryReloadRuleTests
             selected,
             firstVisible);
 
-    private static int OldIndex(string sha) => int.Parse(sha.TrimStart('c', 'g', 'o', 'n', 'e'));
+    private static int OldIndex(string sha) => int.Parse(sha.TrimStart('c', 'g', 'o', 'n', 'e'), CultureInfo.InvariantCulture);
 }

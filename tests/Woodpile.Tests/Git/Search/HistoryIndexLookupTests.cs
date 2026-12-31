@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.Git.Model;
 using Woodpile.Git.Search;
 
@@ -22,7 +23,7 @@ public sealed class HistoryIndexLookupTests
         }
     }
 
-    private static string Sha(int number) => number.ToString("x40");
+    private static string Sha(int number) => number.ToString("x40", CultureInfo.InvariantCulture);
 
     private static Commit Commit(int number) =>
         new(Sha(number), [], "Author", "author@example.com", DateTimeOffset.UnixEpoch, "Subject");

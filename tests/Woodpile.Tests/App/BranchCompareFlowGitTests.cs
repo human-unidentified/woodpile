@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
@@ -535,7 +536,7 @@ public sealed class BranchCompareFlowGitTests : IDisposable
             const string author = "Woodpile Test <dev@example.com> 1700000000 +0000";
             var subject = $"Older change {index}";
             import.Append("commit refs/heads/older-history\n")
-                .Append($"committer {author}\ndata {subject.Length}\n{subject}\n");
+                .Append(CultureInfo.InvariantCulture, $"committer {author}\ndata {subject.Length}\n{subject}\n");
         }
 
         await _repo.Runner.RunAsync(_repo.RepoPath, ["fast-import", "--quiet"],

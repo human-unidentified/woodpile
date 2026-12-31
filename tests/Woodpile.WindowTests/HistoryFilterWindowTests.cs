@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -1308,10 +1309,10 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
                 var seconds = new DateTimeOffset(local).ToUnixTimeSeconds();
                 var bytes = Encoding.UTF8.GetByteCount(subject);
                 stream.Append("commit refs/heads/main\n")
-                    .Append($"author {author} <author{i}@example.invalid> {seconds} +0000\n")
-                    .Append($"committer {author} <author{i}@example.invalid> {seconds} +0000\n")
-                    .Append($"data {bytes}\n{subject}\n")
-                    .Append($"M 100644 inline file.txt\ndata {bytes}\n{subject}\n");
+                    .Append(CultureInfo.InvariantCulture, $"author {author} <author{i}@example.invalid> {seconds} +0000\n")
+                    .Append(CultureInfo.InvariantCulture, $"committer {author} <author{i}@example.invalid> {seconds} +0000\n")
+                    .Append(CultureInfo.InvariantCulture, $"data {bytes}\n{subject}\n")
+                    .Append(CultureInfo.InvariantCulture, $"M 100644 inline file.txt\ndata {bytes}\n{subject}\n");
             }
 
             repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet"], new GitOptions { StandardInput = stream.ToString() })

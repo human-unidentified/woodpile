@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -1102,7 +1103,7 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
                 && viewModel.FileRows is { Count: > 0 }
                 && viewModel.DiffLines is { Count: > 0 },
             () => $"loading {viewModel.IsLoading}, {viewModel.CurrentCommits.Count}/{viewModel.SelectedCommits.Count} commits, "
-                + $"diff {viewModel.DiffLines?.Count.ToString() ?? "null"}");
+                + $"diff {viewModel.DiffLines?.Count.ToString(CultureInfo.InvariantCulture) ?? "null"}");
     }
 
     private static async Task<IReadOnlyList<ListBoxItem>> WaitForFileRowsAsync(WindowDriver driver, ListBox filesList)

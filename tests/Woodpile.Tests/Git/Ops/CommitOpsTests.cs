@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.Fixtures;
 
@@ -22,7 +23,7 @@ public sealed class CommitOpsTests
         repo.Run("add", "file.txt");
         await commits.CommitAsync(repo.RepoPath, "Amended subject", amend: true);
         Assert.Equal("Amended subject", await repo.ReadHeadMessageAsync());
-        Assert.Equal(1, int.Parse(repo.Run("rev-list", "--count", "HEAD").StandardOutput.Trim()));
+        Assert.Equal(1, int.Parse(repo.Run("rev-list", "--count", "HEAD").StandardOutput.Trim(), CultureInfo.InvariantCulture));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.Git.Model;
 using Woodpile.Git.Search;
 
@@ -174,7 +175,7 @@ public sealed class HistoryFilterTests
     }
 
     private static Commit CommitAt(int index, string author, DateTimeOffset date) =>
-        new(index.ToString("x40"), [], author, $"{author}@example.invalid", date, $"Commit {index}");
+        new(index.ToString("x40", CultureInfo.InvariantCulture), [], author, $"{author}@example.invalid", date, $"Commit {index}");
 
     private static DateTimeOffset Local(int year, int month, int day, int hour = 0, int minute = 0, int second = 0) =>
         new(new DateTime(year, month, day, hour, minute, second, DateTimeKind.Local));

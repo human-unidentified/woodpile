@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Woodpile.Platform.Instances;
 using Woodpile.Tests.Fixtures;
 
@@ -281,7 +282,7 @@ public sealed class SingleInstanceTests
             Assert.Equal(3, lines.Length);
             Assert.False(string.IsNullOrWhiteSpace(lines[0]));
             Assert.False(string.IsNullOrWhiteSpace(lines[1]));
-            Assert.Equal(Environment.ProcessId.ToString(), lines[2]);
+            Assert.Equal(Environment.ProcessId.ToString(CultureInfo.InvariantCulture), lines[2]);
             if (!OperatingSystem.IsWindows())
             {
                 Assert.Equal(

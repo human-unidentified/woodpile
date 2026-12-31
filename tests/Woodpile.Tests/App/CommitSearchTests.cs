@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;
 
@@ -29,7 +30,7 @@ public sealed class CommitSearchTests
         Assert.Equal("Found 250", CommitSearch.Summary(found.Count));
     }
 
-    private static int Position(string sha) => int.Parse(sha);
+    private static int Position(string sha) => int.Parse(sha, CultureInfo.InvariantCulture);
 
     private static Func<IReadOnlyList<int>, Task> Add(List<int> found) => positions =>
     {
@@ -43,7 +44,7 @@ public sealed class CommitSearchTests
         yield return "not a commit id";
         for (var i = 0; i < count; i++)
         {
-            yield return i.ToString("D40");
+            yield return i.ToString("D40", CultureInfo.InvariantCulture);
         }
 
         if (fail)

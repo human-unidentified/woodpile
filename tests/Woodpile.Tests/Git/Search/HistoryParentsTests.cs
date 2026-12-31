@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.Git.Model;
 using Woodpile.Git.Search;
 
@@ -34,12 +35,12 @@ public sealed class HistoryParentsTests
     {
         var index = new HistoryIndex();
         var commits = Enumerable.Range(0, 3000)
-            .Select(number => Commit(number.ToString("x40"), (number + 1).ToString("x40")))
+            .Select(number => Commit(number.ToString("x40", CultureInfo.InvariantCulture), (number + 1).ToString("x40", CultureInfo.InvariantCulture)))
             .ToList();
 
         index.AddBatch(commits);
 
-        Assert.Equal([3000.ToString("x40")], index.GetParents(2999));
+        Assert.Equal([3000.ToString("x40", CultureInfo.InvariantCulture)], index.GetParents(2999));
     }
 
     private static HistoryIndex CreateIndex()
