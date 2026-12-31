@@ -717,7 +717,7 @@ public sealed partial class RepoHistoryView : UserControl
 
     private FileHistoryPlace? CaptureFirstVisibleEntry()
     {
-        if (_history is not { } history
+        if (_history is null
             || HistoryList.ItemsSource is not FileHistoryEntriesSource source
             || source.Count == 0
             || HistoryList.Scroll is not { } scroll)

@@ -38,7 +38,7 @@ internal static class FileHistoryDiffBuilder
             }
 
             var canonical = canonicalFiles[i];
-            DiffFile? visible = null;
+            DiffFile? visible;
             if (exactMode)
             {
                 visible = TakeVisible(visibleQueues!, canonical);

@@ -60,7 +60,7 @@ public sealed class FileHistoryBlamePinTests
     [Fact]
     public async Task ShowBlameCommit_ControlCharactersInPath_AreEscapedInPinnedHeaderOnly()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, diff) = Create();
         using var _ = history;
         var target = Sha(88);
         var script = source.AddScript(Query);
@@ -182,7 +182,7 @@ public sealed class FileHistoryBlamePinTests
     [Fact]
     public async Task ShowBlameCommit_ErrorBeforeEof_DoesNotClaimMissingCommit()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, diff) = Create();
         using var _ = history;
         var target = Sha(99);
         var script = source.AddScript(Query);
@@ -371,7 +371,7 @@ public sealed class FileHistoryBlamePinTests
     [Fact]
     public async Task ReturnToHistory_WithEmptyPreviousSelection_ShowsPromptWithoutAutoSelect()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, _) = Create();
         using var _ = history;
         var script = source.AddScript(Query);
         script.EmitRange([HistoryCommit(1), HistoryCommit(2)]);
@@ -470,7 +470,7 @@ public sealed class FileHistoryBlamePinTests
     [Fact]
     public async Task PinnedCommit_IgnoresPreviousPathEqualToPath()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, diff) = Create();
         using var _ = history;
         var script = source.AddScript(Query);
         script.EmitRange([HistoryCommit(1)]);
