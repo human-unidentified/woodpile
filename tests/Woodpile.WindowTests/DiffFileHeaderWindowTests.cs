@@ -134,6 +134,16 @@ public sealed class DiffFileHeaderWindowTests(HeadlessApp app)
 
         Assert.Equal(3, groups);
         Assert.Equal([1, 2, 3], files.Order());
+
+        while (view.CanGoToPreviousChange)
+        {
+            view.GoToPreviousChange();
+            var start = view.CurrentChange!.Value.Start;
+            await driver.WaitForAsync(
+                () => view.RowTop(start) >= scroll.Offset.Y + (scroll.Offset.Y > 0 ? 26 : 0)
+                    && view.RowTop(start + 1) <= scroll.Offset.Y + scroll.Viewport.Height,
+                () => $"row {start} at {view.RowTop(start)}, offset {scroll.Offset.Y}");
+        }
         window.Close();
     });
 
@@ -170,6 +180,140 @@ public sealed class DiffFileHeaderWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => view.DrawnHeaderNames.SequenceEqual([LongPath]));
         window.Close();
     });
+
+    [Theory]
+    [InlineData(DiffViewMode.Inline)]
+    [InlineData(DiffViewMode.SideBySide)]
+    public async Task TheBarOfTheFileAtTheTop_Stays_AndTheNextOnePushesItOut(DiffViewMode mode) => await app.RunAsync(async driver =>
+    {
+        var view = CreateView(mode);
+        var window = Show(driver, view, height: 200);
+        view.Lines = ThreeFiles();
+        await driver.WaitForAsync(() => view.HasDrawnItsLines);
+        var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        await driver.WaitForAsync(() => scroll.Extent.Height > scroll.Viewport.Height);
+        var headers = Headers(view);
+        var next = view.RowTop(headers[1]);
+
+        async Task AssertStickyAt(double offset, (int Row, double Top)? expected)
+        {
+            scroll.Offset = new Vector(0, offset);
+            await driver.WaitForAsync(
+                () => Math.Abs(scroll.Offset.Y - offset) < 0.01 && Same(view.DrawnStickyHeader, expected),
+                () => $"offset {scroll.Offset.Y}, sticky {view.DrawnStickyHeader}, expected {expected} at {offset}");
+        }
+
+        await AssertStickyAt(0, null);
+        await AssertStickyAt(5, (headers[0], 0));
+        await AssertStickyAt(next / 2, (headers[0], 0));
+        await AssertStickyAt(next - 26, (headers[0], 0));
+        await AssertStickyAt(next - 16, (headers[0], -10));
+        await AssertStickyAt(next - 1, (headers[0], -25));
+        // The gap of the second file, and then its own bar.
+        await AssertStickyAt(next, null);
+        await AssertStickyAt(next + 8, null);
+        await AssertStickyAt(next + 9, (headers[1], 0));
+        await AssertStickyAt(view.RowTop(headers[2]) + 30, (headers[2], 0));
+        await AssertStickyAt(0, null);
+        window.Close();
+    });
+
+    [Fact]
+    public async Task TheUpKey_NeverPutsTheSelectedLineUnderTheStickyBar() => await app.RunAsync(async driver =>
+    {
+        var view = CreateView(DiffViewMode.Inline);
+        view.SelectsLines = true;
+        var window = Show(driver, view, height: 200);
+        view.Lines = ThreeFiles();
+        await driver.WaitForAsync(() => view.HasDrawnItsLines);
+        var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        await driver.WaitForAsync(() => scroll.Extent.Height > scroll.Viewport.Height);
+        Canvas(view).Focus();
+        var headers = Headers(view);
+
+        // The first Up takes the last row and shows it.
+        WindowDriver.Press(window, PhysicalKey.ArrowUp);
+        while (view.SelectedLineIndexes[0] > 1)
+        {
+            WindowDriver.Press(window, PhysicalKey.ArrowUp);
+            var row = view.SelectedLineIndexes[0];
+            Assert.DoesNotContain(row, headers);
+            var barHeight = scroll.Offset.Y > 0 ? 26 : 0;
+            Assert.True(
+                view.RowTop(row) >= scroll.Offset.Y + barHeight - 0.01 || view.RowTop(row - 1) <= scroll.Offset.Y,
+                $"row {row} at {view.RowTop(row)} is under the bar at offset {scroll.Offset.Y}");
+            Assert.True(view.RowTop(row) + view.RowHeightOf(row) <= scroll.Offset.Y + scroll.Viewport.Height + 0.01);
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(DiffViewMode.Inline)]
+    [InlineData(DiffViewMode.SideBySide)]
+    public async Task TheStickyBar_TakesTheClick_AndShowsTheWholePath(DiffViewMode mode) => await app.RunAsync(async driver =>
+    {
+        var view = CreateView(mode);
+        var window = Show(driver, view, height: 200);
+        view.Lines = ThreeFiles();
+        await driver.WaitForAsync(() => view.HasDrawnItsLines);
+        var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        await driver.WaitForAsync(() => scroll.Extent.Height > scroll.Viewport.Height);
+        var canvas = Canvas(view);
+        scroll.Offset = new Vector(0, 100);
+        await driver.WaitForAsync(() => view.DrawnStickyHeader is not null);
+
+        await window.Clipboard!.SetTextAsync("untouched");
+        WindowDriver.ClickAt(canvas, () => InWindow(canvas, new Point(130, scroll.Offset.Y + 13)), times: 3);
+        WindowDriver.Press(window, PhysicalKey.C, WindowDriver.PlatformModifier);
+        Assert.Equal("untouched", await window.Clipboard!.TryGetTextAsync());
+
+        view.SelectsLines = true;
+        view.Mode = DiffViewMode.Inline;
+        await driver.WaitForAsync(() => view.DrawnStickyHeader is not null);
+        WindowDriver.ClickAt(canvas, () => InWindow(canvas, new Point(130, scroll.Offset.Y + 13)));
+        Assert.Empty(view.SelectedLineIndexes);
+
+        window.MouseMove(InWindow(canvas, new Point(30, scroll.Offset.Y + 13)));
+        await driver.WaitForAsync(() => ToolTip.GetIsOpen(canvas));
+        Assert.Equal("src/app.cs", ToolTip.GetTip(canvas));
+        window.Close();
+    });
+
+    [Fact]
+    public async Task PageKeys_AndTheSearch_DoNotHideARowUnderTheStickyBar() => await app.RunAsync(async driver =>
+    {
+        var view = CreateView(DiffViewMode.Inline);
+        var window = Show(driver, view, height: 200);
+        view.Lines = ThreeFiles();
+        await driver.WaitForAsync(() => view.HasDrawnItsLines);
+        var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        await driver.WaitForAsync(() => scroll.Extent.Height > scroll.Viewport.Height);
+        Canvas(view).Focus();
+        var page = scroll.Viewport.Height - 26;
+
+        WindowDriver.Press(window, PhysicalKey.PageDown);
+        Assert.Equal(page, scroll.Offset.Y, 0.5);
+        WindowDriver.Press(window, PhysicalKey.PageDown);
+        Assert.Equal(2 * page, scroll.Offset.Y, 0.5);
+        WindowDriver.Press(window, PhysicalKey.PageUp);
+        Assert.Equal(page, scroll.Offset.Y, 0.5);
+
+        // A match above the view comes to the top, below the bar.
+        scroll.Offset = new Vector(0, scroll.Extent.Height);
+        view.OpenFind();
+        view.GetVisualDescendants().OfType<DiffFindBar>().Single().FindControl<TextBox>("FindBox")!.Text = "line 5";
+        var match = view.Lines!.ToList().FindIndex(line => line.Text == "line 5");
+        await driver.WaitForAsync(
+            () => Math.Abs(view.RowTop(match) - scroll.Offset.Y - 26) < 0.5,
+            () => $"row at {view.RowTop(match)}, offset {scroll.Offset.Y}");
+        window.Close();
+    });
+
+    private static bool Same((int Row, double Top)? actual, (int Row, double Top)? expected) =>
+        actual is { } a && expected is { } e
+            ? a.Row == e.Row && Math.Abs(a.Top - e.Top) < 0.01
+            : actual is null && expected is null;
 
     private static List<DiffLine> ThreeFiles()
     {
