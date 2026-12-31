@@ -9,6 +9,7 @@ using Woodpile.WindowTests.Fixtures;
 namespace Woodpile.WindowTests;
 
 [Collection(HeadlessAppCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class BlameSelectionWindowTests(HeadlessApp app)
 {
     private static readonly string[] Sample = ["alpha beta gamma", "second line", "third", "fourth line here"];
