@@ -116,8 +116,12 @@ internal sealed class PullCheck
         }
 
         var check = new OverwriteCheck(_runner);
+        var stashCheck = new StashLossCheck(_runner);
         foreach (var commit in fetched)
         {
+            await (rebase
+                ? stashCheck.ForRebaseAsync(repoPath, commit, pull: true, cancellationToken)
+                : stashCheck.ForMergeAsync(repoPath, commit, pull: true, cancellationToken)).ConfigureAwait(false);
             await (rebase
                 ? check.ForRebaseAsync(repoPath, commit, forkPoint, cancellationToken)
                 : check.ForMergeAsync(repoPath, commit, cancellationToken)).ConfigureAwait(false);

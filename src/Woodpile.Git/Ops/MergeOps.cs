@@ -29,6 +29,7 @@ public sealed class MergeOps
         CancellationToken cancellationToken = default)
     {
         await new OverwriteCheck(_runner).ForMergeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
+        await new StashLossCheck(_runner).ForMergeAsync(repoPath, branchName, pull: false, cancellationToken).ConfigureAwait(false);
         // A squash merge writes no merge commit, so it runs as configured.
         var encoding = mode == MergeMode.Squash
             ? []
@@ -67,6 +68,7 @@ public sealed class MergeOps
         }
 
         await new OverwriteCheck(_runner).ForRebaseAsync(repoPath, branchName, forkPoint: null, cancellationToken).ConfigureAwait(false);
+        await new StashLossCheck(_runner).ForRebaseAsync(repoPath, branchName, pull: false, cancellationToken).ConfigureAwait(false);
         await new RewriteOps(_runner)
             .CreateBackupAsync(repoPath, null, cancellationToken)
             .ConfigureAwait(false);

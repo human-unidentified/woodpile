@@ -249,6 +249,7 @@ public sealed class RewriteOps
 
             var isRoot = await IsRootCommitAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
             await new OverwriteCheck(_runner).ForHistoryEditAsync(repoPath, sha, isRoot, cancellationToken).ConfigureAwait(false);
+            await new StashLossCheck(_runner).ForStashAsync(repoPath, includeUntracked: false, cancellationToken).ConfigureAwait(false);
             var messageFile = Path.Combine(Path.GetTempPath(), $"woodpile-rebase-msg-{Guid.NewGuid():N}.txt");
             await File.WriteAllTextAsync(messageFile, editorMessage, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
             try
@@ -891,6 +892,11 @@ public sealed class RewriteOps
             && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var staged = dirty && !stashLocalChanges
             && await HasStagedChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
+
+        if (stashLocalChanges)
+        {
+            await new StashLossCheck(_runner).ForStashAsync(repoPath, includeUntracked: true, cancellationToken).ConfigureAwait(false);
+        }
 
         await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
 

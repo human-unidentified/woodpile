@@ -15,6 +15,7 @@
 ### Fixed
 - On Linux and macOS, two updates of the worktree labels at the same time can no longer lose one of them.
 - Restoring a history backup or undoing a history edit warns before the reset removes commits that are already on a remote.
+- Stash, and a pull, merge, rebase or history edit with autostash, are refused when a folder took the place of a tracked file (or a file the place of a folder) and git would lose the new files.
 - Delete of a branch is refused when the branch is checked out, rebased or bisected under a name that differs only by case, in a repository that ignores case.
 - Deleting a tag with "Also delete on remote" deletes the remote tag first and keeps the local tag when the remote delete fails.
 - Force delete of a branch keeps the branch when another Git process adds a commit to it during the delete.
