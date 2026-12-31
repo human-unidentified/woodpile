@@ -114,6 +114,7 @@ public sealed class MergeOps
         {
             await new OverwriteCheck(_runner).ForMergeAutostashAsync(repoPath, abort: true, cancellationToken).ConfigureAwait(false);
         }
+        await new HiddenEditCheck(_runner).ForAbortAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
 
         // Git exits with 0 also when it cannot delete the state file, and a later commit would record the unfinished operation.
@@ -136,6 +137,7 @@ public sealed class MergeOps
             _ => throw new InvalidOperationException("Only a rebase, am, a cherry-pick or a revert can skip a commit."),
         };
         await new OverwriteCheck(_runner).ForSkipAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
+        await new HiddenEditCheck(_runner).ForSkipAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
             arguments,

@@ -1,4 +1,6 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -160,6 +162,111 @@ public sealed class HiddenEditGitTests
         Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
     }
 
+    [Theory]
+    [InlineData("HEAD", "change")]
+    [InlineData("HEAD~1", "change")]
+    [InlineData("HEAD", "folder")]
+    public async Task HardReset_ThatLosesAnEditedMarkedFile_Refuses(string target, string edit)
+    {
+        using var repo = CreateRepo();
+        repo.WriteFile("keep", "2\n");
+        repo.Commit("Second");
+        var marked = Name;
+        if (edit == "folder")
+        {
+            repo.Run("update-index", "--assume-unchanged", "--", Name);
+            File.Delete(FullPath(repo, Name));
+            repo.WriteFile($"{Name}/new.txt", "mine\n");
+        }
+        else
+        {
+            EditMarked(repo);
+        }
+
+        var ops = new HardResetOps(await RepoSession.OpenAsync(repo.Runner, repo.RepoPath), new FakeBin());
+
+        var scan = await ops.ScanAsync(target);
+
+        Assert.Contains(marked, scan.Refusal, StringComparison.Ordinal);
+        await AssertRefusedAsync(repo, () => ops.ResetAsync(target, scan.Files), marked);
+    }
+
+    [Fact]
+    public async Task HardReset_WithAnUnchangedMarkedFile_Runs()
+    {
+        using var repo = CreateRepo();
+        repo.Run("update-index", "--assume-unchanged", "--", Name);
+        repo.WriteFile("keep", "changed\n");
+        var ops = new HardResetOps(await RepoSession.OpenAsync(repo.Runner, repo.RepoPath), new FakeBin());
+
+        await ops.ResetAsync("HEAD", []);
+
+        Assert.Equal("1\n", File.ReadAllText(FullPath(repo, "keep")));
+    }
+
+    // "writer": the commit of "side" that changes the marked file. git then loses the edits, or refuses with no hint.
+    [Theory]
+    [InlineData("rebase", "first", false)]
+    [InlineData("rebase", "none", false)]
+    [InlineData("rebase", "first", true)]
+    [InlineData("rebase", "none", true)]
+    [InlineData("merge", "first", false)]
+    [InlineData("cherry-pick", "first", false)]
+    [InlineData("cherry-pick", "second", true)]
+    [InlineData("revert", "first", false)]
+    [InlineData("revert", "second", true)]
+    [InlineData("am", "first", false)]
+    [InlineData("am", "second", false)]
+    [InlineData("squash", "first", false)]
+    public async Task AbortOrSkip_ThatCannotKeepAnEditedMarkedFile_Refuses(string operation, string writer, bool skip)
+    {
+        using var repo = CreateRepo();
+        var state = await StopOnConflictAsync(repo, operation, writer);
+        EditMarked(repo);
+        var ops = new MergeOps(repo.Runner);
+
+        await AssertRefusedAsync(
+            repo,
+            () => skip ? ops.SkipAsync(repo.RepoPath, state) : ops.AbortAsync(repo.RepoPath, state),
+            Name);
+    }
+
+    [Theory]
+    [InlineData("merge", "none", false)]
+    [InlineData("cherry-pick", "none", false)]
+    [InlineData("cherry-pick", "first", true)]
+    [InlineData("revert", "none", false)]
+    [InlineData("revert", "first", true)]
+    [InlineData("am", "none", false)]
+    [InlineData("am", "first", true)]
+    [InlineData("squash", "none", false)]
+    public async Task AbortOrSkip_ThatDoesNotWriteTheEditedMarkedFile_Runs(string operation, string writer, bool skip)
+    {
+        using var repo = CreateRepo();
+        var state = await StopOnConflictAsync(repo, operation, writer);
+        EditMarked(repo);
+        var ops = new MergeOps(repo.Runner);
+
+        await (skip ? ops.SkipAsync(repo.RepoPath, state) : ops.AbortAsync(repo.RepoPath, state));
+
+        Assert.Equal("mine\n", File.ReadAllText(FullPath(repo, Name)));
+    }
+
+    [Theory]
+    [InlineData("rebase")]
+    [InlineData("merge")]
+    public async Task Abort_WithAnUnchangedMarkedFile_Runs(string operation)
+    {
+        using var repo = CreateRepo();
+        var state = await StopOnConflictAsync(repo, operation, "first");
+        repo.Run("update-index", "--assume-unchanged", "--", Name);
+
+        await new MergeOps(repo.Runner).AbortAsync(repo.RepoPath, state);
+
+        Assert.False(File.Exists(Path.Combine(repo.RepoPath, ".git", "MERGE_HEAD")));
+        Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, ".git", "rebase-merge")));
+    }
+
     [Fact]
     public async Task Stash_WithAnUnchangedMarkedSymbolicLink_Runs()
     {
@@ -227,6 +334,59 @@ public sealed class HiddenEditGitTests
         repo.Commit("Main");
         return repo;
     }
+
+    // The operation applies two commits, or one merge of both, and stops on a conflict in "keep".
+    private static async Task<RepoState> StopOnConflictAsync(TempRepo repo, string operation, string writer)
+    {
+        repo.Branch("side");
+        repo.Checkout("side");
+        repo.WriteFile(writer == "first" ? Name : "a", "side\n");
+        repo.Commit("First");
+        repo.WriteFile("keep", "side\n");
+        if (writer == "second")
+        {
+            repo.WriteFile(Name, "second\n");
+        }
+
+        repo.Commit("Second");
+        if (operation != "revert")
+        {
+            repo.Checkout("main");
+            repo.WriteFile("keep", "main\n");
+            repo.Commit("Main");
+        }
+
+        var ops = new MergeOps(repo.Runner);
+        switch (operation)
+        {
+            case "rebase":
+                repo.Checkout("side");
+                await ops.RebaseAsync(repo.RepoPath, "main");
+                return RepoState.Rebasing;
+            case "merge":
+                await ops.MergeAsync(repo.RepoPath, "side");
+                return RepoState.Merging;
+            case "squash":
+                await ops.MergeAsync(repo.RepoPath, "side", MergeMode.Squash);
+                return RepoState.Clean;
+            case "cherry-pick":
+                await RunToConflictAsync(repo, "cherry-pick", "side~1", "side");
+                return RepoState.CherryPicking;
+            case "revert":
+                repo.WriteFile("keep", "later\n");
+                repo.Commit("Later");
+                await RunToConflictAsync(repo, "revert", "--no-edit", "HEAD~2", "HEAD~1");
+                return RepoState.Reverting;
+            default:
+                var patches = Path.Combine(repo.RepoPath, ".git", "patches");
+                repo.Run("format-patch", "--quiet", "-2", "side", "-o", patches);
+                await RunToConflictAsync(repo, ["am", "--3way", .. Directory.GetFiles(patches).Order(StringComparer.Ordinal)]);
+                return RepoState.ApplyingPatches;
+        }
+    }
+
+    private static async Task RunToConflictAsync(TempRepo repo, params string[] arguments) =>
+        await repo.Runner.RunAsync(repo.RepoPath, arguments, new GitOptions { ThrowOnError = false });
 
     private static Task MergeAsync(TempRepo repo, string operation) => operation switch
     {

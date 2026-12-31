@@ -119,6 +119,21 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.Equal("hidden edit", File.ReadAllText(PathOf("file.txt")));
     }
 
+    // "git reset --hard" also writes over a marked file that the new upstream does not change.
+    [Fact]
+    public async Task RebasedUpstream_WithAHiddenEditElsewhere_KeepsTheCurrentBranch()
+    {
+        RebaseUpstream("main", "new.txt");
+        _repo.Run("update-index", "--assume-unchanged", "file.txt");
+        _repo.WriteFile("file.txt", "hidden edit");
+
+        var result = await AssertCurrentIsSkippedAsync(reason: null);
+
+        Assert.Contains("file.txt", result.Reason, StringComparison.Ordinal);
+        Assert.Contains("git update-index --no-assume-unchanged", result.Reason, StringComparison.Ordinal);
+        Assert.Equal("hidden edit", File.ReadAllText(PathOf("file.txt")));
+    }
+
     [Fact]
     public async Task UnfinishedMerge_KeepsTheCurrentBranch()
     {

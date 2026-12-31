@@ -276,6 +276,13 @@ public sealed class UpdateAllOps
             return new BranchUpdateSkip($"git does not show changes in {hidden} (assume-unchanged or skip-worktree)", NeedsAttention: true);
         }
 
+        // "git reset --hard" also writes over a marked file that the move does not change.
+        if (step.Kind == BranchUpdateKind.UpstreamRebased
+            && await new HiddenEditCheck(_runner).ReadResetRefusalAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } marked)
+        {
+            return new BranchUpdateSkip(marked, NeedsAttention: true);
+        }
+
         return await ReadCollisionAsync(_runner, repoPath, step.NewSha, "", cancellationToken).ConfigureAwait(false) is { } collision
             ? new BranchUpdateSkip(collision, NeedsAttention: true)
             : null;
