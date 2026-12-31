@@ -34,14 +34,20 @@ public sealed class RemoteOpsGitTests
             repo.WriteFile("file.txt", "base");
             repo.Commit("Base commit");
             repo.Run("remote", "add", "origin", barePath);
-            repo.Run("config", "remote.origin.uploadpack", "sleep 5; git-upload-pack");
-            using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-            var watch = System.Diagnostics.Stopwatch.StartNew();
+            repo.Run("config", "remote.origin.uploadpack", ": > .git/pack-started; while [ -f .git/pack-started ]; do sleep 0.05; done; git-upload-pack");
+            var started = Path.Combine(repo.RepoPath, ".git", "pack-started");
+            using var cancellation = new CancellationTokenSource();
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => new RemoteOps(repo.Runner).FetchAsync(repo.RepoPath, cancellationToken: cancellation.Token));
+            var fetch = new RemoteOps(repo.Runner).FetchAsync(repo.RepoPath, cancellationToken: cancellation.Token);
+            while (!File.Exists(started))
+            {
+                Assert.False(fetch.IsCompleted, "The fetch ended before the remote command started.");
+                await Task.Delay(10);
+            }
 
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4));
+            await cancellation.CancelAsync();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ShellPidProbe.WaitForEndAsync(fetch));
         }
         finally
         {
