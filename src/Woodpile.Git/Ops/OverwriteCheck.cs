@@ -1417,13 +1417,15 @@ internal sealed class OverwriteCheck
         }
     }
 
+    /// <summary>The paths of the commit that the index does not have, or has as a submodule.</summary>
     private async Task<List<WrittenPath>> ReadMissingInIndexAsync(
         string repoPath,
         string commit,
         CancellationToken cancellationToken) =>
         (await ReadCandidateDiffAsync(
-            repoPath, ["diff-index", "--cached", "--no-renames", "--diff-filter=D", "-z", commit, "--"], cancellationToken)
+            repoPath, ["diff-index", "--cached", "--no-renames", "--diff-filter=DT", "-z", commit, "--"], cancellationToken)
             .ConfigureAwait(false))
+        .Where(entry => entry.Status == 'D' || entry.NewMode == SubmoduleMode)
         .Select(entry => new WrittenPath(entry.Path, entry.OldMode == SubmoduleMode, 'A'))
         .ToList();
 
