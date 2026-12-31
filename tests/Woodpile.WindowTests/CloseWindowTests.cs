@@ -49,11 +49,11 @@ public sealed class CloseWindowTests(HeadlessApp app)
             driver.Window.Closed += (_, _) => closed = true;
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var operations = driver.ViewModel.Operations;
-            var run = operations.RunQuietAsync(tab, "Stage all", _ => tab.RunMutatingAsync(async _ =>
+            var run = operations.RunQuietAsync(tab, "Stage all", token => tab.RunMutatingAsync(async _ =>
             {
                 await gate.Task;
                 throw new InvalidOperationException("broken");
-            }));
+            }, token));
             await driver.WaitForAsync(() => tab.IsBusy);
 
             driver.Window.Close();

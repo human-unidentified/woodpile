@@ -266,7 +266,7 @@ public sealed class DiscardStepsGitTests : IDisposable
     /// <param name="onStep">Runs before each step. It gets the name of the file for the bin, or the git command.</param>
     private async Task DiscardAsync(bool all, Action<string> onStep, CancellationToken cancellationToken = default)
     {
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: cancellationToken);
         var ops = new DiscardOps(session, new StepShell(onStep, _bin));
         var shown = ops.ReadStamps(["a.txt", "b.txt"], []);
         void OnOutput(string text)
