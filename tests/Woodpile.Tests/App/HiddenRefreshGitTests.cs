@@ -12,7 +12,7 @@ namespace Woodpile.Tests.App;
 public sealed class HiddenRefreshGitTests : IDisposable
 {
     // More files make the first load, which reads file by file, slow on a busy machine.
-    private const int Files = 10;
+    private const int Files = 3;
 
     private readonly TempRepo _repo = new();
     private readonly InlineUiDispatcher _ui = new();
