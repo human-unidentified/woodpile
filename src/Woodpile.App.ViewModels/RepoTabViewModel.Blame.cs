@@ -28,9 +28,11 @@ public partial class RepoTabViewModel
         Blame.Reset();
     }
 
-    /// <summary>Blame of the file on disk. A new file and a deleted file have no blame.</summary>
+    /// <summary>Blame of the file on disk. A new file, a deleted file and a submodule have no blame.</summary>
     public static BlameTarget? BlameTargetFor(FileChangeItem change) =>
-        change.Status is FileChangeStatus.Untracked or FileChangeStatus.Deleted ? null : new BlameTarget(change.Path);
+        change.IsSubmodule || change.Status is FileChangeStatus.Untracked or FileChangeStatus.Deleted
+            ? null
+            : new BlameTarget(change.Path);
 
     /// <summary>
     /// Blame of a file of the selected commit, or of the newer commit when two commits are compared.
@@ -39,7 +41,7 @@ public partial class RepoTabViewModel
     public (BlameTarget Target, string MenuText)? BlameTargetFor(CommitFileItem file)
     {
         var sha = CommitDetails.IsComparingCommits ? CommitDetails.ComparisonToSha : CommitDetails.SelectedCommit?.Sha;
-        if (string.IsNullOrEmpty(sha))
+        if (string.IsNullOrEmpty(sha) || file.Kind == TreeEntryKind.Submodule)
         {
             return null;
         }

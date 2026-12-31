@@ -105,7 +105,8 @@ public sealed partial class CommitDetailsViewModel
                 change.Status)
             {
                 BlobOid = change.NewOid,
-                Kind = change.NewMode switch
+                // A deleted entry has only the old mode.
+                Kind = (change.NewMode ?? (change.OldMode == "160000" ? change.OldMode : null)) switch
                 {
                     "160000" => TreeEntryKind.Submodule,
                     "120000" => TreeEntryKind.Symlink,

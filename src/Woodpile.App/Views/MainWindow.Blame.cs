@@ -52,19 +52,20 @@ public sealed partial class MainWindow
         flyout.Items.Add(menuItem);
     }
 
-    private Task OpenBlameForSelectionAsync(RepoTabViewModel tab)
+    private async Task OpenBlameForSelectionAsync(RepoTabViewModel tab)
     {
         if (tab.IsBlameView)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         BlameTarget? target = null;
         if (tab.IsFileHistoryView)
         {
-            if (tab.FileHistory.SelectedEntry is { } entry)
+            target = await tab.FileHistory.ReadBlameTargetAsync();
+            if (!tab.IsFileHistoryView || tab.IsBlameView)
             {
-                target = new BlameTarget(entry.Path, entry.Sha);
+                return;
             }
         }
         else if (tab.IsChangesView)
@@ -79,6 +80,9 @@ public sealed partial class MainWindow
             target = tab.BlameTargetFor(file)?.Target;
         }
 
-        return target is null ? Task.CompletedTask : tab.OpenBlameAsync(target);
+        if (target is not null)
+        {
+            await tab.OpenBlameAsync(target);
+        }
     }
 }

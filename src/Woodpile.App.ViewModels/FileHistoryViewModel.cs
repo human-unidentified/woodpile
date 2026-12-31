@@ -44,6 +44,10 @@ public sealed partial class FileHistoryViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private FileHistoryEntry? _selectedEntry;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BlameToolTip))]
+    private bool _canBlame = true;
+
     /// <summary>The diff can still be the one of an older selection.</summary>
     public bool IsDiffOutdated { get; private set; }
 

@@ -2373,7 +2373,10 @@
                                         <Button Classes="mini"
                                                 Content="Blame"
                                                 Click="OnBlameFileHistoryClick"
-                                                ToolTip.Tip="Show who changed each line of the selected version. Shortcut: Ctrl+Shift+A" />
+                                                IsEnabled="{Binding ActiveTab.FileHistory.CanBlame, FallbackValue=True}"
+                                                ToolTip.Tip="{Binding ActiveTab.FileHistory.BlameToolTip}"
+                                                ToolTip.ShowOnDisabled="True"
+                                                AutomationProperties.Name="Blame" />
                                         <Button Classes="mini"
                                                 Content="Close"
                                                 Click="OnCloseFileHistoryClick" />
