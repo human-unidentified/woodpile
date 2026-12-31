@@ -235,6 +235,7 @@ public sealed class GitRunnerTests : IDisposable
         var entry = Assert.Single(log.Entries);
         Assert.Null(entry.ExitCode);
         Assert.Equal("Cancelled", entry.Error);
+        Assert.True(entry.IsNormalExit);
         Assert.Contains("slow", entry.Arguments);
     }
 
@@ -395,6 +396,7 @@ public sealed class GitRunnerTests : IDisposable
         var entry = Assert.Single(log.Entries);
         Assert.Null(entry.ExitCode);
         Assert.Equal("Cancelled", entry.Error);
+        Assert.True(entry.IsNormalExit);
     }
 
     [Fact]
