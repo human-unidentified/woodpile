@@ -30,7 +30,7 @@
 - Update all branches keeps a submodule with the `rebase` or `merge` update mode when its autostash would lose files.
 - Update submodules keeps a submodule when the update would overwrite ignored files, files in a folder that is not a checked-out submodule, or files that an autostash loses. It updates the other submodules and names the kept ones.
 - Update submodules and Update all branches keep a submodule with the `merge` update mode when the merge would lose changes of a file marked assume-unchanged, and check a merge or a rebase in a submodule for ignored files in renamed folders.
-- Pull, merge, rebase, cherry-pick and history edits refuse when git would put a file in place of a submodule and delete its folder with all edits in it.
+- Branch switch, checkout, pull, merge, rebase, cherry-pick, stash apply and history edits refuse when git would put a file in place of a submodule and delete changed, untracked or ignored files in its folder.
 - In a repository with no commits, the Discard button is off until you select files in the Changes view.
 - Pull with rebase, rebase and history edits start much faster on a branch with many local commits or merges: the check for files that git would overwrite no longer starts several git processes for each commit.
 - A status bar message no longer stays after you switch to another tab.

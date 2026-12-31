@@ -45,6 +45,76 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData("checkout")]
+    [InlineData("new branch")]
+    [InlineData("remote as local")]
+    [InlineData("detached")]
+    [InlineData("stash apply")]
+    [InlineData("stash pop")]
+    public async Task SwitchOrStash_ToAFileInPlaceOfASubmodule_Refuses(string way)
+    {
+        CommitFile("file.txt");
+        CommitSubmodule();
+        ReplaceSubmoduleOnSide();
+
+        await AssertRefusedAsync(() => RunAsync(way));
+    }
+
+    [Theory]
+    [InlineData("edit", SubmodulePath)]
+    [InlineData("untracked", SubmodulePath)]
+    [InlineData("ignored", SubmodulePath)]
+    [InlineData("ignored in nested", SubmodulePath)]
+    [InlineData("assume-unchanged", SubmodulePath)]
+    [InlineData("own git folder", SubmodulePath)]
+    [InlineData("unreadable", SubmodulePath)]
+    [InlineData("untracked", "libs")]
+    public async Task Switch_SubmoduleWithSomethingToLose_Refuses(string loss, string file)
+    {
+        CommitFile("file.txt");
+        CommitSubmodule();
+        ReplaceSubmoduleOnSide(file);
+        AddLoss(loss);
+
+        var error = await Record.ExceptionAsync(() => RunAsync("checkout"));
+
+        Assert.True(Directory.Exists(Path.Combine(_repo.RepoPath, SubmodulePath)), "The submodule folder is gone.");
+        Assert.Contains(SubmodulePath + "/", Assert.IsType<InvalidOperationException>(error).Message);
+    }
+
+    [Theory]
+    [InlineData("checkout", SubmodulePath)]
+    [InlineData("checkout", "libs")]
+    [InlineData("detached", SubmodulePath)]
+    [InlineData("merge", SubmodulePath)]
+    [InlineData("merge", "libs")]
+    [InlineData("stash apply", SubmodulePath)]
+    public async Task CleanSubmodule_IsReplaced(string way, string file)
+    {
+        CommitFile("file.txt");
+        CommitSubmodule();
+        ReplaceSubmoduleOnSide(file);
+
+        await RunAsync(way);
+
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, file)));
+        Assert.True(Directory.Exists(Path.Combine(_repo.RepoPath, ".git", "modules", SubmodulePath)));
+    }
+
+    [Fact]
+    public async Task Switch_ToACommitWithoutTheSubmodule_KeepsItsFiles()
+    {
+        CommitFile("file.txt");
+        _repo.Run("branch", "side");
+        CommitSubmodule();
+        AddLoss("untracked");
+
+        await RunAsync("checkout");
+
+        Assert.Equal(Mine, File.ReadAllText(Path.Combine(_repo.RepoPath, SubmodulePath, "new.txt")));
+    }
+
     [Fact]
     public async Task HistoryEdit_BeforeTheFileBecameASubmodule_Refuses()
     {
@@ -56,6 +126,84 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
 
         await AssertRefusedAsync(() =>
             new RewriteOps(_repo.Runner).RewordAsync(_repo.RepoPath, target, "New message", AppExecutableLocator.Locate()));
+    }
+
+    private async Task RunAsync(string way)
+    {
+        var branches = new BranchOps(_repo.Runner);
+        var merges = new MergeOps(_repo.Runner);
+        switch (way)
+        {
+            case "checkout":
+                await branches.CheckoutAsync(_repo.RepoPath, "side");
+                break;
+            case "new branch":
+                await branches.CreateAndCheckoutAsync(_repo.RepoPath, "new", "side");
+                break;
+            case "remote as local":
+                await branches.CheckoutRemoteAsLocalAsync(_repo.RepoPath, "new", "side", track: false);
+                break;
+            case "detached":
+                await merges.CheckoutDetachedAsync(_repo.RepoPath, _repo.Run("rev-parse", "side").StandardOutput.Trim());
+                break;
+            case "merge":
+                await merges.MergeAsync(_repo.RepoPath, "side");
+                break;
+            default:
+                var index = _repo.Run("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Index").StandardOutput.Trim();
+                var stash = _repo.Run("commit-tree", "side^{tree}", "-p", "HEAD", "-p", index, "-m", "Stash").StandardOutput.Trim();
+                _repo.Run("stash", "store", "-m", "Stash", stash);
+                var stashes = new StashOps(_repo.Runner);
+                await (way == "stash pop"
+                    ? stashes.PopAsync(_repo.RepoPath, "stash@{0}")
+                    : stashes.ApplyAsync(_repo.RepoPath, "stash@{0}"));
+                break;
+        }
+    }
+
+    private void AddLoss(string loss)
+    {
+        var folder = Path.Combine(_repo.RepoPath, SubmodulePath);
+        switch (loss)
+        {
+            case "edit":
+                _repo.WriteFile(SubmodulePath + "/child.txt", Mine);
+                break;
+            case "untracked":
+                _repo.WriteFile(SubmodulePath + "/new.txt", Mine);
+                break;
+            case "ignored":
+                IgnoreLogs(SubmodulePath);
+                _repo.WriteFile(SubmodulePath + "/own.log", Mine);
+                break;
+            case "ignored in nested":
+                _repo.Run("-C", SubmodulePath, "submodule", "--quiet", "add", _child.RepoPath, "nested");
+                _repo.Run("-C", SubmodulePath, "commit", "--quiet", "-m", "Add nested");
+                IgnoreLogs(SubmodulePath + "/nested");
+                _repo.WriteFile(SubmodulePath + "/nested/own.log", Mine);
+                Assert.Empty(_repo.Run("-C", SubmodulePath, "status", "--porcelain", "--ignored").StandardOutput);
+                break;
+            case "assume-unchanged":
+                _repo.Run("-C", SubmodulePath, "update-index", "--assume-unchanged", "child.txt");
+                _repo.WriteFile(SubmodulePath + "/child.txt", Mine);
+                break;
+            case "own git folder":
+                File.Delete(Path.Combine(folder, ".git"));
+                Directory.Move(Path.Combine(_repo.RepoPath, ".git", "modules", SubmodulePath), Path.Combine(folder, ".git"));
+                break;
+            case "unreadable":
+                // Windows does not write over a hidden file.
+                File.Delete(Path.Combine(folder, ".git"));
+                File.WriteAllText(Path.Combine(folder, ".git"), "gitdir: ../nowhere\n");
+                break;
+        }
+    }
+
+    private void IgnoreLogs(string submodule)
+    {
+        var exclude = _repo.Run("-C", submodule, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").StandardOutput.Trim();
+        Directory.CreateDirectory(Path.GetDirectoryName(exclude)!);
+        File.AppendAllText(exclude, "*.log\n");
     }
 
     private void CommitFile(string path)
@@ -71,10 +219,11 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
     }
 
     // Only the index changes, so the folder of the submodule stays.
-    private void ReplaceSubmoduleOnSide()
+    private void ReplaceSubmoduleOnSide(string path = SubmodulePath)
     {
         var file = _repo.Run("rev-parse", "HEAD:file.txt").StandardOutput.Trim();
-        _repo.Run("update-index", "--cacheinfo", $"100644,{file},{SubmodulePath}");
+        _repo.Run("update-index", "--force-remove", SubmodulePath);
+        _repo.Run("update-index", "--add", "--cacheinfo", $"100644,{file},{path}");
         var tree = _repo.Run("write-tree").StandardOutput.Trim();
         var commit = _repo.Run("commit-tree", tree, "-p", "HEAD", "-m", "Replace submodule").StandardOutput.Trim();
         _repo.Run("branch", "side", commit);
