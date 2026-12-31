@@ -189,7 +189,7 @@ public sealed class RepositoryHealthOps
         await _runner.RunAsync(
             repoPath,
             ["config", "--local", "--unset-all", key],
-            new GitOptions { ThrowOnError = false },
+            new GitOptions { ThrowOnError = false, NormalExitCode = 5 },
             cancellationToken: CancellationToken.None).ConfigureAwait(false);
     }
 

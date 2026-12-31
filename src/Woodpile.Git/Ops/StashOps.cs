@@ -143,7 +143,7 @@ public sealed class StashOps
                 var current = await _runner.RunAsync(
                     repoPath,
                     ["rev-parse", "--verify", "--quiet", stashRef],
-                    new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                    new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
                     cancellationToken: CancellationToken.None).ConfigureAwait(false);
                 if (current.StandardOutput.Trim() == backup.Sha)
                 {

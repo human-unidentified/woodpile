@@ -629,7 +629,7 @@ public sealed class RewriteOps
         var result = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--verify", "-q", "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }
@@ -995,7 +995,7 @@ public sealed class RewriteOps
         var result = await _runner.RunAsync(
             repoPath,
             ["diff", "--cached", "--quiet", "--ignore-submodules=dirty"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode != 0;
     }
@@ -1052,7 +1052,7 @@ public sealed class RewriteOps
         var result = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "-q", "--verify", "refs/stash"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: CancellationToken.None).ConfigureAwait(false);
         return result.StandardOutput.Trim();
     }
@@ -1065,7 +1065,7 @@ public sealed class RewriteOps
         var symbolic = await _runner.RunAsync(
             repoPath,
             ["symbolic-ref", "--short", "-q", "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (symbolic.ExitCode != 0)
         {
@@ -1289,7 +1289,7 @@ public sealed class RewriteOps
         var result = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--verify", "-q", $"{backupRef}^{{commit}}"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
@@ -1680,7 +1680,7 @@ public sealed class RewriteOps
         var result = await _runner.RunAsync(
             repoPath,
             ["show-ref", "--verify", "--quiet", refName],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }
@@ -1744,7 +1744,7 @@ public sealed class RewriteOps
         var ancestor = await _runner.RunAsync(
             repoPath,
             ["merge-base", "--is-ancestor", sha, "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (ancestor.ExitCode != 0)
         {

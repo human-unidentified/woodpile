@@ -68,7 +68,7 @@ public sealed class BranchCompareOps
         var result = await _runner.RunAsync(
             repoPath,
             arguments,
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode == 1)
         {

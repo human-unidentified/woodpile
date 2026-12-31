@@ -475,7 +475,7 @@ public sealed class DiscardOps
         var result = await _session.Runner.RunAsync(
             _session.RepoPath,
             ["rev-parse", "--verify", "-q", "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }

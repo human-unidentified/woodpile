@@ -321,7 +321,7 @@ public sealed class RemoteOps
         var head = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--verify", "-q", "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return head.ExitCode == 0
             ? await new RewriteOps(_runner).CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false)
@@ -347,7 +347,7 @@ public sealed class RemoteOps
         var ancestor = await _runner.RunAsync(
             repoPath,
             ["merge-base", "--is-ancestor", backup.Sha, "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: CancellationToken.None).ConfigureAwait(false);
         if (ancestor.ExitCode == 0)
         {

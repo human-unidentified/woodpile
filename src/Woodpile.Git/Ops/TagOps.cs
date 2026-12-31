@@ -25,7 +25,7 @@ public sealed class TagOps
         var result = await _runner.RunAsync(
             repoPath,
             ["check-ref-format", "refs/tags/" + tagName],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }
@@ -47,7 +47,7 @@ public sealed class TagOps
         var check = await _runner.RunAsync(
             repoPath,
             checkArguments,
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (check.ExitCode != 0)
         {
@@ -124,7 +124,7 @@ public sealed class TagOps
         var result = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--verify", "--quiet", "refs/tags/" + tagName],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }
