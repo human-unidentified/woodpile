@@ -77,7 +77,7 @@ public sealed partial class MainWindow : Window
     private readonly ReusedRowTemplate _historyRowTemplate;
     private readonly ReusedRowTemplate _historyCompactRowTemplate;
     private double _commandLogHeight = CommandLogMinHeight;
-    private double _baseMinHeight;
+    private readonly double _baseMinHeight;
     private Control? _focusBeforeProgress;
     private readonly FindShortcut _findShortcut;
     private bool _scrollProgressLogToEnd;

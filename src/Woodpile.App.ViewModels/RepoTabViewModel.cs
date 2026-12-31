@@ -33,7 +33,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private HistoryPlace? _placeBeforeSearch;
     private readonly PathIndexBuildCoordinator _pathIndexCoordinator;
     private PathIndex? _pathIndex;
-    private TaskCompletionSource<PathIndex?> _pathIndexReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<PathIndex?> _pathIndexReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _pathIndexCancellation;
     private Task? _pathIndexTask;
     private bool _pathIndexBuildRequested;

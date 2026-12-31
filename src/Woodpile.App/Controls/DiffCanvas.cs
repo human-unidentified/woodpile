@@ -45,7 +45,7 @@ internal sealed partial class DiffCanvas : Control
     private bool _selectsLines;
     private double? _charWidth;
     private MenuItem? _copyItem;
-    private ContextMenu? _contextMenu;
+    private readonly ContextMenu? _contextMenu;
     private IReadOnlyList<int> _selectedIndexes = [];
     private bool _dragging;
     private IReadOnlyList<DiffLine> _lines = [];
