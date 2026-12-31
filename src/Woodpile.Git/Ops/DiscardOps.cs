@@ -314,8 +314,10 @@ public sealed class DiscardOps
     {
         if (await ReadRestoreProblemAsync(paths, confirmed, source, index, checkedLinks, cancellationToken).ConfigureAwait(false) is { } inTheWay)
         {
-            throw new InvalidOperationException(
-                $"Nothing was discarded. Git does not have '{inTheWay}', and the discard would destroy it. Move it, then discard again.");
+            var replaced = paths.FirstOrDefault(path => inTheWay.StartsWith(path + "/", StringComparison.Ordinal));
+            throw new InvalidOperationException(replaced is null
+                ? $"Nothing was discarded. Git does not have '{inTheWay}', and the discard would destroy it. Move it, then discard again."
+                : $"Nothing was discarded. '{replaced}' is now a folder, and restoring the file would destroy '{inTheWay}' in it. Move the folder, then discard again.");
         }
     }
 
