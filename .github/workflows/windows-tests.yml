@@ -1,0 +1,65 @@
+name: Windows tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.suite }}-${{ matrix.shard }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: unit, project: Woodpile.Tests, shard: 1, shards: 4 }
+          - { suite: unit, project: Woodpile.Tests, shard: 2, shards: 4 }
+          - { suite: unit, project: Woodpile.Tests, shard: 3, shards: 4 }
+          - { suite: unit, project: Woodpile.Tests, shard: 4, shards: 4 }
+          - { suite: window, project: Woodpile.WindowTests, shard: 1, shards: 2 }
+          - { suite: window, project: Woodpile.WindowTests, shard: 2, shards: 2 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'Directory.Packages.props') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
+      # The unit test project builds the App, which the rebase tests use as the git editor.
+      # The window tests need no screen: Avalonia.Headless opens the window.
+      - name: Test
+        shell: pwsh
+        run: ./tools/test-shard.ps1 -Project ${{ matrix.project }} -Shard ${{ matrix.shard }} -Shards ${{ matrix.shards }}
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-windows-${{ matrix.suite }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: TestResults
+
+  all-tests-ran:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download test results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: test-results-windows-*
+          path: TestResults
+
+      - name: Check that the shards ran every test
+        shell: pwsh
+        run: ./tools/check-test-shards.ps1 -Results TestResults
