@@ -15,6 +15,7 @@
 ### Fixed
 - With whitespace changes hidden, the left half of a side-by-side diff shows the old text in context lines.
 - The Worktrees, Stash and Submodules sections of the sidebar open and refresh fast with many entries: they build only the rows near the view.
+- History keeps your place when you scroll during the first load. It no longer jumps to HEAD at the end of the load.
 - The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.
 - Blame is off for a submodule in Changes, commit details and file history, where git cannot annotate it.
 - When a discard stops because a file changed, the message also says to stop a program that still writes to the file.
