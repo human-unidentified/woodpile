@@ -49,7 +49,7 @@ public sealed class CommitGuardOps(GitRunner runner)
 
             var findings = new List<CommitGuardFinding>();
             var noNameFinding = new HashSet<string>(StringComparer.Ordinal);
-            var skipped = await ReadContentsAsync(repoPath, files, findings, noNameFinding, cancellationToken).ConfigureAwait(false);
+            var skipped = await ReadContentsAsync(repoPath, files, allowed, findings, noNameFinding, cancellationToken).ConfigureAwait(false);
             foreach (var file in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -84,6 +84,7 @@ public sealed class CommitGuardOps(GitRunner runner)
     private async Task<int> ReadContentsAsync(
         string repoPath,
         IReadOnlyList<StagedFile> files,
+        IReadOnlySet<string> allowed,
         List<CommitGuardFinding> findings,
         HashSet<string> noNameFinding,
         CancellationToken cancellationToken)
@@ -138,7 +139,7 @@ public sealed class CommitGuardOps(GitRunner runner)
                     budget.Token.ThrowIfCancellationRequested();
                     if (contents[i].Content is { } content && !BinarySniffer.HasNul(content))
                     {
-                        await CheckTextAsync(repoPath, batch[i].File, Encoding.UTF8.GetString(content), findings, noNameFinding, budget.Token).ConfigureAwait(false);
+                        await CheckTextAsync(repoPath, batch[i].File, Encoding.UTF8.GetString(content), allowed, findings, noNameFinding, budget.Token).ConfigureAwait(false);
                     }
 
                     left--;
@@ -160,6 +161,7 @@ public sealed class CommitGuardOps(GitRunner runner)
         string repoPath,
         StagedFile file,
         string text,
+        IReadOnlySet<string> allowed,
         List<CommitGuardFinding> findings,
         HashSet<string> noNameFinding,
         CancellationToken cancellationToken)
@@ -169,19 +171,19 @@ public sealed class CommitGuardOps(GitRunner runner)
             noNameFinding.Add(file.Path);
         }
 
-        var matches = CommitGuardRules.FindSecrets(text, cancellationToken).ToList();
-        if (matches.Count > 0 && file.OldId is { } oldId)
+        if (!CommitGuardRules.FindSecrets(text, cancellationToken: cancellationToken).Any())
         {
-            // A secret that the old version already has is in the history. The commit does not add it.
-            var old = await new BlobReader(runner).ReadAsync(repoPath, [oldId], MaxReadBytes, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (old[0].Content is { } content)
-            {
-                var oldText = Encoding.UTF8.GetString(content);
-                matches.RemoveAll(match => oldText.Contains(match.Value, StringComparison.Ordinal));
-            }
+            return;
         }
 
-        foreach (var match in matches)
+        var oldText = string.Empty;
+        if (file.OldId is { } oldId)
+        {
+            var old = await new BlobReader(runner).ReadAsync(repoPath, [oldId], MaxReadBytes, cancellationToken: cancellationToken).ConfigureAwait(false);
+            oldText = old[0].Content is { } content ? Encoding.UTF8.GetString(content) : string.Empty;
+        }
+
+        foreach (var match in CommitGuardRules.FindSecrets(text, IsKnown, cancellationToken))
         {
             var isBlock = match.RuleId is CommitGuardRules.PrivateKey or CommitGuardRules.Certificate;
             if (isBlock)
@@ -196,6 +198,22 @@ public sealed class CommitGuardOps(GitRunner runner)
                 match.Line,
                 isBlock ? string.Empty : CommitGuardRules.Mask(match.Value),
                 CommitGuardRules.Fingerprint(match.RuleId, file.Path, match.Value)));
+        }
+
+        bool IsKnown(CommitGuardMatch match)
+        {
+            if (allowed.Contains(CommitGuardRules.Fingerprint(match.RuleId, file.Path, match.Value)))
+            {
+                if (match.RuleId is CommitGuardRules.PrivateKey or CommitGuardRules.Certificate)
+                {
+                    noNameFinding.Add(file.Path);
+                }
+
+                return true;
+            }
+
+            // A secret that the old version already has is in the history. The commit does not add it.
+            return oldText.Contains(match.Value, StringComparison.Ordinal);
         }
     }
 

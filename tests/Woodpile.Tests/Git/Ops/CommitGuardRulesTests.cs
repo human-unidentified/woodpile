@@ -50,6 +50,8 @@ public sealed class CommitGuardRulesTests
         { "var apiKey = \"q8Zr2LmX0vTnB7sKdW4y\";", CommitGuardRules.SecretAssignment },
         { "\"client_secret\": \"q8Zr2LmX0vTnB7sKdW4y\"", CommitGuardRules.SecretAssignment },
         { "PASSWORD: 'Zr2LmX0vTnB7sKdW4y!'", CommitGuardRules.SecretAssignment },
+        { "token = \"9f8a-Xk2LmQ0vTnB7\"", CommitGuardRules.SecretAssignment },
+        { "privateKeyToken = \"30ad4fe6b2a6aeed\"", CommitGuardRules.SecretAssignment },
     };
 
     [Theory]
@@ -69,6 +71,10 @@ public sealed class CommitGuardRulesTests
     [InlineData("TokenName = \"q8Zr2LmX0vTnB7sKdW4y\"")]
     [InlineData("token = \"https://host.invalid/oauth2/v2\"")]
     [InlineData("ghp_tooShort123")]
+    [InlineData("<assemblyIdentity name=\"System.Memory\" publicKeyToken=\"cc7b13ffcd2ddd51\" />")]
+    [InlineData("PublicKeyToken = \"30ad4fe6b2a6aeed\"")]
+    [InlineData("token: \"auth/refreshToken/v2/set\"")]
+    [InlineData("secret = \"my-app.database-credentials.v2\"")]
     public void OrdinaryText_HasNoMatch(string text) =>
         Assert.Empty(CommitGuardRules.FindSecrets(text));
 

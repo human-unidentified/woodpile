@@ -74,6 +74,39 @@ public sealed class CommitGuardOpsGitTests : IDisposable
         Assert.Equal(2, Assert.Single((await ScanAsync()).Findings).Line);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NewSecretAfterTenKnownOnes_IsReported(bool knownFromTheOldVersion)
+    {
+        var known = string.Concat(Enumerable.Range(10, 10).Select(i => "AK" + $"IAQ7F3ZK9PLM2XWV{i}\n"));
+        _repo.WriteFile("a.txt", known);
+        _repo.Run("add", "-A");
+        if (knownFromTheOldVersion)
+        {
+            _repo.Commit("Start");
+        }
+        else
+        {
+            _allowed.UnionWith((await ScanAsync()).Findings.Select(finding => finding.Fingerprint));
+        }
+
+        _repo.WriteFile("a.txt", known + AwsKey + "\n");
+        _repo.Run("add", "-A");
+
+        Assert.Equal(11, Assert.Single((await ScanAsync()).Findings).Line);
+    }
+
+    [Fact]
+    public async Task AllowedPrivateKey_DoesNotComeBackAsAKeyFile()
+    {
+        _repo.WriteFile("server.key", PrivateKey);
+        _repo.Run("add", "-A");
+        _allowed.Add(Assert.Single((await ScanAsync()).Findings).Fingerprint);
+
+        Assert.True((await ScanAsync()).HasNothingToShow);
+    }
+
     [Fact]
     public async Task LargeAndBinaryFiles_AreReportedBySizeAndNotRead()
     {

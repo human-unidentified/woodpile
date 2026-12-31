@@ -450,7 +450,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Closing = new CloseFlow(this, Operations, dialogs, ui);
         Fetch = new FetchFlow(this, Operations, dialogs);
         Push = new PushFlow(this, Operations, dialogs);
-        Commits = new CommitFlow(this, Operations, Push, dialogs);
+        Commits = new CommitFlow(this, Operations, dialogs);
         Pull = new PullFlow(this, Operations, dialogs);
         Conflicts = new ConflictFlow(this, Operations, dialogs, LogCritical);
         Merge = new MergeFlow(this, Operations, dialogs);

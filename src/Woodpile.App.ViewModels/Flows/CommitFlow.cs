@@ -6,20 +6,18 @@ namespace Woodpile.App.ViewModels.Flows;
 
 /// <summary>The Commit button and its shortcut, with the check of the staged changes.</summary>
 // No ConfigureAwait(false) here: the dialogs and the bound properties need the UI thread.
-public sealed class CommitFlow(MainWindowViewModel main, OperationRunner operations, PushFlow push, IDialogs dialogs)
+public sealed class CommitFlow(MainWindowViewModel main, OperationRunner operations, IDialogs dialogs)
 {
-    public async Task RunAsync(RepoTabViewModel tab)
+    /// <returns>True when the commit is done and the user wants a push now.</returns>
+    public async Task<bool> RunAsync(RepoTabViewModel tab)
     {
         if (!tab.CanCommit)
         {
-            return;
+            return false;
         }
 
         var pushAfter = main.PushAfterCommit && tab.CanPushAfterCommit;
-        if (await CommitCheckedAsync(tab) && pushAfter)
-        {
-            await push.RunAfterCommitAsync(tab);
-        }
+        return await CommitCheckedAsync(tab) && pushAfter;
     }
 
     /// <returns>True after a commit with no request to stop.</returns>
@@ -45,6 +43,13 @@ public sealed class CommitFlow(MainWindowViewModel main, OperationRunner operati
             }
 
             tab.Progress.Dismiss();
+            // No dialog opens over another tab, so say what happened.
+            if (!ReferenceEquals(main.ActiveTab, tab))
+            {
+                main.StatusMessage = $"Nothing was committed in {tab.Title}: the check found items to review. Commit again.";
+                return false;
+            }
+
             main.BeginDialog(tab);
             var answer = await dialogs.ShowCommitGuardAsync(new CommitGuardDialogRequest(found));
             if (answer is null || tab.Progress.IsClosing || !main.Tabs.Contains(tab) || !tab.CanCommit)

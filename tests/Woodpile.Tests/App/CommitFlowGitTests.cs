@@ -41,7 +41,7 @@ public sealed class CommitFlowGitTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task StagedChange_IsCommittedAndPushedOnlyWhenChosen(bool push) => UiThread.Run(async () =>
+    public Task StagedChange_IsCommittedAndAsksForAPushOnlyWhenChosen(bool push) => UiThread.Run(async () =>
     {
         await OpenAsync();
         _repo.Run("remote", "add", "origin", _remotePath);
@@ -49,10 +49,9 @@ public sealed class CommitFlowGitTests : IDisposable
         await StageAsync("a.txt", "second");
         _main.PushAfterCommit = push;
 
-        await _main.Commits.RunAsync(_tab);
+        Assert.Equal(push, await _main.Commits.RunAsync(_tab));
 
         Assert.Equal("Change", Log(_repo.RepoPath, "HEAD"));
-        Assert.Equal(push ? "Change" : "Add a file", Log(_remotePath, "main"));
         Assert.Empty(_dialogs.Shown);
     });
 
@@ -83,7 +82,7 @@ public sealed class CommitFlowGitTests : IDisposable
         await StageAsync("a.txt", "second");
         _main.PushAfterCommit = true;
 
-        await _main.Commits.RunAsync(_tab);
+        Assert.False(await _main.Commits.RunAsync(_tab));
 
         Assert.Equal("Add a file", Log(_repo.RepoPath, "HEAD"));
         Assert.Equal("Commit failed", _tab.Progress.Title);
@@ -101,11 +100,10 @@ public sealed class CommitFlowGitTests : IDisposable
         var settings = File.ReadAllText(_store.SettingsPath);
         _dialogs.Answer(null);
 
-        await _main.Commits.RunAsync(_tab);
+        Assert.False(await _main.Commits.RunAsync(_tab));
 
         Assert.Equal(".env", Assert.Single(Report(0).Findings).Path);
         Assert.Equal("Add a file", Log(_repo.RepoPath, "HEAD"));
-        Assert.Equal("Add a file", Log(_remotePath, "main"));
         Assert.Equal("A  .env", _repo.Run("status", "--porcelain").StandardOutput.Trim());
         Assert.Equal("Change", _tab.CommitMessage);
         Assert.Equal(settings, File.ReadAllText(_store.SettingsPath));
@@ -180,6 +178,28 @@ public sealed class CommitFlowGitTests : IDisposable
 
         Assert.Null(Report(0).Staged);
         Assert.Equal("Change", Log(_repo.RepoPath, "HEAD"));
+    });
+
+    [Fact]
+    public Task TabSwitchDuringTheCheck_SaysThatNothingWasCommitted() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await StageAsync(".env", "A=1");
+        _tab.Progress.PropertyChanged += (_, _) =>
+        {
+            if (_tab.Progress.Detail == "Checking staged changes")
+            {
+                _main.ActiveTab = null;
+            }
+        };
+
+        await _main.Commits.RunAsync(_tab);
+
+        Assert.Empty(_dialogs.Shown);
+        Assert.Equal("Add a file", Log(_repo.RepoPath, "HEAD"));
+        Assert.Equal(
+            $"Nothing was committed in {_tab.Title}: the check found items to review. Commit again.",
+            _main.StatusMessage);
     });
 
     private CommitGuardReport Report(int index) => Assert.IsType<CommitGuardDialogRequest>(_dialogs.Shown[index]).Report;
