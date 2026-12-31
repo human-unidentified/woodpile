@@ -14,6 +14,7 @@
 ### Fixed
 - The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.
 - Blame is off for a submodule in Changes, commit details and file history, where git cannot annotate it.
+- When a discard stops because a file changed, the message also says to stop a program that still writes to the file.
 - Stash drop puts an entry back when another tool added a stash just before the drop and git removed that one.
 - Update all branches keeps a submodule with the `rebase` or `merge` update mode when its autostash would lose files.
 - Update submodules keeps a submodule when the update would overwrite ignored files, files in a folder that is not a checked-out submodule, or files that an autostash loses. It updates the other submodules and names the kept ones.

@@ -299,7 +299,7 @@ public sealed class DiscardOps
             {
                 throw new InvalidOperationException(stamp is null
                     ? $"Nothing was discarded. '{path}' is on disk again. Refresh, then discard again."
-                    : $"Nothing was discarded. '{path}' changed while the question was open.");
+                    : $"Nothing was discarded. '{path}' changed while the question was open. If a program still writes to it, stop that program, then discard again.");
             }
         }
     }
