@@ -9,11 +9,11 @@ namespace Woodpile.App.Views;
 /// <summary>Tells the view model when no window of the app has the focus, and when the main window is minimized.</summary>
 internal static class AppFocus
 {
-    public static void Watch(MainWindowViewModel viewModel)
+    public static void Watch(MainWindow mainWindow, MainWindowViewModel viewModel)
     {
-        Window.WindowStateProperty.Changed.AddClassHandler<MainWindow>((window, _) =>
+        var state = Window.WindowStateProperty.Changed.AddClassHandler<MainWindow>((window, _) =>
             viewModel.IsMinimized = window.WindowState == WindowState.Minimized);
-        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((_, _) =>
+        var active = WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((_, _) =>
         {
             if (HasActiveWindow())
             {
@@ -24,6 +24,12 @@ internal static class AppFocus
             // Between two windows of the app, for a moment none is active.
             Dispatcher.UIThread.Post(() => viewModel.IsInBackground = !HasActiveWindow(), DispatcherPriority.Background);
         });
+        // A class handler lives as long as the process.
+        mainWindow.Closed += (_, _) =>
+        {
+            state.Dispose();
+            active.Dispose();
+        };
     }
 
     private static bool HasActiveWindow() =>
