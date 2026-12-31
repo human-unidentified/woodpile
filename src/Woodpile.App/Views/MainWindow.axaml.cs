@@ -732,7 +732,7 @@ public sealed partial class MainWindow : Window
             await tab.RefreshByUserAsync();
             tab.CancelHistoryLoad();
             App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            viewModel.StatusMessage = "Refreshed";
+            viewModel.ShowTabStatus(tab, "Refreshed");
         }
         catch (OperationCanceledException)
         {

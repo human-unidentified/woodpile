@@ -1481,6 +1481,15 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Shows a result of a tab. It shows nothing when the user left the tab.</summary>
+    internal void ShowTabStatus(RepoTabViewModel tab, string text)
+    {
+        if (ReferenceEquals(ActiveTab, tab))
+        {
+            StatusMessage = text;
+        }
+    }
+
     partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue)
     {
         oldValue?.ClearWorkingDiffSelection();
