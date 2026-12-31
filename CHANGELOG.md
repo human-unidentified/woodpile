@@ -26,6 +26,7 @@
 ### Fixed
 
 - A status bar message no longer stays after you switch to another tab.
+- At the minimum window size the conflict banner shows two files, so the commit details stay visible. With a large UI font the minimum window height grows, up to the height of the screen.
 
 ## [0.6.0] - 2026-12-31
 

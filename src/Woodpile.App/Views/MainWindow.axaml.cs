@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Woodpile.App.Controls;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Running;
@@ -33,6 +34,7 @@ public sealed partial class MainWindow : Window
     private const double CommandLogMaxHeightRatio = 0.4;
     private const double ListHeightRatio = 0.4;
     private const double RecentListMinMaxHeight = 180;
+    private const double ConflictListMaxHeight = 140;
     private const double ProgressLogMinHeight = 110;
     private const double BottomCommitHeaderHeightRatio = 0.45;
     // The splitter above the Files label and the space around the label.
@@ -77,7 +79,8 @@ public sealed partial class MainWindow : Window
     private readonly ReusedRowTemplate _historyRowTemplate;
     private readonly ReusedRowTemplate _historyCompactRowTemplate;
     private double _commandLogHeight = CommandLogMinHeight;
-    private readonly double _baseMinHeight;
+    private readonly double _defaultMinHeight;
+    private double _baseMinHeight;
     private Control? _focusBeforeProgress;
     private readonly FindShortcut _findShortcut;
     private bool _scrollProgressLogToEnd;
@@ -93,7 +96,7 @@ public sealed partial class MainWindow : Window
         SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
         _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
-        _baseMinHeight = MinHeight;
+        _baseMinHeight = _defaultMinHeight = MinHeight;
         _branchClickTimer.OnTick(OnBranchClickTimerTick);
         ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;
         ProgressCancelButton.PropertyChanged += OnProgressCancelButtonPropertyChanged;
@@ -409,6 +412,12 @@ public sealed partial class MainWindow : Window
         var limit = windowHeight * ListHeightRatio;
         RecentList.MaxHeight = Math.Max(RecentListMinMaxHeight, limit);
         ProgressLogBox.MaxHeight = Math.Max(ProgressLogMinHeight, limit);
+        // Two rows at the minimum size, so the commit details stay visible below the banner.
+        var conflictRows = 2 * UiTokens.Size("HistoryRowHeight");
+        ConflictFilesList.MaxHeight = Math.Clamp(
+            windowHeight - _baseMinHeight + conflictRows,
+            conflictRows,
+            Math.Max(ConflictListMaxHeight, conflictRows));
     }
 
     private async void OnWindowOpened(object? sender, EventArgs e)

@@ -75,6 +75,20 @@ public sealed partial class MainWindow
                 woodpileApp.NotifyFontSettingsChanged();
             }
         }
+
+        ApplyMinHeight(viewModel, scale);
+    }
+
+    private void ApplyMinHeight(MainWindowViewModel viewModel, double fontScale)
+    {
+        _baseMinHeight = WindowPlacement.MinHeight(this, _defaultMinHeight, fontScale);
+        ApplyCommandLogRow(viewModel.IsCommandLogVisible);
+        if (WindowState == WindowState.Normal && Height < MinHeight)
+        {
+            Height = MinHeight;
+        }
+
+        UpdateHeightLimits(Bounds.Height);
     }
 
     private async void OnOptimizeRepositoryClick(object? sender, RoutedEventArgs e)
