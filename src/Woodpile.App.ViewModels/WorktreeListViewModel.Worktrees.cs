@@ -475,14 +475,16 @@ public sealed partial class WorktreeListViewModel
         try
         {
             var operations = new WorktreeOps(_session.Runner);
-            var status = await operations.ReadStatusAsync(path);
+            var status = await operations.ReadStatusAsync(path, monitor.Token);
             watch.Stop();
+            monitor.Token.ThrowIfCancellationRequested();
             var changedFileCount = CountChangedFiles(status.Changes);
             monitor.LastChangesCount = changedFileCount;
             monitor.LastStatusUtc = DateTime.UtcNow;
             if (monitor.LastActivity is null)
             {
-                monitor.LastActivity = await operations.GetInitialActivityAsync(path, status.Changes);
+                monitor.LastActivity = await operations.GetInitialActivityAsync(path, status.Changes, monitor.Token);
+                monitor.Token.ThrowIfCancellationRequested();
             }
 
             if (_worktreeItemsByPath.TryGetValue(path, out var item))
@@ -493,6 +495,9 @@ public sealed partial class WorktreeListViewModel
             }
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+        }
+        catch (OperationCanceledException) when (monitor.Token.IsCancellationRequested)
         {
         }
         finally
