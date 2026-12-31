@@ -20,8 +20,7 @@
 - Blame opens another file, or the same file again, at its first line, not at the scroll position of the previous one.
 - In a narrow window Blame drops the date, then the author name, from its left column, so the code stays readable. The tooltip still shows them.
 - The horizontal scroll bar of Blame and Contents no longer covers the last line.
-- In a narrow History pane, `Current branch | All branches` shows as `Current | All` and is not cut off. With a very large UI font, the pane and the window keep the width that these switches need.
-- With whitespace changes hidden, the left half of a side-by-side diff shows the old text in context lines.
+- In a narrow History pane, `Current branch | All branches` shows as `Current | All` and is not cut off.- With whitespace changes hidden, the left half of a side-by-side diff shows the old text in context lines.
 - The Worktrees, Stash and Submodules sections of the sidebar open and refresh fast with many entries: they build only the rows near the view.
 - History keeps your place when you scroll during the first load. It no longer jumps to HEAD at the end of the load.
 - The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.

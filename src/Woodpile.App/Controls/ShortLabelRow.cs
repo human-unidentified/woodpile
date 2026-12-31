@@ -19,15 +19,10 @@ public sealed class ShortLabelRow : Panel
         set => SetValue(SpacingProperty, value);
     }
 
-    /// <summary>The width of the switch with the short labels.</summary>
-    public double ShortWidth { get; private set; }
-
     protected override Size MeasureOverride(Size availableSize)
     {
         var (first, rest) = (Children[0], Children[1]);
         var unlimited = availableSize.WithWidth(double.PositiveInfinity);
-        Measure(first, unlimited, shorten: true);
-        ShortWidth = first.DesiredSize.Width;
         Measure(first, unlimited, shorten: false);
         if (first.DesiredSize.Width > availableSize.Width)
         {
