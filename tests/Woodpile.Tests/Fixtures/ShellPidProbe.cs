@@ -7,6 +7,7 @@ namespace Woodpile.Tests.Fixtures;
 internal sealed class ShellPidProbe
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(30);
 
     private readonly string _pidPath;
     private readonly string _releasePath;
@@ -22,8 +23,14 @@ internal sealed class ShellPidProbe
     public static string Alias(string name, string command)
     {
         return $"alias.{name}=!if [ -r /proc/$$/winpid ]; then cat /proc/$$/winpid > pid; else echo $$ > pid; fi; " +
-            $"while [ ! -f release ]; do sleep 0.05; done; {command}";
+            $"while [ -f pid ] && [ ! -f release ]; do sleep 0.05; done; {command}";
     }
+
+    /// <summary>A command that never ends by itself. It ends with the folder of the test, so a missed kill leaves no process.</summary>
+    public const string Block = "while [ -f pid ]; do sleep 0.05; done";
+
+    /// <summary>Fails when the run needs the end of a command that never ends.</summary>
+    public static Task WaitForEndAsync(Task run) => run.WaitAsync(EndLimit);
 
     public async Task WaitForProcessAsync()
     {

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using Woodpile.Git.Running;
 
@@ -93,14 +94,19 @@ public sealed class GitRunnerTests : IDisposable
     public async Task RunAsync_Cancellation_KillsLongRunningCommand()
     {
         await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        var probe = new ShellPidProbe(_tempDirectory);
+        using var cts = new CancellationTokenSource();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            _runner.RunAsync(
-                _tempDirectory,
-                ["-c", "alias.waittest=!sleep 10", "waittest"],
-                new GitOptions { KillOnCancel = true },
-                cancellationToken: cts.Token));
+        var run = _runner.RunAsync(
+            _tempDirectory,
+            ["-c", ShellPidProbe.Alias("waittest", ShellPidProbe.Block), "waittest"],
+            new GitOptions { KillOnCancel = true },
+            cancellationToken: cts.Token);
+        await probe.WaitForProcessAsync();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ShellPidProbe.WaitForEndAsync(run));
+        await probe.WaitForExitAsync();
     }
 
     [Fact]
@@ -235,27 +241,36 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_DefaultOptions_CancelAfterStart_RunsToEnd()
     {
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var probe = new ShellPidProbe(_tempDirectory);
+        using var cancellation = new CancellationTokenSource();
 
-        var result = await _runner.RunAsync(
+        var run = _runner.RunAsync(
             _tempDirectory,
-            ["-c", "alias.slow=!sleep 2; exit 0", "slow"],
+            ["-c", ShellPidProbe.Alias("slow", "exit 0"), "slow"],
             GitOptions.Default,
             cancellationToken: cancellation.Token);
+        await probe.WaitForProcessAsync();
+        await cancellation.CancelAsync();
+        probe.Release();
 
-        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(0, (await run).ExitCode);
     }
 
     [Fact]
     public async Task RunAsync_BackgroundRead_CancelAfterStart_Throws()
     {
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var probe = new ShellPidProbe(_tempDirectory);
+        using var cancellation = new CancellationTokenSource();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _runner.RunAsync(
+        var run = _runner.RunAsync(
             _tempDirectory,
-            ["-c", "alias.slow=!sleep 2; exit 0", "slow"],
+            ["-c", ShellPidProbe.Alias("slow", ShellPidProbe.Block), "slow"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellation.Token));
+            cancellationToken: cancellation.Token);
+        await probe.WaitForProcessAsync();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ShellPidProbe.WaitForEndAsync(run));
     }
 
     [Fact]
@@ -337,16 +352,17 @@ public sealed class GitRunnerTests : IDisposable
         await InitRepositoryAsync();
         var log = new MemoryCommandLog();
         var runner = new GitRunner(_runner.ExecutablePath, log);
-        using var budget = new PatchReadBudget(timeout: TimeSpan.FromSeconds(3));
+        using var budget = new PatchReadBudget();
         var markerPath = Path.Combine(_tempDirectory, "marker");
         var probe = new ShellPidProbe(_tempDirectory);
-        string[] arguments = ["-c", ShellPidProbe.Alias("slow", "sleep 10 && echo done > marker"), "slow"];
+        string[] arguments = ["-c", ShellPidProbe.Alias("slow", $"{ShellPidProbe.Block}; echo done > marker"), "slow"];
 
         var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget);
         await probe.WaitForProcessAsync();
         probe.Release();
+        TimeOut(budget, null);
 
-        await Assert.ThrowsAsync<PatchReadTimedOutException>(() => read);
+        await Assert.ThrowsAsync<PatchReadTimedOutException>(() => ShellPidProbe.WaitForEndAsync(read));
 
         Assert.True(budget.IsTimedOut);
         await probe.WaitForExitAsync();
@@ -432,4 +448,8 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     public void Dispose() => TestDirectory.Delete(_tempDirectory);
+
+    // The real timer can end before the shell starts.
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "OnTimeout")]
+    private static extern void TimeOut(PatchReadBudget budget, object? state);
 }
