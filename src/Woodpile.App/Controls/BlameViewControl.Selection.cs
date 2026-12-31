@@ -7,7 +7,7 @@ using Woodpile.App.Themes;
 
 namespace Woodpile.App.Controls;
 
-/// <summary>Text selection and the caret. Only the view without the author column has them.</summary>
+/// <summary>Text selection and the caret.</summary>
 public sealed partial class BlameViewControl
 {
     public bool HasSelection => _canvas.HasSelection;
@@ -43,7 +43,7 @@ public sealed partial class BlameViewControl
 
         public void SelectAll()
         {
-            if (_showAuthorColumn || _lines.Count == 0)
+            if (_lines.Count == 0)
             {
                 return;
             }
@@ -66,7 +66,7 @@ public sealed partial class BlameViewControl
 
         public void PlaceCaret(int line, int column)
         {
-            if (_showAuthorColumn || line < 0 || line >= _lines.Count)
+            if (line < 0 || line >= _lines.Count)
             {
                 return;
             }
@@ -155,6 +155,11 @@ public sealed partial class BlameViewControl
                 if (!IsInSelection(new DiffTextPosition(line, ColumnAt(line, x, nearestEdge: false))))
                 {
                     MoveCaret(position, extend: false);
+                }
+                else if (_showAuthorColumn)
+                {
+                    // The line actions of Blame act on the clicked line.
+                    SetCurrentLine(line, keepSelection: true);
                 }
 
                 return;
@@ -301,7 +306,7 @@ public sealed partial class BlameViewControl
             }
         }
 
-        private bool HandleContentsKey(KeyEventArgs e)
+        private bool HandleTextKey(KeyEventArgs e)
         {
             var platform = Shortcuts.PlatformModifier;
             var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);

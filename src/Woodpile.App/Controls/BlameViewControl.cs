@@ -80,7 +80,7 @@ public sealed partial class BlameViewControl : Decorator
         _scrollViewer = new ScrollViewer
         {
             Content = _canvas,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Background = Brushes.Transparent,
         };
@@ -248,8 +248,6 @@ public sealed partial class BlameViewControl : Decorator
         }
         else if (change.Property == ShowAuthorColumnProperty)
         {
-            _scrollViewer.HorizontalScrollBarVisibility =
-                ShowAuthorColumn ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
             _canvas.SetShowAuthorColumn(ShowAuthorColumn);
         }
         else if (change.Property == SyntaxProperty)
@@ -301,7 +299,6 @@ public sealed partial class BlameViewControl : Decorator
         private readonly Action _requestFocus;
         private readonly Action<bool> _setMeasuring;
         private readonly Action<bool> _setLayoutError;
-        private readonly Dictionary<int, LineTexts> _lineCache = new();
         private readonly Dictionary<int, FormattedText> _numberCache = new();
         private readonly Dictionary<SliceKey, ContentSlice> _contentCache = new();
         private readonly Dictionary<ChunkKey, TextLayout> _chunkCache = new();
@@ -399,12 +396,11 @@ public sealed partial class BlameViewControl : Decorator
                 _lines = value;
                 ResetSelection();
                 ClearContentCaches();
-                _lineCache.Clear();
                 _authorCache.Clear();
                 _numberCache.Clear();
                 HideToolTip();
                 UpdateLineMetrics();
-                if (!_showAuthorColumn && _scrollViewer is not null && _scrollViewer.Offset.X != 0)
+                if (_scrollViewer is not null && _scrollViewer.Offset.X != 0)
                 {
                     _scrollViewer.Offset = new Vector(0, _scrollViewer.Offset.Y);
                 }
@@ -478,7 +474,6 @@ public sealed partial class BlameViewControl : Decorator
                 SetHover(-1);
             }
 
-            _lineCache.Clear();
             _authorCache.Clear();
             _numberCache.Clear();
             ClearContentCaches();
@@ -520,7 +515,6 @@ public sealed partial class BlameViewControl : Decorator
             var probe = CreateText("Ag", Brushes.Black);
             _textHeight = probe.Height;
             _isMonospace = IsMonospace(_typeface, _fontSize, _charWidth);
-            _lineCache.Clear();
             _authorCache.Clear();
             _numberCache.Clear();
             ClearContentCaches();
@@ -551,19 +545,11 @@ public sealed partial class BlameViewControl : Decorator
         private void UpdateLineMetrics()
         {
             _gutterWidth = MonoTextMetrics.LineNumberGutterWidth(_fontSize, _charWidth, _lines.Count);
-            if (_showAuthorColumn)
-            {
-                _lineWidths = null;
-                _maxLineWidth = 0;
-                _columns = BlameColumns.Create(_charWidth, _gutterWidth, true);
-                return;
-            }
-
             if (_lines.Count == 0)
             {
                 _lineWidths = null;
                 _maxLineWidth = 0;
-                _columns = BlameColumns.Create(_charWidth, _gutterWidth, false);
+                _columns = BlameColumns.Create(_charWidth, _gutterWidth, _showAuthorColumn);
                 return;
             }
 
@@ -572,7 +558,7 @@ public sealed partial class BlameViewControl : Decorator
             _measurementIndex = 0;
             _measuredLineCount = 0;
             _maxLineWidth = 0;
-            _columns = BlameColumns.Create(_charWidth, _gutterWidth, false);
+            _columns = BlameColumns.Create(_charWidth, _gutterWidth, _showAuthorColumn);
             _setMeasuring(true);
             ScheduleMeasurement(_measurementVersion);
         }
@@ -701,7 +687,7 @@ public sealed partial class BlameViewControl : Decorator
             }
         }
 
-        public void SetCurrentLine(int line)
+        public void SetCurrentLine(int line, bool keepSelection = false)
         {
             line = line >= 0 && line < _lines.Count ? line : -1;
             if (_current == line)
@@ -710,7 +696,7 @@ public sealed partial class BlameViewControl : Decorator
             }
 
             _current = line;
-            if (_selection.HasAnchor && _selection.Caret.Row != line)
+            if (!keepSelection && _selection.HasAnchor && _selection.Caret.Row != line)
             {
                 _selection.Clear();
             }
@@ -736,7 +722,7 @@ public sealed partial class BlameViewControl : Decorator
 
         public void RevealColumn(int lineIndex, int characterIndex, int length)
         {
-            if (_showAuthorColumn || _scrollViewer is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            if (_scrollViewer is null || lineIndex < 0 || lineIndex >= _lines.Count)
             {
                 return;
             }
@@ -787,7 +773,7 @@ public sealed partial class BlameViewControl : Decorator
 
         public bool IsCharacterVisible(int lineIndex, int characterIndex)
         {
-            if (_showAuthorColumn || _layoutFailed || _scrollViewer is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            if (_layoutFailed || _scrollViewer is null || lineIndex < 0 || lineIndex >= _lines.Count)
             {
                 return false;
             }
@@ -810,7 +796,7 @@ public sealed partial class BlameViewControl : Decorator
 
         internal double LineTextWidth(int lineIndex)
         {
-            if (_showAuthorColumn || _lineWidths is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            if (_lineWidths is null || lineIndex < 0 || lineIndex >= _lines.Count)
             {
                 return 0;
             }
@@ -841,12 +827,12 @@ public sealed partial class BlameViewControl : Decorator
                 : null;
 
         internal bool LineUsesPixelLayout(int lineIndex) =>
-            !_showAuthorColumn && _lineWidths is not null && lineIndex >= 0 && lineIndex < _lines.Count &&
+            _lineWidths is not null && lineIndex >= 0 && lineIndex < _lines.Count &&
             GetContentLine(lineIndex).Pixel is not null;
 
         internal int LineChunkCount(int lineIndex)
         {
-            if (_showAuthorColumn || _lineWidths is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            if (_lineWidths is null || lineIndex < 0 || lineIndex >= _lines.Count)
             {
                 return 0;
             }
@@ -897,36 +883,26 @@ public sealed partial class BlameViewControl : Decorator
                 return false;
             }
 
-            if (!_showAuthorColumn)
-            {
-                return HandleContentsKey(e);
-            }
+            return (_showAuthorColumn && HandleBlameKey(e)) || HandleTextKey(e);
+        }
 
-            var group = _showAuthorColumn && e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _model is not null && _current >= 0;
-            var page = BlameLayout.PageLines(ViewportHeight(), _rowHeight);
-            int target;
+        private bool HandleBlameKey(KeyEventArgs e)
+        {
             switch (e.Key)
             {
-                case Key.Up:
-                    target = group ? BlameLayout.PreviousGroupStart(_model!, _current) : _current - 1;
-                    break;
-                case Key.Down:
-                    target = group ? BlameLayout.NextGroupStart(_model!, _current) : _current + 1;
-                    break;
-                case Key.PageUp:
-                    target = _current - page;
-                    break;
-                case Key.PageDown:
-                    target = _current + page;
-                    break;
-                case Key.Home:
-                    target = 0;
-                    break;
-                case Key.End:
-                    target = _lines.Count - 1;
-                    break;
+                case Key.Up or Key.Down when e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _model is not null && _current >= 0:
+                    var line = e.Key == Key.Up
+                        ? BlameLayout.PreviousGroupStart(_model, _current)
+                        : BlameLayout.NextGroupStart(_model, _current);
+                    JumpToLine(line, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    return true;
+                // In Blame, Home and End without a modifier go to the first and last line of the file.
+                case Key.Home or Key.End when e.KeyModifiers == KeyModifiers.None:
+                    JumpToLine(e.Key == Key.Home ? 0 : _lines.Count - 1, extend: false);
+                    RevealCaret();
+                    return true;
                 case Key.Enter:
-                    if (_showAuthorColumn && CurrentCommit is { IsUncommitted: false } commit)
+                    if (CurrentCommit is { IsUncommitted: false } commit)
                     {
                         CommitActivated?.Invoke(this, commit);
                     }
@@ -935,22 +911,19 @@ public sealed partial class BlameViewControl : Decorator
                 default:
                     return false;
             }
+        }
 
+        private void JumpToLine(int line, bool extend)
+        {
             HideToolTip();
-            SetCurrentLine(Math.Clamp(target, 0, _lines.Count - 1));
+            _desiredX = -1;
+            MoveCaret(new DiffTextPosition(Math.Clamp(line, 0, _lines.Count - 1), 0), extend);
             RevealCurrent();
-            return true;
         }
 
         protected override Size MeasureOverride(Size availableSize)
         {
             var height = _lines.Count * _rowHeight;
-            if (_showAuthorColumn)
-            {
-                var width = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
-                return new Size(width, height);
-            }
-
             var viewport = ViewportWidth();
             if (viewport <= 0 && !double.IsInfinity(availableSize.Width))
             {
@@ -980,13 +953,13 @@ public sealed partial class BlameViewControl : Decorator
             EnsureThemeBrushes();
             var offsetY = _scrollViewer?.Offset.Y ?? 0;
             var (first, last) = BlameLayout.VisibleRange(offsetY, ViewportHeight(), _rowHeight, _lines.Count);
-            var viewportWidth = _showAuthorColumn ? Bounds.Width : ViewportWidth();
+            var viewportWidth = ViewportWidth();
             if (viewportWidth <= 0)
             {
                 viewportWidth = Bounds.Width;
             }
 
-            var offsetX = _showAuthorColumn ? 0 : _scrollViewer?.Offset.X ?? 0;
+            var offsetX = _scrollViewer?.Offset.X ?? 0;
             var textRight = viewportWidth - UiTokens.Thickness("WpScrollBarGutter").Right;
             var model = _model is { } m && m.LineCount == _lines.Count ? m : null;
             var hoverGroup = model is not null ? model.GroupIndexOfLine(_hoverLine) : -1;
@@ -1011,7 +984,7 @@ public sealed partial class BlameViewControl : Decorator
                 var commit = _showAuthorColumn && group is { IsPending: false } g ? model!.Commits[g.CommitIndex] : null;
                 if (commit is not null && groupIndex == hoverGroup)
                 {
-                    context.DrawRectangle(_hover, null, new Rect(0, y, viewportWidth, _rowHeight));
+                    context.DrawRectangle(_hover, null, new Rect(offsetX, y, viewportWidth, _rowHeight));
                 }
 
                 if (i == _current)
@@ -1022,6 +995,7 @@ public sealed partial class BlameViewControl : Decorator
 
                 if (_showAuthorColumn)
                 {
+                    using var pinned = context.PushTransform(Matrix.CreateTranslation(offsetX, 0));
                     DrawStrip(context, commit, y, dashedPen);
 
                     var isGroupStart = group is { } start && i == start.StartLine;
@@ -1037,55 +1011,41 @@ public sealed partial class BlameViewControl : Decorator
                 }
 
                 var textY = y + ((_rowHeight - _textHeight) / 2);
-                if (_showAuthorColumn)
+                var number = GetNumberText(i);
+                context.DrawText(number, new Point(offsetX + _columns.GutterRight - NumberPadding - number.Width, textY));
+                var available = textRight - _columns.TextLeft;
+                if (available > 0 && _lineWidths is not null && !_layoutFailed)
                 {
-                    var texts = GetLineTexts(i);
-                    context.DrawText(texts.Number, new Point(_columns.GutterRight - NumberPadding - texts.Number.Width, textY));
-                    var clipWidth = Math.Max(0, textRight - _columns.TextLeft);
-                    using (context.PushClip(new Rect(_columns.TextLeft, y, clipWidth, _rowHeight)))
+                    using (context.PushClip(new Rect(offsetX + _columns.TextLeft, y, available, _rowHeight)))
                     {
-                        context.DrawText(texts.Body, new Point(_columns.TextLeft, textY));
-                    }
-                }
-                else
-                {
-                    var number = GetNumberText(i);
-                    context.DrawText(number, new Point(offsetX + _columns.GutterRight - NumberPadding - number.Width, textY));
-                    var available = textRight - _columns.TextLeft;
-                    if (available > 0 && _lineWidths is not null && !_layoutFailed)
-                    {
-                        using (context.PushClip(new Rect(offsetX + _columns.TextLeft, y, available, _rowHeight)))
+                        try
                         {
-                            try
-                            {
-                                LayoutProbeForTests?.Invoke("render", _lines[i]);
-                                DrawSelection(context, i, offsetX, available);
-                                DrawContentLine(context, GetContentLine(i), i, offsetX, available, textY);
-                                DrawCaret(context, i);
-                            }
-                            catch (Exception exception) when (IsRecoverableLayoutError(exception))
-                            {
-                                FailLayout(exception);
-                            }
+                            LayoutProbeForTests?.Invoke("render", _lines[i]);
+                            DrawSelection(context, i, offsetX, available);
+                            DrawContentLine(context, GetContentLine(i), i, offsetX, available, textY);
+                            DrawCaret(context, i);
+                        }
+                        catch (Exception exception) when (IsRecoverableLayoutError(exception))
+                        {
+                            FailLayout(exception);
                         }
                     }
                 }
 
-                if (_layoutFailed && !_showAuthorColumn)
+                if (_layoutFailed)
                 {
                     DrawSelection(context, i, offsetX, Math.Max(0, textRight - _columns.TextLeft));
                 }
 
                 if (i == _current)
                 {
-                    var frameX = _showAuthorColumn ? 0.5 : offsetX + 0.5;
-                    context.DrawRectangle(null, framePen, new Rect(frameX, y + 0.5, Math.Max(0, viewportWidth - 1), _rowHeight - 1));
+                    context.DrawRectangle(null, framePen, new Rect(offsetX + 0.5, y + 0.5, Math.Max(0, viewportWidth - 1), _rowHeight - 1));
                 }
             }
 
             if (_showAuthorColumn)
             {
-                context.DrawRectangle(_border, null, new Rect(_columns.AuthorWidth, 0, 1, Bounds.Height));
+                context.DrawRectangle(_border, null, new Rect(offsetX + _columns.AuthorWidth, 0, 1, Bounds.Height));
             }
         }
 
@@ -1421,7 +1381,7 @@ public sealed partial class BlameViewControl : Decorator
 
         private SyntaxSpan[] LineSpans(int line)
         {
-            if (_syntax is null || line < 0 || line >= _lines.Count)
+            if (_showAuthorColumn || _syntax is null || line < 0 || line >= _lines.Count)
             {
                 return [];
             }
@@ -1558,31 +1518,6 @@ public sealed partial class BlameViewControl : Decorator
             _coloredChunkCache.Clear();
         }
 
-        private LineTexts GetLineTexts(int line)
-        {
-            if (_lineCache.TryGetValue(line, out var texts))
-            {
-                return texts;
-            }
-
-            if (_lineCache.Count >= MaxCachedLines)
-            {
-                _lineCache.Clear();
-            }
-
-            var body = _lines[line];
-            if (body.Contains('\r'))
-            {
-                body = body.Replace("\r", string.Empty);
-            }
-
-            texts = new LineTexts(
-                CreateText((line + 1).ToString(CultureInfo.InvariantCulture), _muted),
-                CreateText(body, _foreground));
-            _lineCache.Add(line, texts);
-            return texts;
-        }
-
         private static string Truncate(string value, int maxChars) =>
             value.Length <= maxChars ? value : string.Concat(value.AsSpan(0, maxChars - 1), "…");
 
@@ -1609,25 +1544,32 @@ public sealed partial class BlameViewControl : Decorator
                 return;
             }
 
-            if (!_showAuthorColumn)
+            if (!_showAuthorColumn || _columns.AreaAt(PinnedX(point.Position.X)) != BlameArea.Author)
             {
                 PressText(e, line, point);
                 return;
             }
 
-            SetCurrentLine(line);
+            if (point.Properties.IsRightButtonPressed && _selection.Covers(line))
+            {
+                SetCurrentLine(line, keepSelection: true);
+                return;
+            }
+
+            MoveCaret(new DiffTextPosition(line, 0), extend: false);
             if (point.Properties.IsLeftButtonPressed
                 && e.ClickCount == 2
-                && _columns.AreaAt(point.Position.X) == BlameArea.Author
                 && CurrentCommit is { IsUncommitted: false } commit)
             {
                 CommitActivated?.Invoke(this, commit);
             }
         }
 
+        private double PinnedX(double canvasX) => canvasX - (_scrollViewer?.Offset.X ?? 0);
+
         private void OnPointerMoved(object? sender, PointerEventArgs e)
         {
-            if (!_showAuthorColumn)
+            if (!_showAuthorColumn || _dragging)
             {
                 SetHover(-1);
                 DragPointer(e);
@@ -1637,7 +1579,7 @@ public sealed partial class BlameViewControl : Decorator
             var position = e.GetPosition(this);
             var line = BlameLayout.LineAt(position.Y, _rowHeight, _lines.Count);
             SetHover(line);
-            if (line >= 0 && _columns.AreaAt(position.X) == BlameArea.Author && CommitAtLine(line) is not null)
+            if (line >= 0 && _columns.AreaAt(PinnedX(position.X)) == BlameArea.Author && CommitAtLine(line) is not null)
             {
                 var groupStart = _model!.Groups[_model.GroupIndexOfLine(line)].StartLine;
                 if (_toolTipLine != groupStart)
@@ -1687,7 +1629,7 @@ public sealed partial class BlameViewControl : Decorator
             var group = model.Groups[model.GroupIndexOfLine(_toolTipLine)];
             var offsetY = _scrollViewer?.Offset.Y ?? 0;
             var top = Math.Max(group.StartLine * _rowHeight, offsetY);
-            ToolTipPopup.PlacementRect = new Rect(0, top, _columns.AuthorWidth, _rowHeight);
+            ToolTipPopup.PlacementRect = new Rect(_scrollViewer?.Offset.X ?? 0, top, _columns.AuthorWidth, _rowHeight);
             ToolTipPopup.Child = BuildToolTip(commit);
             ToolTipPopup.IsOpen = true;
         }
@@ -1782,7 +1724,6 @@ public sealed partial class BlameViewControl : Decorator
             }
 
             _cachedDarkTheme = dark;
-            _lineCache.Clear();
             _authorCache.Clear();
             _numberCache.Clear();
             _contentCache.Clear();
@@ -1839,8 +1780,6 @@ public sealed partial class BlameViewControl : Decorator
             this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush
                 ? brush
                 : fallback;
-
-        private readonly record struct LineTexts(FormattedText Number, FormattedText Body);
 
         private readonly record struct AuthorTexts(FormattedText Sha, FormattedText? Name, FormattedText? Date);
 
