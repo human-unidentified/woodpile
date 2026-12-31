@@ -530,7 +530,7 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             Assert.Equal(["Open in History", "Copy SHA"], MenuHeaders(dialog));
 
             await PressMenuItemKeyAsync(driver, dialog, "Copy SHA", PhysicalKey.Escape);
-            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+            await driver.WaitForAsync(() => MenuItems(dialog).Count == 0);
             Assert.True(dialog.IsVisible);
             Assert.False(viewModel.IsPreviewingCommit);
             Assert.False(flow.IsCompleted);
@@ -539,7 +539,7 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => FindMenuItem(dialog, "Open in History") is { Bounds.Width: > 0 });
             Assert.Equal(["Open in History", "Copy SHA"], MenuHeaders(dialog));
             await PressMenuItemKeyAsync(driver, dialog, "Copy SHA", PhysicalKey.Escape);
-            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+            await driver.WaitForAsync(() => MenuItems(dialog).Count == 0);
             Assert.True(dialog.IsVisible);
 
             var featureTwoRow = await WaitForCommitRowAsync(driver, selectedList, "Feature two");
@@ -551,7 +551,7 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             Assert.Equal($"Changes in {featureTwo[..7]}", viewModel.FilesTitle);
             Assert.Equal(["Open in History", "Copy SHA", "Show branch changes"], MenuHeaders(dialog));
             await PressMenuItemKeyAsync(driver, dialog, "Copy SHA", PhysicalKey.Escape);
-            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+            await driver.WaitForAsync(() => MenuItems(dialog).Count == 0);
 
             WindowDriver.Click(featureTwoRow);
             await driver.WaitForAsync(() => selectedList.IsKeyboardFocusWithin);
@@ -559,7 +559,7 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             var copyItem = await WaitForMenuItemAsync(driver, dialog, "Copy SHA");
             await MoveMenuFocusAsync(driver, copyItem, PhysicalKey.ArrowDown);
             await PressTopLevelKeyAsync(driver, copyItem, PhysicalKey.Enter);
-            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+            await driver.WaitForAsync(() => MenuItems(dialog).Count == 0);
             await WaitForClipboardTextAsync(TopLevel.GetTopLevel(dialog), featureTwo);
             Assert.True(dialog.IsVisible);
             Assert.True(viewModel.IsPreviewingCommit);
