@@ -161,9 +161,14 @@ public sealed class StashOps
             if (!string.Equals(dropped, backup.Sha, StringComparison.OrdinalIgnoreCase))
             {
                 await PutBackAsync(repoPath, dropped).ConfigureAwait(false);
-                await new RewriteOps(_runner)
-                    .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
-                    .ConfigureAwait(false);
+                // Another tool can have dropped the entry. Then the backup is the only copy.
+                if ((await ListAsync(repoPath, CancellationToken.None).ConfigureAwait(false)).Any(entry => entry.Sha == backup.Sha))
+                {
+                    await new RewriteOps(_runner)
+                        .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+
                 throw new InvalidOperationException("Stash list changed. Refresh and try again.");
             }
         }
