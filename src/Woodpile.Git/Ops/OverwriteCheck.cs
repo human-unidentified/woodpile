@@ -18,6 +18,7 @@ internal sealed class OverwriteCheck
     private const int MaxRelocationWork = 100_000;
     private const int MaxRenameEvidenceChecks = 128;
     private const int MaxCandidateBytes = 8 * 1024 * 1024;
+    private static readonly TimeSpan PairTimeout = TimeSpan.FromSeconds(30);
 
     // A merge has at least this limit, unless a setting changes it.
     private const int DefaultRenameLimit = 1000;
@@ -31,6 +32,31 @@ internal sealed class OverwriteCheck
     private readonly record struct RenameSelection(string Option, bool Override, bool Enabled);
 
     private readonly record struct RenameRules(string Option, int Limit, bool Enabled);
+
+    private readonly record struct PairChange(string NewMode, char Status, string Path, string? NewPath);
+
+    private sealed class ReplayStep(string commit, string parent)
+    {
+        public string Commit { get; } = commit;
+
+        public string Parent { get; } = parent;
+
+        public List<WrittenPath> Changes { get; } = [];
+
+        public bool AddsInFolder => Changes.Any(item => item.Status == 'A' && item.Path.Contains('/'));
+
+        /// <summary>The folders that this commit renames.</summary>
+        public List<(string Source, string Destination)> Renames { get; set; } = [];
+
+        /// <summary>The folders that the commits before this one rename and that its parent has.</summary>
+        public List<(string Source, string Destination)> EarlierRenames { get; set; } = [];
+
+        /// <summary>The folders that the new base renames.</summary>
+        public List<(string Source, string Destination)> OntoRenames { get; set; } = [];
+
+        /// <summary>The files of the new base at the place where the renames of this commit put them.</summary>
+        public List<WrittenPath> RelocatedFromOnto { get; set; } = [];
+    }
 
     public OverwriteCheck(GitRunner runner)
     {
@@ -118,8 +144,16 @@ internal sealed class OverwriteCheck
     }
 
     /// <summary>For a rebase in place that starts before <paramref name="sha"/>.</summary>
-    public Task ForHistoryEditAsync(string repoPath, string sha, bool isRoot, CancellationToken cancellationToken) =>
-        ThrowIfReplayLosesAsync(repoPath, isRoot ? null : $"{sha}^", [isRoot ? "HEAD" : $"{sha}^..HEAD"], autostash: true, cancellationToken);
+    public async Task ForHistoryEditAsync(string repoPath, string sha, bool isRoot, CancellationToken cancellationToken)
+    {
+        // "diff-tree --stdin" needs the full id. It reads "<sha>^" as <sha>, without an error.
+        var onto = isRoot
+            ? null
+            : (await _runner.RunAsync(
+                repoPath, ["rev-parse", "--verify", $"{sha}^"], new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false))
+                .StandardOutput.Trim();
+        await ThrowIfReplayLosesAsync(repoPath, onto, [isRoot ? "HEAD" : $"{onto}..HEAD"], autostash: true, cancellationToken).ConfigureAwait(false);
+    }
 
     public Task ForCherryPickAsync(string repoPath, string sha, CancellationToken cancellationToken) =>
         ForCommitAsync(repoPath, sha, [], cancellationToken);
@@ -743,10 +777,7 @@ internal sealed class OverwriteCheck
                 return applicable;
             }
 
-            var source = await _runner.RunAsync(
-                repoPath, ["ls-tree", "-r", "--name-only", "-z", baseCommit, "--", rename.Source],
-                new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (source.StandardOutput.Length > 0)
+            if (await HasFilesAsync(repoPath, baseCommit, rename.Source, cancellationToken).ConfigureAwait(false))
             {
                 applicable.Add(rename);
             }
@@ -1196,21 +1227,13 @@ internal sealed class OverwriteCheck
         var result = await ReadBoundedGitAsync(
             repoPath, [.. command, rules.Option, $"-l{rules.Limit}", "--rename-empty", "--diff-filter=R", "-z", "--"],
             cancellationToken).ConfigureAwait(false);
-        var directories = new List<(string, string)>();
-        foreach (var fields in result.Split('\0').Chunk(3).Where(fields => fields.Length == 3))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (directories.Count >= MaxRelocationWork)
-            {
-                await RefuseUncheckedAsync(repoPath, "The operation", cancellationToken).ConfigureAwait(false);
-                return [];
-            }
-
-            AddDirectoryPairs(directories, fields[1], fields[2]);
-        }
+        var directories = await ReadDirectoryPairsAsync(
+            repoPath,
+            result.Split('\0').Chunk(3).Where(fields => fields.Length == 3).Select(fields => (fields[1], fields[2])),
+            cancellationToken).ConfigureAwait(false);
 
         var sourcesWithFiles = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var source in directories.Select(item => item.Item1).Distinct(StringComparer.Ordinal))
+        foreach (var source in directories.Select(item => item.Source).Distinct(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (command[0] == "diff-index")
@@ -1220,20 +1243,41 @@ internal sealed class OverwriteCheck
                     sourcesWithFiles.Add(source);
                 }
             }
-            else
+            else if (await HasFilesAsync(repoPath, command[^1], source, cancellationToken).ConfigureAwait(false))
             {
-                var existing = await _runner.RunAsync(
-                    repoPath, ["ls-tree", "-r", "--name-only", "-z", command[^1], "--", source],
-                    new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
-                if (existing.StandardOutput.Length > 0)
-                {
-                    sourcesWithFiles.Add(source);
-                }
+                sourcesWithFiles.Add(source);
             }
         }
 
-        directories.RemoveAll(item => sourcesWithFiles.Contains(item.Item1));
+        directories.RemoveAll(item => sourcesWithFiles.Contains(item.Source));
         return directories;
+    }
+
+    private async Task<List<(string Source, string Destination)>> ReadDirectoryPairsAsync(
+        string repoPath, IEnumerable<(string Source, string Destination)> renames, CancellationToken cancellationToken)
+    {
+        var directories = new List<(string Source, string Destination)>();
+        foreach (var (source, destination) in renames)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (directories.Count >= MaxRelocationWork)
+            {
+                await RefuseUncheckedAsync(repoPath, "The operation", cancellationToken).ConfigureAwait(false);
+                return [];
+            }
+
+            AddDirectoryPairs(directories, source, destination);
+        }
+
+        return directories;
+    }
+
+    private async Task<bool> HasFilesAsync(string repoPath, string tree, string folder, CancellationToken cancellationToken)
+    {
+        var files = await _runner.RunAsync(
+            repoPath, ["ls-tree", "-r", "--name-only", "-z", tree, "--", folder],
+            new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return files.StandardOutput.Length > 0;
     }
 
     private async Task<bool> HasMoveEvidenceAsync(
@@ -1413,35 +1457,19 @@ internal sealed class OverwriteCheck
                     repoPath, ["diff-tree", "-r", mergeBase, onto], rules, cancellationToken).ConfigureAwait(false));
             }
 
-            var commits = await _runner.RunAsync(
-                repoPath, ["rev-list", "--reverse", .. range, "--"], new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
             var earlierAdditions = new List<WrittenPath>();
-            var earlierRenames = new List<(string Source, string Destination)>();
-            foreach (var commit in commits.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (var step in await ReadReplayStepsAsync(repoPath, onto, range, rules, cancellationToken).ConfigureAwait(false))
             {
-                var parent = await ResolveAsync(repoPath, $"{commit}^", cancellationToken).ConfigureAwait(false);
-                if (parent is null)
+                var changes = step.Changes;
+                await AddRelocatedPathsAsync(repoPath, changes, step.OntoRenames, cancellationToken).ConfigureAwait(false);
+                await AddRelocatedPathsAsync(repoPath, changes, step.EarlierRenames, cancellationToken).ConfigureAwait(false);
+                if (step.Renames.Count > 0)
                 {
-                    continue;
-                }
-
-                var changes = await ReadWrittenAsync(repoPath, ["diff-tree", "-r", parent, commit], cancellationToken).ConfigureAwait(false);
-                await AddRelocatedAsync(repoPath, changes, parent, index: false, rules, onto, cancellationToken).ConfigureAwait(false);
-                if (rules.Enabled)
-                {
-                    var renamed = await ReadDirectoryRenamesAsync(repoPath, ["diff-tree", "-r", parent, commit], rules, cancellationToken).ConfigureAwait(false);
-                    renamePairs.AddRange(renamed);
-                    await AddRelocatedPathsAsync(
-                        repoPath, changes, await ReadApplicableRenamesAsync(repoPath, earlierRenames, parent, cancellationToken).ConfigureAwait(false),
-                        cancellationToken).ConfigureAwait(false);
+                    renamePairs.AddRange(step.Renames);
                     var prior = earlierAdditions.ToList();
-                    await AddRelocatedPathsAsync(repoPath, prior, renamed, cancellationToken).ConfigureAwait(false);
-                    var ontoChanges = await ReadWrittenAsync(repoPath, ["diff-tree", "-r", parent, onto], cancellationToken).ConfigureAwait(false);
-                    ontoChanges.RemoveAll(item => item.Status != 'A');
-                    await AddRelocatedPathsAsync(repoPath, ontoChanges, renamed, cancellationToken).ConfigureAwait(false);
+                    await AddRelocatedPathsAsync(repoPath, prior, step.Renames, cancellationToken).ConfigureAwait(false);
                     changes.AddRange(prior.Where(item => item.Status == 'T'));
-                    changes.AddRange(ontoChanges.Where(item => item.Status == 'T'));
-                    earlierRenames.AddRange(renamed);
+                    changes.AddRange(step.RelocatedFromOnto);
                 }
 
                 earlierAdditions.AddRange(changes.Where(item => item.Status == 'A'));
@@ -1455,6 +1483,274 @@ internal sealed class OverwriteCheck
         }
 
         await ThrowIfLostAsync(repoPath, written, cancellationToken).ConfigureAwait(false);
+    }
+
+    // A branch can have hundreds of commits, so each kind of diff is one git process for all of them.
+    private async Task<List<ReplayStep>> ReadReplayStepsAsync(
+        string repoPath, string onto, string[] range, RenameRules rules, CancellationToken cancellationToken)
+    {
+        var commits = await _runner.RunAsync(
+            repoPath, ["rev-list", "--reverse", "--parents", .. range, "--"], new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        // "<commit> <parent> <parent>..."
+        var steps = commits.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' '))
+            .Where(ids => ids.Length > 1)
+            .Select(ids => new ReplayStep(ids[0], ids[1]))
+            .ToList();
+        var renaming = new List<ReplayStep>();
+        await ReadPairDiffsAsync(
+            repoPath,
+            steps.Select(step => (step.Parent, step.Commit)).ToList(),
+            ["--no-renames", "--diff-filter=ADMT"],
+            async (index, entries) =>
+            {
+                steps[index].Changes.AddRange(entries.Where(entry => entry.Status != 'D')
+                    .Select(entry => new WrittenPath(entry.Path, entry.NewMode == SubmoduleMode, entry.Status)));
+                if (await CanHaveRenamesAsync(repoPath, entries, rules, cancellationToken).ConfigureAwait(false))
+                {
+                    renaming.Add(steps[index]);
+                }
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (!rules.Enabled)
+        {
+            return steps;
+        }
+
+        string[] renameOptions = [rules.Option, $"-l{rules.Limit}", "--rename-empty", "--diff-filter=R"];
+        await ReadPairDiffsAsync(
+            repoPath,
+            renaming.Select(step => (step.Parent, step.Commit)).ToList(),
+            renameOptions,
+            async (index, entries) => renaming[index].Renames = await ReadDirectoryPairsAsync(
+                repoPath, entries.Select(entry => (entry.Path, entry.NewPath!)), cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+
+        // Only a folder that is empty after the renames moved as a whole.
+        var kept = await ReadExistingFoldersAsync(
+            repoPath, renaming.SelectMany(step => step.Renames.Select(item => (step.Commit, item.Source))), cancellationToken).ConfigureAwait(false);
+        foreach (var step in renaming)
+        {
+            step.Renames.RemoveAll(item => kept.Contains((step.Commit, item.Source)));
+        }
+
+        await AddEarlierRenamesAsync(repoPath, steps, cancellationToken).ConfigureAwait(false);
+
+        var relocating = steps.Where(step => step.Renames.Count > 0 || step.AddsInFolder).ToList();
+        var ontoRenaming = new List<ReplayStep>();
+        await ReadPairDiffsAsync(
+            repoPath,
+            relocating.Select(step => (step.Parent, onto)).ToList(),
+            ["--no-renames", "--diff-filter=AD"],
+            async (index, entries) =>
+            {
+                var step = relocating[index];
+                if (step.AddsInFolder && await CanHaveRenamesAsync(repoPath, entries, rules, cancellationToken).ConfigureAwait(false))
+                {
+                    ontoRenaming.Add(step);
+                }
+
+                if (step.Renames.Count > 0)
+                {
+                    var added = entries.Where(entry => entry.Status == 'A')
+                        .Select(entry => new WrittenPath(entry.Path, entry.NewMode == SubmoduleMode, entry.Status))
+                        .ToList();
+                    await AddRelocatedPathsAsync(repoPath, added, step.Renames, cancellationToken).ConfigureAwait(false);
+                    step.RelocatedFromOnto = added.Where(item => item.Status == 'T').ToList();
+                }
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        await ReadPairDiffsAsync(
+            repoPath,
+            ontoRenaming.Select(step => (step.Parent, onto)).ToList(),
+            renameOptions,
+            async (index, entries) => ontoRenaming[index].OntoRenames = await ReadDirectoryPairsAsync(
+                repoPath, entries.Select(entry => (entry.Path, entry.NewPath!)), cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+        var ontoKept = await ReadExistingFoldersAsync(
+            repoPath, ontoRenaming.SelectMany(step => step.OntoRenames.Select(item => (onto, item.Source))), cancellationToken).ConfigureAwait(false);
+        foreach (var step in ontoRenaming)
+        {
+            step.OntoRenames.RemoveAll(item => ontoKept.Contains((onto, item.Source)));
+        }
+
+        return steps;
+    }
+
+    private async Task AddEarlierRenamesAsync(string repoPath, List<ReplayStep> steps, CancellationToken cancellationToken)
+    {
+        var earlier = new List<(string Source, string Destination)>();
+        foreach (var step in steps)
+        {
+            if (step.Changes.Any(item => item.Status is 'A' or 'T'))
+            {
+                if (earlier.Count > MaxRenameEvidenceChecks)
+                {
+                    await RefuseUncheckedAsync(repoPath, "The remaining commits", cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                step.EarlierRenames = [.. earlier];
+            }
+
+            earlier = earlier.Concat(step.Renames).Distinct().ToList();
+        }
+
+        var existing = await ReadExistingFoldersAsync(
+            repoPath, steps.SelectMany(step => step.EarlierRenames.Select(item => (step.Parent, item.Source))), cancellationToken).ConfigureAwait(false);
+        foreach (var step in steps)
+        {
+            step.EarlierRenames.RemoveAll(item => !existing.Contains((step.Parent, item.Source)));
+        }
+    }
+
+    /// <param name="folders">Commits and folders. The name of a folder ends with "/".</param>
+    private async Task<HashSet<(string Commit, string Folder)>> ReadExistingFoldersAsync(
+        string repoPath, IEnumerable<(string Commit, string Folder)> folders, CancellationToken cancellationToken)
+    {
+        var existing = new HashSet<(string Commit, string Folder)>();
+        var names = new List<(string Commit, string Folder)>();
+        foreach (var item in folders.Distinct())
+        {
+            // "cat-file" reads one name per line and drops a CR at its end.
+            if (item.Folder.IndexOfAny(['\r', '\n']) < 0)
+            {
+                names.Add(item);
+            }
+            else if (await HasFilesAsync(repoPath, item.Commit, item.Folder, cancellationToken).ConfigureAwait(false))
+            {
+                existing.Add(item);
+            }
+        }
+
+        if (names.Count == 0)
+        {
+            return existing;
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["cat-file", "--batch-check=%(objecttype)"],
+            new GitOptions
+            {
+                BackgroundRead = true,
+                StandardInput = string.Concat(names.Select(item => $"{item.Commit}:{item.Folder.TrimEnd('/')}\n")),
+            },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        // "tree", another type, or "<name> missing"
+        existing.UnionWith(names.Zip(result.StandardOutput.Split('\n')).Where(item => item.Second == "tree").Select(item => item.First));
+        return existing;
+    }
+
+    // git finds a rename only between a deleted and an added file.
+    private async Task<bool> CanHaveRenamesAsync(
+        string repoPath, List<PairChange> changes, RenameRules rules, CancellationToken cancellationToken)
+    {
+        var added = changes.Count(change => change.Status == 'A');
+        var deleted = changes.Count(change => change.Status == 'D');
+        if (rules.Enabled && rules.Limit > 0 && added + deleted > rules.Limit)
+        {
+            await RefuseUncheckedAsync(repoPath, "The operation", cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        return added > 0 && deleted > 0;
+    }
+
+    /// <summary>Compares many pairs of commits with one git process. The limits apply to each pair.</summary>
+    /// <param name="onDiff">Gets the index of each pair and its changes, in the order of the pairs.</param>
+    private async Task ReadPairDiffsAsync(
+        string repoPath,
+        List<(string Old, string New)> pairs,
+        string[] options,
+        Func<int, List<PairChange>, Task> onDiff,
+        CancellationToken cancellationToken)
+    {
+        if (pairs.Count == 0)
+        {
+            return;
+        }
+
+        using var timeout = new CancellationTokenSource(PairTimeout);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+
+        // git compares the first commit of a line with the second one, as if that was its parent.
+        var input = string.Concat(pairs.Select(pair => $"{pair.New} {pair.Old}\n"));
+        var index = -1;
+        var bytes = 0L;
+        var changes = new List<PairChange>();
+        string? header = null;
+        string? oldPath = null;
+        try
+        {
+            await foreach (var field in _runner.StreamAsync(
+                repoPath,
+                ["diff-tree", "--stdin", "--always", "-r", .. options, "-z", "--"],
+                '\0',
+                new GitOptions { BackgroundRead = true, StandardInput = input },
+                linked.Token).ConfigureAwait(false))
+            {
+                // "<new commit>" NUL, then for each file ":<modes, shas and status>" NUL "<path>" NUL, and for a rename "<new path>" NUL.
+                if (header is null && !field.StartsWith(':'))
+                {
+                    await CompleteAsync().ConfigureAwait(false);
+                    index++;
+                    continue;
+                }
+
+                bytes += Encoding.UTF8.GetByteCount(field) + 1;
+                if (bytes > MaxCandidateBytes || changes.Count >= MaxRelocationWork)
+                {
+                    await RefuseUncheckedAsync(repoPath, "The operation", cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                if (header is null)
+                {
+                    header = field;
+                    continue;
+                }
+
+                var status = header[header.LastIndexOf(' ') + 1];
+                if (status == 'R' && oldPath is null)
+                {
+                    oldPath = field;
+                    continue;
+                }
+
+                changes.Add(new PairChange(header[8..14], status, oldPath ?? field, oldPath is null ? null : field));
+                header = null;
+                oldPath = null;
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            await RefuseUncheckedAsync(repoPath, "The operation", cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await CompleteAsync().ConfigureAwait(false);
+        if (index != pairs.Count - 1)
+        {
+            // git skips a line with an object that it cannot read.
+            await RefuseUncheckedAsync(repoPath, "The operation", cancellationToken).ConfigureAwait(false);
+        }
+
+        async Task CompleteAsync()
+        {
+            if (index >= 0)
+            {
+                timeout.CancelAfter(Timeout.InfiniteTimeSpan);
+                await onDiff(index, changes).ConfigureAwait(false);
+                timeout.CancelAfter(PairTimeout);
+            }
+
+            changes = [];
+            bytes = 0;
+        }
     }
 
     private async Task AddAutostashRisksAsync(

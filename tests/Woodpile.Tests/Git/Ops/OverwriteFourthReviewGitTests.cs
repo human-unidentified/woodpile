@@ -75,6 +75,81 @@ public sealed class OverwriteFourthReviewGitTests
         Assert.Equal("ignored bytes\n", File.ReadAllText(Path.Combine(repo.RepoPath, "old", "target.local")));
     }
 
+    [Fact]
+    public async Task HistoryEdit_DropOfAFolderRename_ProtectsTheIgnoredFileInTheOldFolder()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile(".gitignore", "*.local\n");
+        repo.WriteFile("old/tracked.txt", "tracked\n");
+        repo.Commit("Base");
+        repo.Run("mv", "old", "new");
+        repo.Commit("Rename");
+        var rename = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("new/target.local", "tracked bytes\n");
+        repo.Run("add", "-f", "--", "new/target.local");
+        repo.Commit("Add a file in the new folder");
+        repo.WriteFile("old/target.local", "ignored bytes\n");
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput;
+
+        var error = await Record.ExceptionAsync(
+            () => new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, rename, AppExecutableLocator.Locate()));
+
+        Assert.Equal("ignored bytes\n", File.ReadAllText(Path.Combine(repo.RepoPath, "old", "target.local")));
+        Assert.Contains("old/target.local", Assert.IsType<InvalidOperationException>(error).Message);
+        Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
+    }
+
+    [Theory]
+    [InlineData("odd\\r")]
+    [InlineData("odd\\nname")]
+    public async Task Rebase_RenamedFolderWithALineBreakInItsName_ProtectsTheIgnoredFile(string folder)
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "core.protectNTFS", "false");
+        // Windows cannot write such a folder, so "git fast-import" makes the commits. The folder "odd" stays.
+        var input = $"""
+            commit refs/heads/main
+            mark :1
+            committer Test <test@example.com> 1700000000 +0000
+            data 0
+            M 100644 inline .gitignore
+            data 8
+            *.local
+
+            M 100644 inline odd/keep.txt
+            data 4
+            keep
+            M 100644 inline "{folder}/tracked.txt"
+            data 7
+            tracked
+
+            commit refs/heads/upstream
+            mark :2
+            committer Test <test@example.com> 1700000001 +0000
+            data 0
+            from :1
+            M 100644 inline "{folder}/target.local"
+            data 8
+            incoming
+
+            commit refs/heads/main
+            mark :3
+            committer Test <test@example.com> 1700000002 +0000
+            data 0
+            from :1
+            R "{folder}/tracked.txt" new/tracked.txt
+
+            """.ReplaceLineEndings("\n");
+        await repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet", "--force"], new GitOptions { StandardInput = input });
+        repo.Run("reset", "--quiet", "--hard", "main");
+        repo.WriteFile("new/target.local", "ignored bytes\n");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new OverwriteCheck(repo.Runner).ForRebaseAsync(repo.RepoPath, "upstream", forkPoint: null, CancellationToken.None));
+
+        Assert.Contains("new/target.local", error.Message);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
