@@ -4,6 +4,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- TreatWarningsAsErrors covers the compiler, NuGet and Native AOT. This covers the warnings of MSBuild and the SDK. -->
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <!-- Not caused by the code: a new or unreachable security advisory (NU190x), a file copy that MSBuild retries (MSB3026). -->
+    <WarningsNotAsErrors>NU1900;NU1901;NU1902;NU1903;NU1904;MSB3026</WarningsNotAsErrors>
     <AnalysisMode>Recommended</AnalysisMode>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- IDE0005 (unused usings) runs in the build only with a documentation file. The packages do not ship it. -->

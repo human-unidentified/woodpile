@@ -14,7 +14,7 @@ The repository is public. These rules cover files, commit messages, branch names
 
 ## Build and verify
 
-- `dotnet build Woodpile.sln` — must be warning-free (`TreatWarningsAsErrors` is on). Do not hide warnings with `#pragma` or `NoWarn`.
+- `dotnet build Woodpile.sln` — must be warning-free (`TreatWarningsAsErrors` is on). Do not hide warnings with `#pragma` or `NoWarn`. Warnings of MSBuild and the SDK are errors too. Only the codes in `WarningsNotAsErrors` (`Directory.Build.props`) stay warnings: security advisories of packages and retried file copies. If a build shows an advisory, tell the user.
   - The build also checks code style and unused code: usings, locals, assigned values, parameters and private members. `.editorconfig` has the list of rules. `dotnet format whitespace Woodpile.sln` fixes the formatting.
   - Name a parameter `_` (or `_1`, `_2`) if only a delegate or an event needs it.
   - A XAML event handler whose second parameter is not an `EventArgs` type must be `internal`. The analyzer does not see its use in the XAML.
