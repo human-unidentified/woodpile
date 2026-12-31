@@ -134,8 +134,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         var kind = new TextBlock { Text = RewriteBackupText.KindText(backup), TextTrimming = TextTrimming.CharacterEllipsis };
         // The zero-width run has the font of the other columns, so the smaller mono text gets their baseline.
         var sha = new TextBlock { Inlines = [new Run("\u200B"), new Run(backup.ShortSha) { Classes = { "mono", "caption" } }] };
-        // The deleted branch is named here, because the second column says what happened to it.
-        var description = backup.Kind == BackupKind.Branch ? $"{backup.Branch}: {backup.Subject}" : backup.Subject;
+        var description = RewriteBackupText.Description(backup);
         var subject = new TextBlock { Text = description, TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetColumn(kind, 1);
         Grid.SetColumn(sha, 2);

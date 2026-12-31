@@ -36,6 +36,17 @@ public sealed class DisabledActionRulesTests
     }
 
     [Theory]
+    [InlineData(BackupKind.Discard, "main: 2 files, woodpile discard backup 20261230-120000", "main: 2 files")]
+    [InlineData(BackupKind.Branch, "Add a file", "main: Add a file")]
+    [InlineData(BackupKind.Head, "Add a file, woodpile discard backup 1", "Add a file, woodpile discard backup 1")]
+    public void Description_LeavesOutTheStoredStamp(BackupKind kind, string subject, string shown)
+    {
+        var backup = new RewriteBackup("refs/woodpile/backup/x", "0123456789abcdef", DateTimeOffset.Now, "main", subject, kind);
+
+        Assert.Equal(shown, RewriteBackupText.Description(backup));
+    }
+
+    [Theory]
     [InlineData(BackupKind.Head, true)]
     [InlineData(BackupKind.Discard, true)]
     [InlineData(BackupKind.Branch, false)]
