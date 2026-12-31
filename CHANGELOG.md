@@ -9,6 +9,9 @@
 - In a diff of several files each file starts with a full-width bar with its name. A long path is cut at its start, and the tooltip shows it whole. The bar text is not selectable.
 - While you scroll such a diff, the bar of the file at the top stays there until the bar of the next file pushes it out. Page Up and Page Down, the search and the arrow keys do not leave a line under it.
 
+### Fixed
+- The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.
+
 ## [0.6.0] - 2026-12-31
 
 Woodpile 0.6.0 adds a command for all branches and more protection for your work.
