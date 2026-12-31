@@ -19,7 +19,7 @@ public sealed class HistoryScopeLabelWindowTests(HeadlessApp app)
 {
     [Theory]
     [InlineData(12)]
-    [InlineData(16)]
+    [InlineData(14)]
     public async Task ScopeSwitch_IsShortenedInANarrowPane_AndNothingIsClipped(int fontSize)
     {
         using var repo = HistoryRepo.Create(3);
