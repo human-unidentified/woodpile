@@ -51,21 +51,23 @@ public sealed class MergeToolWindowTests(HeadlessApp app)
     /// <summary>Resolves a.txt, then aborts the merge and starts a merge that conflicts only on b.txt.</summary>
     private static (string Program, string Arguments) ToolCommand(string scriptFolder, string repoPath)
     {
+        // A batch file and not PowerShell: Windows PowerShell can start so slowly on CI that the wait ends first.
+        // The script takes the repository from $MERGED, so its text has no path that cmd could read wrongly.
         if (OperatingSystem.IsWindows())
         {
-            var script = Path.Combine(scriptFolder, "tool.ps1");
-            File.WriteAllText(script, $"""
-                param([string]$Merged)
-                Set-Content -LiteralPath $Merged -Value 'resolved' -NoNewline
-                & git -C '{repoPath}' merge --abort
-                & git -C '{repoPath}' merge three | Out-Null
-                exit 0
+            var script = Path.Combine(scriptFolder, "tool.cmd");
+            File.WriteAllText(script, """
+                @echo off
+                cd /d "%~dp1" || exit /b 1
+                echo resolved> "%~1"
+                git merge --abort
+                git merge three >nul 2>&1
+                exit /b 0
                 """);
-            var program = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-                "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+            var program = Path.Combine(Environment.SystemDirectory, "cmd.exe");
             Assert.True(File.Exists(program), $"The tool program '{program}' is missing.");
-            return (program, $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" $MERGED");
+            // "call" comes first, so cmd keeps the quotes when both paths have spaces.
+            return (program, $"/d /c call \"{script}\" $MERGED");
         }
 
         var shellScript = Path.Combine(scriptFolder, "tool.sh");
