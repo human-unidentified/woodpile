@@ -34,6 +34,7 @@
 - The Reset hard question no longer lists a submodule with local edits when git keeps them.
 - The focus frame of a commit row in Compare branches no longer cuts its text.
 - The commit hash in Actions > Backups lines up with the other columns.
+- Actions > Backups no longer repeats the time of discarded edits in their description.
 
 ## [0.5.1] - 2026-12-30
 
