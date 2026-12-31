@@ -221,7 +221,7 @@ public sealed class SingleInstanceTests
 
             Assert.Equal(SingleInstanceWaitStatus.NoAnswer, result.Status);
             Assert.True(
-                watch.Elapsed >= TimeSpan.FromMilliseconds(500) && watch.Elapsed < TimeSpan.FromSeconds(3),
+                watch.Elapsed >= TimeSpan.FromMilliseconds(500) && watch.Elapsed < SingleInstance.DefaultTimeout,
                 $"Took {watch.Elapsed}.");
         }
         finally

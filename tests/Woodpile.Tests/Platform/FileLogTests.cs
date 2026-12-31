@@ -168,7 +168,8 @@ public sealed class FileLogTests : IDisposable
     public void Log_WaitsOnlyOnceForALockedFile()
     {
         var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
-        var log = new FileLog(_tempDirectory, clock: () => now);
+        // A wait for each of the 20 lines takes 10 s, so a slow machine does not look like one.
+        var log = new FileLog(_tempDirectory, clock: () => now) { WriteWait = TimeSpan.FromMilliseconds(500) };
         log.Info("app", "before");
         using (new FileStream(log.CurrentLogPath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
@@ -178,7 +179,7 @@ public sealed class FileLogTests : IDisposable
                 log.Info("app", "locked");
             }
 
-            Assert.True(watch.ElapsedMilliseconds < 1000, $"20 lines took {watch.ElapsedMilliseconds} ms.");
+            Assert.True(watch.ElapsedMilliseconds < 8000, $"20 lines took {watch.ElapsedMilliseconds} ms.");
         }
 
         log.Info("app", "after");
