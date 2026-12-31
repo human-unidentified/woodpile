@@ -697,6 +697,8 @@ public sealed class RewriteFlowGitTests : IDisposable
         _tab = await TestTab.OpenAsync(_repo, _ui);
         _main.Tabs.Add(_tab);
         _main.ActiveTab = _tab;
+        // Becoming the active tab turns the watcher on again; these tests drive refreshes themselves.
+        _tab.SetRefreshMode(RefreshMode.Paused);
         _flow = new RewriteFlow(_main, _main.Operations, _dialogs, (_, _) => { }, AppExecutableLocator.Locate);
         await _tab.LoadHistoryAsync();
     }

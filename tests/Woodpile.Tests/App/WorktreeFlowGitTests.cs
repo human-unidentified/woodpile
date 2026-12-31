@@ -455,6 +455,8 @@ public sealed class WorktreeFlowGitTests : IDisposable
         _tab = await TestTab.OpenAsync(_repo, _ui);
         _main.Tabs.Add(_tab);
         _main.ActiveTab = _tab;
+        // Becoming the active tab turns the watcher on again; these tests drive refreshes themselves.
+        _tab.SetRefreshMode(RefreshMode.Paused);
     }
 
     private void AddWorktree() => _repo.Run("worktree", "add", "--quiet", "-b", "feature", WorktreePath);
