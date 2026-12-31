@@ -26,6 +26,7 @@
 - Browse files keeps keyboard focus in the file tree when it refreshes after an outside change.
 - While the Abort question is open or starting, no other dialog of the tab opens over it, and two quick clicks ask only once.
 - A refused discard of a file that was replaced by a folder says so and names the file in the folder that would be lost.
+- Delete worktree works with a submodule whose .git file points nowhere, refuses a folder that holds something else than the worktree with a clear text, and keeps a folder that came back while the question was open.
 
 ## [0.5.1] - 2026-12-30
 
