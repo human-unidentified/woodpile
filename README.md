@@ -30,7 +30,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **Branches and remotes** | Create, checkout, rename, delete, merge, rebase and reset; fetch, pull, push; tags; compare a branch with `HEAD`; `Create pull request` link |
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
 | **Commits** | Cherry-pick and revert from the history menu |
-| **Blame** | Author, date and age per group of lines; go to a line, find, blame the previous revision, back and forward |
+| **Blame** | Author, date and age per group of lines; a list of the other files of the commit or of Changes; go to a line, find, blame the previous revision, back and forward |
 | **Files** | `Browse files` window at any branch, tag or commit: file tree, Contents with text selection, search, Blame and History |
 | **External tools** | External diff tool and merge tool (WinMerge, KDiff3, Beyond Compare and others), set in **Settings → External tools** |
 | **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |

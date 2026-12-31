@@ -10,5 +10,6 @@
         <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Discard lines (999)" />
         <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Unstage file" />
         <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Discard" />
+        <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Blame" />
     </StackPanel>
 </UserControl>

@@ -9,7 +9,7 @@
              x:DataType="vm:BlameViewModel">
     <Grid x:Name="PageRoot" RowDefinitions="Auto,Auto,*">
         <Border Grid.Row="0" Classes="paneHeader">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
                 <TextBlock Text="Blame"
                            Classes="title"
                            VerticalAlignment="Center" />
@@ -33,7 +33,29 @@
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding StatusText}"
                            VerticalAlignment="Center" />
-                <Button Grid.Column="3"
+                <StackPanel Grid.Column="3"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource Space2}"
+                            IsVisible="{Binding FileList.HasItems}">
+                    <Button Classes="mini icon"
+                            x:Name="PreviousFileButton"
+                            Command="{Binding FileList.PreviousCommand}"
+                            ToolTip.Tip="Blame the previous file"
+                            AutomationProperties.Name="Previous file">
+                        <controls:StrokeIcon Data="{StaticResource IconChangeUp}" Size="14" />
+                    </Button>
+                    <Button Classes="mini icon"
+                            x:Name="NextFileButton"
+                            Command="{Binding FileList.NextCommand}"
+                            ToolTip.Tip="Blame the next file"
+                            AutomationProperties.Name="Next file">
+                        <controls:StrokeIcon Data="{StaticResource IconChangeDown}" Size="14" />
+                    </Button>
+                    <TextBlock Text="{Binding FileList.Position}"
+                               Classes="meta muted"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="4"
                         x:Name="CloseButton"
                         Classes="mini"
                         Content="Close"
@@ -103,26 +125,66 @@
             </StackPanel>
         </Border>
 
-        <controls:BlameViewControl x:Name="BlameControl"
-                                   Grid.Row="2"
-                                   Lines="{Binding Lines}"
-                                   Model="{Binding Model}"
-                                   CurrentLine="{Binding CurrentLine, Mode=TwoWay}"
-                                   IsVisible="{Binding IsReady}" />
+        <Grid x:Name="Body" Grid.Row="2" ColumnDefinitions="0,Auto,*">
+            <ListBox x:Name="FileListBox"
+                     Classes="flat"
+                     Padding="{DynamicResource WpScrollBarGutter}"
+                     ItemsSource="{Binding FileList.Items}"
+                     SelectedItem="{Binding FileList.Selected, Mode=TwoWay}"
+                     Background="Transparent"
+                     IsVisible="False"
+                     AutomationProperties.Name="Files">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BlameFileItem">
+                        <Grid Classes="fileRow" ColumnDefinitions="20,*" ToolTip.Tip="{Binding Path}">
+                            <Border Classes="fileStatus"
+                                    Classes.added="{Binding IsAdded}"
+                                    Classes.modified="{Binding IsModified}"
+                                    Classes.deleted="{Binding IsDeleted}"
+                                    Classes.renamed="{Binding IsRenamed}"
+                                    Classes.untracked="{Binding IsUntracked}"
+                                    Classes.conflict="{Binding IsInConflict}"
+                                    ToolTip.Tip="{Binding StatusName}">
+                                <controls:StrokeIcon Size="12" StrokeThickness="2" />
+                            </Border>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Path}"
+                                       Classes="caption"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="PrefixCharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <GridSplitter x:Name="FileSplitter"
+                          Grid.Column="1"
+                          Focusable="False"
+                          Width="6"
+                          ResizeDirection="Columns"
+                          Background="Transparent"
+                          IsVisible="False" />
 
-        <StackPanel Grid.Row="2"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Spacing="{StaticResource Space12}"
-                    MaxWidth="480"
-                    IsVisible="{Binding HasStateMessage}">
-            <TextBlock Text="{Binding StateMessage}" Classes="emptyHint" />
-            <Button Classes="mini"
-                    HorizontalAlignment="Center"
-                    Content="Annotate anyway"
-                    Command="{Binding AnnotateAnywayCommand}"
-                    IsVisible="{Binding CanAnnotateAnyway}"
-                    ToolTip.Tip="Annotate the file although it is large. It can use much time and memory" />
-        </StackPanel>
+            <controls:BlameViewControl x:Name="BlameControl"
+                                       Grid.Column="2"
+                                       Lines="{Binding Lines}"
+                                       Model="{Binding Model}"
+                                       CurrentLine="{Binding CurrentLine, Mode=TwoWay}"
+                                       IsVisible="{Binding IsReady}" />
+
+            <StackPanel Grid.Column="2"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="{StaticResource Space12}"
+                        MaxWidth="480"
+                        IsVisible="{Binding HasStateMessage}">
+                <TextBlock Text="{Binding StateMessage}" Classes="emptyHint" />
+                <Button Classes="mini"
+                        HorizontalAlignment="Center"
+                        Content="Annotate anyway"
+                        Command="{Binding AnnotateAnywayCommand}"
+                        IsVisible="{Binding CanAnnotateAnyway}"
+                        ToolTip.Tip="Annotate the file although it is large. It can use much time and memory" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

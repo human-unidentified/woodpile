@@ -44,6 +44,31 @@ public partial class RepoTabViewModel
             _ => SelectedChange,
         };
         SetSelectedChanges(files, primary is not null && files.Contains(primary) ? primary : files.LastOrDefault());
+        NotifyChangeBlame();
+    }
+
+    private void SelectChangeFile(string path)
+    {
+        foreach (var isStaged in new[] { IsStagedSelected, !IsStagedSelected })
+        {
+            var tree = _changeTrees.Tree(isStaged);
+            if (tree.Files.FirstOrDefault(change => change.Path == path) is not { } file)
+            {
+                continue;
+            }
+
+            IReadOnlyList<ITreeRow> rows = [];
+            ChangeRows(() => rows = tree.RowsFor([file]));
+            SelectChangeRows(isStaged, rows, rows[0]);
+            ChangeRowsChanged?.Invoke();
+            return;
+        }
+    }
+
+    private void NotifyChangeBlame()
+    {
+        OnPropertyChanged(nameof(CanBlameSelectedChange));
+        OnPropertyChanged(nameof(ChangeBlameToolTip));
     }
 
     /// <summary>The files of the rows. A folder gives all its files in its list.</summary>
@@ -121,6 +146,7 @@ public partial class RepoTabViewModel
         SelectedChangesAllUntracked = _selectedChanges.Count > 0 && _selectedChanges.All(item => item.IsNewOnDisk);
         OnPropertyChanged(nameof(SelectedDiscardBlockedReason));
         OnPropertyChanged(nameof(CanDiscardSelectedChange));
+        NotifyChangeBlame();
     }
 
     private void ChangeRows(Action change)

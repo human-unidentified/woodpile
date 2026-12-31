@@ -179,7 +179,7 @@ public sealed partial class MainWindow
 
             if (e.Key == Key.Escape && viewModel.ActiveTab is { IsBlameView: true } blameOpenTab)
             {
-                blameOpenTab.CloseBlame();
+                blameOpenTab.LeaveBlame();
                 e.Handled = true;
                 return;
             }

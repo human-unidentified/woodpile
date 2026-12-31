@@ -20,7 +20,10 @@ public partial class BlameView : UserControl
     public static readonly StyledProperty<double> DiffFontSizeProperty =
         AvaloniaProperty.Register<BlameView, double>(nameof(DiffFontSize), MonoTextMetrics.DefaultFontSize);
 
+    private const double FileListMinPageWidth = 720;
+
     private BlameViewModel? _subscribed;
+    private GridLength _fileListWidth = new(240);
 
     private readonly MenuItem _showInHistory = new() { Header = "Show in History" };
     private readonly MenuItem _blamePrevious = new() { Header = "Blame previous revision" };
@@ -37,6 +40,7 @@ public partial class BlameView : UserControl
             ViewModel?.ShowCommit(commit);
         };
         FindBox.KeyDown += OnFindBoxKeyDown;
+        PageRoot.SizeChanged += (_, _) => UpdateFileListColumn();
     }
 
     /// <summary>Raised when the user asks to optimize the repository to speed up blame.</summary>
@@ -279,6 +283,7 @@ public partial class BlameView : UserControl
             _subscribed.ScrollRequested -= OnScrollRequested;
             _subscribed.CommitMessageLoaded -= OnCommitMessageLoaded;
             _subscribed.OptimizeRequested -= OnOptimizeRequested;
+            _subscribed.FileList.PropertyChanged -= OnFileListPropertyChanged;
         }
 
         _subscribed = viewModel;
@@ -286,6 +291,7 @@ public partial class BlameView : UserControl
         if (viewModel is null)
         {
             BlameControl.Clear();
+            UpdateFileListColumn();
             return;
         }
 
@@ -293,6 +299,44 @@ public partial class BlameView : UserControl
         viewModel.ScrollRequested += OnScrollRequested;
         viewModel.CommitMessageLoaded += OnCommitMessageLoaded;
         viewModel.OptimizeRequested += OnOptimizeRequested;
+        viewModel.FileList.PropertyChanged += OnFileListPropertyChanged;
+        UpdateFileListColumn();
+    }
+
+    private void OnFileListPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BlameFilesViewModel.HasItems))
+        {
+            UpdateFileListColumn();
+        }
+    }
+
+    // A narrow page gives all its width to the lines. The header arrows still change the file.
+    private void UpdateFileListColumn()
+    {
+        var show = ViewModel?.FileList.HasItems == true && PageRoot.Bounds.Width >= FileListMinPageWidth;
+        if (show == FileListBox.IsVisible)
+        {
+            return;
+        }
+
+        var column = Body.ColumnDefinitions[0];
+        if (show)
+        {
+            column.Width = _fileListWidth;
+            column.MinWidth = 160;
+            Body.ColumnDefinitions[2].MinWidth = 320;
+        }
+        else
+        {
+            _fileListWidth = column.Width;
+            column.MinWidth = 0;
+            column.Width = new GridLength(0);
+            Body.ColumnDefinitions[2].MinWidth = 0;
+        }
+
+        FileListBox.IsVisible = show;
+        FileSplitter.IsVisible = show;
     }
 
     private void OnOptimizeRequested(object? sender, EventArgs e) => OptimizeRequested?.Invoke(this, EventArgs.Empty);

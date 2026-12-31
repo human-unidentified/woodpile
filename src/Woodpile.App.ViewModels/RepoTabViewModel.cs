@@ -115,7 +115,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 
         SetDisplayName(string.Empty);
         Blame = new BlameViewModel(session, ui, syntax, ShowCommitFromBlame);
-        Blame.CloseRequested += (_, _) => CloseBlame();
+        Blame.CloseRequested += (_, _) => LeaveBlame();
         FileHistory = new FileHistoryViewModel(session, ui, syntax, fileLog, () => IsBlameView);
         FileHistory.PropertyChanged += (_, e) =>
         {
