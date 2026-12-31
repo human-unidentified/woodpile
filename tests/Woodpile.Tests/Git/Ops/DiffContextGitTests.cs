@@ -1,6 +1,7 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -72,6 +73,37 @@ public sealed class DiffContextGitTests
         Assert.True(done);
         Assert.Equal(expected, ReadFile(repo));
         Assert.Equal(Base, ReadIndex(repo));
+    }
+
+    // Git takes the context lines of a diff with "-w" from the new file.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SideBySide_WithHiddenWhitespace_ShowsTheOldTextOnTheLeft(bool commit)
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "core.autocrlf", "false");
+        repo.WriteFile("file.txt", "a\nb\nc\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "  a\nchanged\nc\n");
+        var parser = new DiffParser(repo.Runner);
+
+        IReadOnlyList<DiffFile> files;
+        if (commit)
+        {
+            repo.Commit("Edit");
+            using var budget = new PatchReadBudget(maxFileBytes: DiffParser.MaxFileDiffBytes);
+            files = (await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "HEAD", budget, whitespace: DiffWhitespace.IgnoreAll)).Files;
+        }
+        else
+        {
+            files = await parser.ReadWorkingDiffAsync(repo.RepoPath, "file.txt", whitespace: DiffWhitespace.IgnoreAll);
+        }
+
+        var rows = SideBySideBuilder.Build(Assert.Single(Assert.Single(files).Hunks).Lines);
+
+        Assert.Equal(["a", "b", "c"], rows.Skip(1).Select(row => row.Left!.Text));
+        Assert.Equal(["  a", "changed", "c"], rows.Skip(1).Select(row => row.Right!.Text));
     }
 
     // "GIT_DIFF_OPTS=--unified=0" wins over the option of DiffArgs, so git must not get the value of the user.

@@ -315,6 +315,52 @@ public sealed class ChangesRefreshGitTests : IDisposable
     });
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task EditDuringTheFirstLoad_ShowsAfterTheLoad(bool isStaged) => UiThread.Run(async () =>
+    {
+        Write("a.txt", "one\n");
+        Write("b.txt", "one\n");
+        _repo.Commit("Add files");
+        Change("a.txt", "two\n");
+        Change("b.txt", "two\n");
+        _tab = await TestTab.OpenAsync(_repo, _ui, runner: new GitRunner(_repo.Runner.ExecutablePath, _git));
+        await _tab.RefreshStatusAsync();
+        var rows = (isStaged ? _tab.StagedRows : _tab.UnstagedRows)!.OfType<ChangeFileRow>().ToList<ITreeRow>();
+        using var reading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _tab.ReadStamp = (path, version, staged, followsLink) =>
+        {
+            if (path.EndsWith("b.txt", StringComparison.Ordinal))
+            {
+                reading.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+            }
+
+            return ChangeStamp.Read(path, version, staged, followsLink);
+        };
+        _tab.SelectChangeRows(isStaged, rows, added: null);
+        // The load read the old text of the first file, and it did not end yet.
+        await WaitUntilAsync(() => reading.IsSet);
+
+        Change("a.txt", "edited\n");
+        await _tab.RefreshStatusAsync();
+        release.Set();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Contains("edited", Texts);
+
+        void Change(string path, string content)
+        {
+            Write(path, content);
+            if (isStaged)
+            {
+                _repo.Run("add", path);
+            }
+        }
+    });
+
+    [Theory]
     [InlineData("big.txt")]
     [InlineData("gone.txt")]
     [InlineData("folder/")]

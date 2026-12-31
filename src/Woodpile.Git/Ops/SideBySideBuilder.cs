@@ -21,7 +21,8 @@ public static class SideBySideBuilder
 
             if (line.Kind == DiffLineKind.Context)
             {
-                rows.Add(new SideBySideRow(line, line));
+                var old = line.OldText is null ? line : line with { Text = line.OldText, OldText = null };
+                rows.Add(new SideBySideRow(old, line));
                 i++;
                 continue;
             }
