@@ -610,14 +610,9 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel && tab.CanCommit)
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
             {
-                var push = viewModel.PushAfterCommit && tab.CanPushAfterCommit;
-                var error = await RunProgressCommandAsync(tab, ProgressTitle.Commit, (output, token) => tab.CommitAsync(output, token));
-                if (push && string.IsNullOrEmpty(error) && !tab.Progress.StopRequested)
-                {
-                    await RunUiAsync(() => viewModel.Push.RunAfterCommitAsync(tab), "Push");
-                }
+                await viewModel.Commits.RunAsync(tab);
             }
         }, "Commit");
     }
