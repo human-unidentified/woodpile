@@ -109,10 +109,18 @@ public sealed class WorktreeLossReader
     {
         // The git config can hide changes in a submodule and new files. git deletes new files that it hides without a
         // word. "-c" also reaches the submodules.
+        var gitlinks = await ReadGitlinksAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        // "git status" fails on them. ReadGitlinkSnapshotAsync refuses the delete when such a folder has files.
+        var broken = gitlinks.Where(path => PointsNowhere(Path.Combine(worktreePath, path, ".git"))).ToList();
+        IReadOnlyList<string> excluded = broken.Count == 0 ? [] : ["--", ".", .. broken.Select(path => ":(exclude,literal)" + path)];
         var result = await _runner.RunAsync(
             worktreePath,
-            ["-c", "status.showUntrackedFiles=normal", "status", "--porcelain=v2", "-z", "--ignore-submodules=none"],
-            new GitOptions { BackgroundRead = true },
+            ["-c", "status.showUntrackedFiles=normal", "status", "--porcelain=v2", "-z", "--ignore-submodules=none", .. excluded],
+            new GitOptions
+            {
+                BackgroundRead = true,
+                AdditionalEnvironment = broken.Count == 0 ? null : new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" },
+            },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         var listed = submodules.Select(submodule => submodule.Path).ToHashSet(StringComparer.Ordinal);
         var all = 0;
@@ -144,7 +152,7 @@ public sealed class WorktreeLossReader
             }
         }
 
-        foreach (var path in await ReadGitlinksAsync(worktreePath, cancellationToken).ConfigureAwait(false))
+        foreach (var path in gitlinks)
         {
             var folder = worktreePath;
             var parts = path.Split('/');
@@ -273,6 +281,11 @@ public sealed class WorktreeLossReader
                 }
 
                 var gitFile = Path.Combine(folder, ".git");
+                if (PointsNowhere(gitFile) && Directory.GetFileSystemEntries(folder).Length == 1)
+                {
+                    continue;
+                }
+
                 if (TryGetAttributes(gitFile, out _))
                 {
                     var target = ResolveGitDirectory(gitFile);
@@ -529,6 +542,13 @@ public sealed class WorktreeLossReader
                 continue;
             }
 
+            // No repository to read, but git needs "--force" for it.
+            if (PointsNowhere(git))
+            {
+                places.Add(git);
+                continue;
+            }
+
             var target = ResolveGitDirectory(git);
             var allowedRoots = places.Select(place => Path.Combine(place, "modules")).Prepend(Path.Combine(gitDir, "modules"));
             if (!PathText.Same(target, git) && !allowedRoots.Any(root => IsWithin(root, target)))
@@ -650,6 +670,18 @@ public sealed class WorktreeLossReader
         {
             throw new InvalidOperationException($"Nothing was deleted. A submodule or worktree metadata path is a link and cannot be verified: {path}");
         }
+    }
+
+    private static bool PointsNowhere(string git)
+    {
+        if (!File.Exists(git) || (File.GetAttributes(git) & FileAttributes.ReparsePoint) != 0)
+        {
+            return false;
+        }
+
+        var text = RemovePointerLineEnding(File.ReadAllText(git));
+        return text.StartsWith("gitdir: ", StringComparison.Ordinal)
+            && !Path.Exists(Path.Combine(Path.GetDirectoryName(git)!, text["gitdir: ".Length..]));
     }
 
     private static string ResolveGitDirectory(string git)

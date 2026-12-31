@@ -98,6 +98,15 @@ public sealed class WorktreeFlow(
         var losses = new WorktreeLossReader(tab.Session.Runner);
         var folderExists = Directory.Exists(item.Path);
         var changes = (All: folderExists ? item.ChangesCount : 0, Files: folderExists ? item.ChangesCount : 0);
+        var gitLink = Path.Combine(item.Path, ".git");
+        if (folderExists && !File.Exists(gitLink))
+        {
+            var reason = Directory.Exists(gitLink) ? "holds another git repository" : "has no .git file";
+            await ShowErrorAsync(tab, "Delete worktree", new InvalidOperationException(
+                $"Nothing was deleted. The folder '{item.Path}' {reason}, so it is not this worktree. Move the folder away, then delete the worktree again."));
+            return;
+        }
+
         string? baseBranch = null;
         string? mainPath = null;
         try
@@ -183,7 +192,11 @@ public sealed class WorktreeFlow(
                 commandTab,
                 item,
                 result,
-                queuedToken => losses.ThrowIfChangedAsync(mainPath, item.Path, submodules, changes, gitlinks, queuedToken),
+                queuedToken => !folderExists && Directory.Exists(item.Path)
+                    // The question showed none of its files.
+                    ? throw new InvalidOperationException(
+                        "Nothing was deleted. The folder of this worktree is back. Delete the worktree again to see what is in it.")
+                    : losses.ThrowIfChangedAsync(mainPath, item.Path, submodules, changes, gitlinks, queuedToken),
                 kept => backup = kept,
                 output,
                 token),

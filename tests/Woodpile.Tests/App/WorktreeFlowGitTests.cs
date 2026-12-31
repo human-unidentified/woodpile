@@ -204,6 +204,98 @@ public sealed class WorktreeFlowGitTests : IDisposable
         }
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task SubmoduleWithAGitFileToNowhere_AndNothingElse_IsDeleted(bool initialized) => UiThread.Run(async () =>
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        BreakSubmodule(child, initialized);
+        await OpenAsync();
+        _dialogs.Answer(new DeleteWorktreeDialogResult(Force: true, DeleteBranch: false));
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        var request = Assert.IsType<DeleteWorktreeDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.True(request.HasSubmoduleRemains || request.Submodules.Count > 0);
+        Assert.False(Directory.Exists(WorktreePath));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task SubmoduleWithAGitFileToNowhere_AndAFile_RefusesDeletion(bool late) => UiThread.Run(async () =>
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        BreakSubmodule(child, initialized: false);
+        var file = Path.Combine(WorktreePath, "lib", "keep.txt");
+        if (!late)
+        {
+            File.WriteAllText(file, "keep");
+        }
+
+        await OpenAsync();
+        if (late)
+        {
+            _dialogs.Answer(new DeleteWorktreeDialogResult(Force: true, DeleteBranch: false), () => File.WriteAllText(file, "keep"));
+        }
+        else
+        {
+            _dialogs.Answer(FakeDialogs.Close);
+        }
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.Equal("keep", File.ReadAllText(file));
+        Assert.True(IsRegistered());
+        Assert.Contains("lib", late ? _tab.Progress.Error : Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown)).Message);
+    });
+
+    [Theory]
+    [InlineData(false, "has no .git file")]
+    [InlineData(true, "holds another git repository")]
+    public Task FolderThatIsNotTheWorktree_IsNotDeleted(bool repository, string reason) => UiThread.Run(async () =>
+    {
+        AddWorktree();
+        TestDirectory.Delete(WorktreePath);
+        Directory.CreateDirectory(WorktreePath);
+        var file = Path.Combine(WorktreePath, "keep.txt");
+        File.WriteAllText(file, "keep");
+        if (repository)
+        {
+            _repo.Run("init", "--quiet", WorktreePath);
+        }
+
+        await OpenAsync();
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        var error = Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown));
+        Assert.StartsWith("Nothing was deleted.", error.Message);
+        Assert.Contains(reason, error.Message);
+        Assert.True(File.Exists(file));
+        Assert.True(IsRegistered());
+    });
+
+    [Fact]
+    public Task FolderThatIsBackWhileTheDeleteQuestionIsOpen_IsNotDeleted() => UiThread.Run(async () =>
+    {
+        AddWorktree();
+        File.WriteAllText(Path.Combine(_repo.RepoPath, ".git", "info", "exclude"), "*.log\n.worktrees/\n");
+        File.WriteAllText(Path.Combine(WorktreePath, "ignored.log"), "keep");
+        var away = WorktreePath + "-away";
+        Directory.Move(WorktreePath, away);
+        await OpenAsync();
+        _dialogs.Answer(new DeleteWorktreeDialogResult(Force: false, DeleteBranch: true), () => Directory.Move(away, WorktreePath));
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.True(File.Exists(Path.Combine(WorktreePath, "ignored.log")));
+        Assert.True(IsRegistered());
+        Assert.StartsWith("Nothing was deleted. The folder of this worktree is back.", _tab.Progress.Error);
+    });
+
     [Fact]
     public Task CancelAfterFileAppearsInUninitializedGitlink_KeepsEverything() => UiThread.Run(async () =>
     {
@@ -457,6 +549,22 @@ public sealed class WorktreeFlowGitTests : IDisposable
         _main.ActiveTab = _tab;
         // Becoming the active tab turns the watcher on again; these tests drive refreshes themselves.
         _tab.SetRefreshMode(RefreshMode.Paused);
+    }
+
+    private void BreakSubmodule(TempRepo child, bool initialized)
+    {
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        var folder = Path.Combine(WorktreePath, "lib");
+        if (initialized)
+        {
+            _repo.Run("-C", WorktreePath, "submodule", "--quiet", "update", "--init");
+            File.Delete(Path.Combine(folder, "child.txt"));
+            File.Delete(Path.Combine(folder, ".git"));
+        }
+
+        File.WriteAllText(Path.Combine(folder, ".git"), "gitdir: ../nowhere\n");
     }
 
     private void AddWorktree() => _repo.Run("worktree", "add", "--quiet", "-b", "feature", WorktreePath);
