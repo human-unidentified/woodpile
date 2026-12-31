@@ -498,6 +498,42 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.Equal(head, _repo.Run("-C", folder, "rev-parse", "HEAD").StandardOutput);
     }
 
+    [Theory]
+    [InlineData("rebase", "rebase.autostash")]
+    [InlineData("merge", "merge.autostash")]
+    public async Task SubmoduleAutostash_ThatWouldLoseFiles_KeepsThatSubmodule(string update, string autostash)
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        using var child = SubmoduleTestHelpers.CreateChild();
+        child.WriteFile("keep.txt", "keep");
+        child.Commit("Add keep.txt");
+        AddSubmodule(child);
+        child.WriteFile("new.txt", "new");
+        child.Commit("Add new.txt");
+        PublishSubmodule();
+        _repo.Run("config", $"submodule.{path}.update", update);
+        _repo.Run("-C", path, "config", autostash, "true");
+        var exclude = _repo.Run("-C", path, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").StandardOutput.Trim();
+        Directory.CreateDirectory(Path.GetDirectoryName(exclude)!);
+        File.AppendAllText(exclude, "*.ign\n");
+        var head = _repo.Run("-C", path, "rev-parse", "HEAD").StandardOutput;
+        var plan = await PlanAsync();
+        _ops.BeforeSubmodulesForTests = () =>
+        {
+            File.WriteAllText(PathOf($"{path}/staged"), "staged");
+            _repo.Run("-C", path, "add", "staged");
+            File.Delete(PathOf($"{path}/staged"));
+            Directory.CreateDirectory(PathOf($"{path}/staged"));
+            File.WriteAllText(PathOf($"{path}/staged/mine.ign"), "mine");
+        };
+
+        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan));
+
+        Assert.Equal("mine", File.ReadAllText(PathOf($"{path}/staged/mine.ign")));
+        Assert.Contains("staged/mine.ign", result.SubmoduleProblem);
+        Assert.Equal(head, _repo.Run("-C", path, "rev-parse", "HEAD").StandardOutput);
+    }
+
     [Fact]
     public async Task NestedSubmodules_MoveWithTheirParent()
     {
