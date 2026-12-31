@@ -1,0 +1,272 @@
+using Woodpile.Git.Ops;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.Git.Ops;
+
+[Trait("Category", "Integration")]
+public sealed class HiddenEditGitTests
+{
+    private const string Name = "my файл";
+
+    [Theory]
+    [InlineData(false, "tracked")]
+    [InlineData(true, "tracked")]
+    [InlineData(true, "untracked")]
+    public async Task Stash_WithAnEditedMarkedFile_Refuses(bool includeUntracked, string otherChange)
+    {
+        using var repo = CreateRepo();
+        EditMarked(repo);
+        repo.WriteFile(otherChange == "tracked" ? "keep" : "new.txt", "changed\n");
+
+        await AssertRefusedAsync(
+            repo, () => new StashOps(repo.Runner).CreateAsync(repo.RepoPath, includeUntracked: includeUntracked), Name);
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("d/f")]
+    public async Task Stash_WithAMarkedPathThatChangedItsKind_Refuses(string marked)
+    {
+        using var repo = CreateRepo();
+        repo.Run("update-index", "--assume-unchanged", "--", marked);
+        if (marked == "a")
+        {
+            File.Delete(FullPath(repo, "a"));
+            repo.WriteFile("a/new.txt", "mine\n");
+        }
+        else
+        {
+            Directory.Delete(FullPath(repo, "d"), recursive: true);
+            repo.WriteFile("d", "mine\n");
+        }
+
+        repo.WriteFile("keep", "changed\n");
+
+        await AssertRefusedAsync(repo, () => new StashOps(repo.Runner).CreateAsync(repo.RepoPath), marked);
+    }
+
+    [Theory]
+    [InlineData("unchanged")]
+    [InlineData("deleted")]
+    [InlineData("committed with CRLF")]
+    [InlineData("checked out with CRLF")]
+    [InlineData("skip-worktree")]
+    [InlineData("both marks")]
+    public async Task Stash_ThatLosesNothingInAMarkedFile_Runs(string state)
+    {
+        using var repo = CreateRepo();
+        if (state == "committed with CRLF")
+        {
+            repo.WriteFile(Name, "one\r\ntwo\r\n");
+            repo.Commit("CRLF");
+            repo.Run("config", "core.autocrlf", "true");
+        }
+        else if (state == "checked out with CRLF")
+        {
+            repo.Run("config", "core.autocrlf", "true");
+            repo.WriteFile(Name, "old\r\n");
+        }
+
+        if (state != "skip-worktree")
+        {
+            repo.Run("update-index", "--assume-unchanged", "--", Name);
+        }
+
+        if (state is "skip-worktree" or "both marks")
+        {
+            repo.Run("update-index", "--skip-worktree", "--", Name);
+            repo.WriteFile(Name, "mine\n");
+        }
+        else if (state == "deleted")
+        {
+            File.Delete(FullPath(repo, Name));
+        }
+
+        var expected = File.Exists(FullPath(repo, Name)) ? File.ReadAllText(FullPath(repo, Name)) : null;
+        repo.WriteFile("keep", "changed\n");
+
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath);
+
+        Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
+        if (expected is not null)
+        {
+            Assert.Equal(expected, File.ReadAllText(FullPath(repo, Name)));
+        }
+    }
+
+    [Theory]
+    [InlineData("merge", "change")]
+    [InlineData("merge no fast-forward", "change")]
+    [InlineData("squash", "change")]
+    [InlineData("pull", "change")]
+    [InlineData("merge", "delete")]
+    [InlineData("merge", "renamed here")]
+    public async Task Merge_ThatWritesAnEditedMarkedFile_Refuses(string operation, string incoming)
+    {
+        using var repo = CreateDivergedRepo(incoming);
+        var path = incoming == "renamed here" ? "renamed" : Name;
+        EditMarked(repo, path);
+
+        await AssertRefusedAsync(repo, () => MergeAsync(repo, operation), path);
+    }
+
+    [Theory]
+    [InlineData("merge")]
+    [InlineData("pull")]
+    public async Task Merge_ThatDoesNotWriteTheEditedMarkedFile_Runs(string operation)
+    {
+        using var repo = CreateDivergedRepo("other file");
+        EditMarked(repo);
+
+        await MergeAsync(repo, operation);
+
+        Assert.True(File.Exists(FullPath(repo, "side.txt")));
+        Assert.Equal("mine\n", File.ReadAllText(FullPath(repo, Name)));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Restore_WithAnEditedMarkedFile_Refuses(bool stashLocalChanges, bool otherChange)
+    {
+        using var repo = CreateRepo();
+        var ops = new RewriteOps(repo.Runner);
+        var backup = await ops.CreateBackupAsync(repo.RepoPath);
+        EditMarked(repo);
+        if (otherChange)
+        {
+            repo.WriteFile("keep", "changed\n");
+        }
+
+        var scan = await ops.ScanRestoreAsync(repo.RepoPath, backup.RefName, stashLocalChanges);
+
+        Assert.Contains(Name, scan.Refusal, StringComparison.Ordinal);
+        await AssertRefusedAsync(repo, () => ops.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges), Name);
+    }
+
+    [Fact]
+    public async Task Restore_WithAnUnchangedMarkedFile_Runs()
+    {
+        using var repo = CreateRepo();
+        var ops = new RewriteOps(repo.Runner);
+        var backup = await ops.CreateBackupAsync(repo.RepoPath);
+        repo.Run("update-index", "--assume-unchanged", "--", Name);
+        repo.WriteFile("keep", "changed\n");
+
+        await ops.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
+
+        Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
+    }
+
+    [Fact]
+    public async Task Stash_WithAnUnchangedMarkedSymbolicLink_Runs()
+    {
+        using var repo = CreateRepo();
+        repo.Run("config", "core.symlinks", "true");
+        try
+        {
+            File.CreateSymbolicLink(FullPath(repo, "link"), "keep");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // This machine cannot create symbolic links.
+            return;
+        }
+
+        repo.Commit("Link");
+        repo.Run("update-index", "--assume-unchanged", "--", "link");
+        repo.WriteFile(Name, "changed\n");
+
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath);
+
+        Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
+    }
+
+    private static TempRepo CreateRepo()
+    {
+        var repo = new TempRepo();
+        repo.Run("config", "core.autocrlf", "false");
+        repo.WriteFile(Name, "old\n");
+        repo.WriteFile("a", "old\n");
+        repo.WriteFile("d/f", "1\n");
+        repo.WriteFile("keep", "1\n");
+        repo.Commit("Base");
+        return repo;
+    }
+
+    // "main" and "side" each have their own commit, so a merge cannot fast-forward.
+    private static TempRepo CreateDivergedRepo(string incoming)
+    {
+        var repo = CreateRepo();
+        repo.Branch("side");
+        repo.Run("config", "branch.main.remote", ".");
+        repo.Run("config", "branch.main.merge", "refs/heads/side");
+        repo.Checkout("side");
+        if (incoming == "delete")
+        {
+            repo.Run("rm", "--quiet", "--", Name);
+        }
+        else
+        {
+            repo.WriteFile(incoming == "other file" ? "side.txt" : Name, "side\n");
+        }
+
+        repo.Commit("Side");
+        repo.Checkout("main");
+        if (incoming == "renamed here")
+        {
+            repo.Run("mv", "--", Name, "renamed");
+        }
+        else
+        {
+            repo.WriteFile("main.txt", "main\n");
+        }
+
+        repo.Commit("Main");
+        return repo;
+    }
+
+    private static Task MergeAsync(TempRepo repo, string operation) => operation switch
+    {
+        "pull" => new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions()),
+        "merge no fast-forward" => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side", MergeMode.NoFastForward),
+        "squash" => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side", MergeMode.Squash),
+        _ => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side"),
+    };
+
+    private static void EditMarked(TempRepo repo, string path = Name)
+    {
+        repo.Run("update-index", "--assume-unchanged", "--", path);
+        repo.WriteFile(path, "mine\n");
+    }
+
+    private static string FullPath(TempRepo repo, string path) => Path.Combine(repo.RepoPath, path);
+
+    private static async Task AssertRefusedAsync(TempRepo repo, Func<Task> operation, string named)
+    {
+        var before = Snapshot(repo);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(operation);
+
+        Assert.StartsWith("No files were changed.", error.Message, StringComparison.Ordinal);
+        Assert.Contains("assume-unchanged", error.Message, StringComparison.Ordinal);
+        Assert.Contains("git update-index --no-assume-unchanged", error.Message, StringComparison.Ordinal);
+        Assert.Contains(named, error.Message, StringComparison.Ordinal);
+        Assert.Equal(before, Snapshot(repo));
+    }
+
+    private static string Snapshot(TempRepo repo)
+    {
+        var files = Directory.EnumerateFiles(repo.RepoPath, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(repo.RepoPath, path).Replace('\\', '/'))
+            .Where(path => !path.StartsWith(".git/", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .Select(path => $"{path}={File.ReadAllText(Path.Combine(repo.RepoPath, path))}");
+        return string.Join('\n', files)
+            + repo.Run("rev-parse", "HEAD").StandardOutput
+            + repo.Run("ls-files", "-v", "-s").StandardOutput
+            + repo.Run("stash", "list").StandardOutput;
+    }
+}

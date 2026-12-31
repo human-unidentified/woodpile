@@ -125,6 +125,10 @@ internal sealed class PullCheck
             await (rebase
                 ? check.ForRebaseAsync(repoPath, commit, forkPoint, cancellationToken)
                 : check.ForMergeAsync(repoPath, commit, cancellationToken)).ConfigureAwait(false);
+            if (!rebase)
+            {
+                await new HiddenEditCheck(_runner).ForMergeAsync(repoPath, commit, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
