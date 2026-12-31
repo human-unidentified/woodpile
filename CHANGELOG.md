@@ -36,6 +36,7 @@
 - In Changes the button says "Delete" at once when you select an untracked file.
 - A cancelled git command no longer shows as an error in the command log and the log file.
 - A diff window with no differences shows its message once in Side by side.
+- In the two-line rows of History, branch and worktree labels no longer hide the date and the SHA.
 - At the minimum window size the conflict banner shows two files, so the commit details stay visible. With a large UI font the minimum window height grows, up to the height of the screen.
 - The question to skip a step, and the question to abort after a stop, do not open together with the dialog of another command.
 - A failed operation, such as a rejected push, shows the text of git once in the progress sheet.
