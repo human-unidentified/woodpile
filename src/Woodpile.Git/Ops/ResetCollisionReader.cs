@@ -25,7 +25,10 @@ public sealed class ResetCollisionReader
     public Task<ResetScan> ReadAsync(string repoPath, string commit, CancellationToken cancellationToken = default) =>
         Task.Run(() => ScanAsync(repoPath, commit, cancellationToken), cancellationToken);
 
-    /// <summary>The same for an operation that writes these paths. Tracked paths are skipped: git protects their changes.</summary>
+    /// <summary>
+    /// The same for an operation that writes these paths. Tracked paths are skipped: git protects their changes. But
+    /// it deletes the folder of a submodule to write a file there.
+    /// </summary>
     internal Task<ResetScan> ReadPathsAsync(
         string repoPath,
         IReadOnlyCollection<WrittenPath> paths,
@@ -35,6 +38,18 @@ public sealed class ResetCollisionReader
             {
                 var tracked = await _git.ListFilesAsync(repoPath, ["--cached"], ".", cancellationToken).ConfigureAwait(false);
                 var trackedPaths = tracked.ToHashSet(StringComparer.Ordinal);
+                string[] trackedFolders =
+                [
+                    .. paths.Where(item => !item.IsSubmodule && trackedPaths.Contains(item.Path) && Directory.Exists(Path.Combine(repoPath, item.Path)))
+                        .Select(item => item.Path)
+                        .Distinct(StringComparer.Ordinal),
+                ];
+                if (trackedFolders.Length > 0)
+                {
+                    trackedPaths.ExceptWith(
+                        await new SubmoduleOps(_runner).ReadSubmodulePathsAsync(repoPath, trackedFolders, cancellationToken).ConfigureAwait(false));
+                }
+
                 var written = new Dictionary<string, bool>(StringComparer.Ordinal);
                 foreach (var item in paths.Where(item => !trackedPaths.Contains(item.Path)))
                 {
