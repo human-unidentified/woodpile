@@ -50,6 +50,40 @@ public sealed class ImageDiffWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task Changes_EachPictureOfASelection_HasAFileHeaderBar()
+    {
+        using var repo = new TempRepo();
+        foreach (var name in new[] { "a.png", "b.png" })
+        {
+            File.WriteAllBytes(Path.Combine(repo.RepoPath, name), Png(40, 20, SKColors.Red));
+        }
+
+        repo.Commit("Base");
+        foreach (var name in new[] { "a.png", "b.png" })
+        {
+            File.WriteAllBytes(Path.Combine(repo.RepoPath, name), Png(80, 20, SKColors.Green));
+        }
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            driver.Press(PhysicalKey.G, WindowDriver.PlatformModifier | RawInputModifiers.Shift);
+            var changes = driver.Find<DiffViewControl>("ChangesDiffView");
+            var list = driver.Find<ListBox>("UnstagedChangesList");
+            await driver.WaitForAsync(() => tab.IsChangesView && list.GetRealizedContainers().Count() == 2);
+            list.SelectAll();
+
+            List<DiffFileHeaderBar> Bars() => changes.GetVisualDescendants().OfType<DiffFileHeaderBar>().ToList();
+            await driver.WaitForAsync(() => Bars().Count == 2 && Bars().All(bar => bar.Bounds.Height > 0));
+            Assert.Equal(["a.png", "b.png"], Bars().Select(bar => (string?)ToolTip.GetTip(bar)));
+            var bars = Bars();
+            Assert.All(bars, bar => Assert.Equal(26, bar.Bounds.Height));
+            Assert.All(bars, bar => Assert.Equal(bar.GetVisualAncestors().OfType<ImageDiffView>().Single().Bounds.Width, bar.Bounds.Width, 20.0));
+            Assert.False(Shows(changes, "a.png"));
+        });
+    }
+
+    [Fact]
     public async Task BrowseFiles_ShowsThePictureOfAnImageFile()
     {
         using var repo = new TempRepo();

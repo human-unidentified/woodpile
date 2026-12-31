@@ -75,7 +75,7 @@ internal sealed class DiffSelection
         var first = true;
         foreach (var index in indexes)
         {
-            if (index < 0 || index >= lines.Count)
+            if (index < 0 || index >= lines.Count || lines[index].Kind == DiffLineKind.FileHeader)
             {
                 continue;
             }
