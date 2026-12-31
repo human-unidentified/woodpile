@@ -1022,8 +1022,6 @@ public partial class MainWindowViewModel : ViewModelBase
             Accent,
             UiFontSelection,
             Diff.Font,
-            Layout,
-            SidebarMode,
             repository.DisplayName,
             repository.BaseBranch,
             PullBehaviorText.Parse(repository.PullBehavior),
@@ -1060,8 +1058,6 @@ public partial class MainWindowViewModel : ViewModelBase
         Accent = NormalizeAccent(result.Accent);
         UiFontSelection = result.UiFont.Normalize();
         Diff.Font = result.DiffFont.Normalize();
-        Layout = result.LayoutMode;
-        SidebarMode = result.SidebarMode;
         WorktreePathTemplate = string.IsNullOrWhiteSpace(result.WorktreePathTemplate)
             ? Settings.WorktreeSettings.DefaultPathTemplate
             : result.WorktreePathTemplate.Trim();
