@@ -260,6 +260,27 @@ public sealed class OperationRunnerGitTests : IDisposable
         }
     });
 
+    [Fact]
+    public Task Run_StoppedDuringAMerge_TakesTheDialogQueueOfTheTab() => UiThread.Run(async () =>
+    {
+        await OpenTabAsync();
+
+        await StartConflictingMergeAsync();
+        var read = new TaskCompletionSource();
+        Task reading = null!;
+
+        await _runner.RunAsync(_tab, ProgressTitle.Pull, (output, token) =>
+        {
+            // Another command starts to read while git runs.
+            reading = _tab.DialogCommands.RunAsync(() => read.Task);
+            return StopThenFinish(output, token);
+        });
+
+        Assert.Empty(_dialogs.Shown);
+        read.SetResult();
+        await reading;
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

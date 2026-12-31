@@ -38,7 +38,9 @@ public sealed class ConflictFlow(
 
     public Task AbortAsync(RepoTabViewModel tab) => tab.DialogCommands.RunAsync(() => operations.ConfirmAndAbortAsync(tab));
 
-    public async Task SkipAsync(RepoTabViewModel tab)
+    public Task SkipAsync(RepoTabViewModel tab) => tab.DialogCommands.RunAsync(() => ConfirmAndSkipAsync(tab));
+
+    private async Task ConfirmAndSkipAsync(RepoTabViewModel tab)
     {
         var shown = tab.ShownOperation;
         var operation = tab.SkipOperationNoun;
