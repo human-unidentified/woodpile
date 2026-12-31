@@ -9,7 +9,7 @@ public sealed partial class RepoBrowserViewModel
         return comparison != 0 ? comparison : StringComparer.Ordinal.Compare(left, right);
     };
 
-    private IUiDispatcher? _filterUi;
+    private readonly IUiDispatcher? _filterUi;
     private string _filterText = string.Empty;
     private IReadOnlyList<RepoFileMatch> _filterResults = [];
     private RepoFileMatch? _filterSelectedMatch;

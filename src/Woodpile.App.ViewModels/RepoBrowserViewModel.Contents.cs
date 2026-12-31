@@ -15,7 +15,7 @@ public sealed partial class RepoBrowserViewModel
     private static readonly TimeSpan LoadingHintDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly DiffDisplayViewModel _fallbackDiff = new();
-    private Func<string, long, int, CancellationToken, Task<BlobContent>> _readBlob = null!;
+    private readonly Func<string, long, int, CancellationToken, Task<BlobContent>> _readBlob = null!;
     private CancellationTokenSource? _contentsCancellation;
     private CancellationTokenSource? _syntaxCancellation;
     private IUiTimer? _loadingHintTimer;

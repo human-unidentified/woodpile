@@ -86,7 +86,7 @@ public sealed class SettingsDialog : DialogBase
     private bool _gitCheckPending;
     private bool _accepted;
     private bool _closed;
-    private bool _initializing = true;
+    private readonly bool _initializing = true;
 
     public string SelectedPage => _selectedPage;
 

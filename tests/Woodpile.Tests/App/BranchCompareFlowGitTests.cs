@@ -19,9 +19,9 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     private readonly FakeDialogs _dialogs = new();
     private MainWindowViewModel _main = null!;
     private RepoTabViewModel _tab = null!;
-    private string _mainSha = string.Empty;
-    private string _featureSha = string.Empty;
-    private string _featureSharedSha = string.Empty;
+    private readonly string _mainSha = string.Empty;
+    private readonly string _featureSha = string.Empty;
+    private readonly string _featureSharedSha = string.Empty;
 
     public BranchCompareFlowGitTests()
     {

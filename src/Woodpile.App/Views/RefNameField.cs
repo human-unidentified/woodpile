@@ -18,7 +18,7 @@ public sealed class RefNameField : TextBox
     private string? _error;
     private bool _edited;
     private bool _existing;
-    private bool _ready;
+    private readonly bool _ready;
 
     public RefNameField(
         IReadOnlyCollection<string>? existingNames = null,
