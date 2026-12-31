@@ -505,7 +505,6 @@ public sealed class SettingsStoreTests : IDisposable
             appDirectory,
             _ => null,
             isWindows: true,
-            isLinux: false,
             isMacOS: false,
             fileExists: path => path == Path.Combine(appDirectory, "portable.flag"));
 
@@ -526,7 +525,6 @@ public sealed class SettingsStoreTests : IDisposable
             @"C:\app",
             name => env.GetValueOrDefault(name),
             isWindows: true,
-            isLinux: false,
             isMacOS: false,
             fileExists: _ => false);
 
@@ -548,7 +546,6 @@ public sealed class SettingsStoreTests : IDisposable
             "/opt/app",
             name => env.GetValueOrDefault(name),
             isWindows: false,
-            isLinux: true,
             isMacOS: false,
             fileExists: _ => false);
 
@@ -565,7 +562,6 @@ public sealed class SettingsStoreTests : IDisposable
             "/Applications/Woodpile.app",
             name => env.GetValueOrDefault(name),
             isWindows: false,
-            isLinux: false,
             isMacOS: true,
             fileExists: _ => false);
 

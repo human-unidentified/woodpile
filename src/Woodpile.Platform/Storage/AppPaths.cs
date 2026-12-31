@@ -22,7 +22,6 @@ public sealed class AppPaths
         AppContext.BaseDirectory,
         Environment.GetEnvironmentVariable,
         OperatingSystem.IsWindows(),
-        OperatingSystem.IsLinux(),
         OperatingSystem.IsMacOS(),
         File.Exists);
 
@@ -34,7 +33,6 @@ public sealed class AppPaths
         string baseDirectory,
         Func<string, string?> getEnvironmentVariable,
         bool isWindows,
-        bool isLinux,
         bool isMacOS,
         Func<string, bool> fileExists)
     {

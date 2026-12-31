@@ -378,7 +378,7 @@ public sealed partial class FileHistoryViewModel
         HasReachedEnd = true;
         CanRetry = false;
         Summary = FinalSummary(Entries.Count);
-        OnLoadCompleteSelection(run);
+        OnLoadCompleteSelection();
     }
 
     private void ApplyError(LoadRun run, Exception error)
@@ -393,7 +393,7 @@ public sealed partial class FileHistoryViewModel
         CanRetry = true;
         var failed = _describeError("Could not load the file history. Try again.", error);
         Summary = Entries.Count == 0 ? failed : IncompleteSummary(Entries.Count);
-        OnLoadErrorSelection(run);
+        OnLoadErrorSelection();
     }
 
     private bool IsCurrent(LoadRun run) =>

@@ -114,11 +114,10 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
             return;
         }
 
-        await operations.RunAsync(tab, ProgressTitle.For("Checkout remote branch"), (output, token) =>
+        await operations.RunAsync(tab, ProgressTitle.For("Checkout remote branch"), (_, token) =>
             tab.CheckoutRemoteAsLocalAsync(
                 result.LocalBranchName,
                 remoteBranchName,
-                output,
                 result.Track,
                 token));
     }

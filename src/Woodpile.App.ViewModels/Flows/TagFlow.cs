@@ -90,7 +90,7 @@ public sealed class TagFlow(MainWindowViewModel main, OperationRunner operations
         await operations.RunAsync(
             tab,
             ProgressTitle.For("Checkout detached"),
-            (output, token) => tab.CheckoutDetachedAsync(sha, output, token));
+            (_, token) => tab.CheckoutDetachedAsync(sha, token));
     }
 
     public Task PushAsync(RepoTabViewModel tab, string tagName, string remote) =>

@@ -221,7 +221,7 @@ public partial class RepoTabViewModel
     public Task<string?> RevertAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).RevertAsync(RepoPath, sha, onOutput, token), cancellationToken);
 
-    public Task<string?> ResetAsync(string sha, ResetMode mode, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> ResetAsync(string sha, ResetMode mode, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).ResetWithBackupAsync(RepoPath, sha, mode, token), cancellationToken);
 
     public Task<ResetScan> ScanHardResetAsync(string sha) => new HardResetOps(Session, _platformShell).ScanAsync(sha);
@@ -238,7 +238,6 @@ public partial class RepoTabViewModel
     public Task<string?> CheckoutRemoteAsLocalAsync(
         string localBranchName,
         string remoteBranchName,
-        Action<string>? onOutput = null,
         bool track = true,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
@@ -255,6 +254,6 @@ public partial class RepoTabViewModel
             token => new RemoteOps(Session.Runner).DeleteBranchAsync(RepoPath, remote, branchName, expectedSha, onOutput, cancellationToken: token),
             cancellationToken);
 
-    public Task<string?> CheckoutDetachedAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> CheckoutDetachedAsync(string sha, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).CheckoutDetachedAsync(RepoPath, sha, token), cancellationToken);
 }

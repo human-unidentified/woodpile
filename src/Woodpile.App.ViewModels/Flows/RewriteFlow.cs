@@ -117,8 +117,8 @@ public sealed class RewriteFlow(
                 Dangerous: true));
             if (confirm)
             {
-                await operations.RunAsync(tab, ProgressTitle.For("Delete backup"), (output, token) =>
-                    tab.DeleteRewriteBackupAsync(selected.RefName, output, token));
+                await operations.RunAsync(tab, ProgressTitle.For("Delete backup"), (_, token) =>
+                    tab.DeleteRewriteBackupAsync(selected.RefName, token));
             }
         }
     }
@@ -151,11 +151,11 @@ public sealed class RewriteFlow(
         }
 
         var restored = 0;
-        var error = await operations.RunAsync(tab, ProgressTitle.For("Restore backup"), (output, token) =>
+        var error = await operations.RunAsync(tab, ProgressTitle.For("Restore backup"), (_, token) =>
             tab.ExecuteAndRefreshAsync(async commandToken =>
             {
                 restored = await new RewriteOps(tab.Session.Runner)
-                    .RestoreDiscardBackupAsync(tab.RepoPath, backup.RefName, output, commandToken);
+                    .RestoreDiscardBackupAsync(tab.RepoPath, backup.RefName, commandToken);
             }, token));
         if (error is null)
         {

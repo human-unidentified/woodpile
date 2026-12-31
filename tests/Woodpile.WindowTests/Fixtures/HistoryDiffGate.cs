@@ -22,21 +22,21 @@ internal sealed class HistoryDiffGate
 
     public Task<BoundedDiffResult> Commit(
         string sha,
-        string? path,
-        string? oldPath,
-        DiffWhitespace whitespace,
-        PatchReadBudget budget,
-        CancellationToken token) =>
+        string? _1,
+        string? _2,
+        DiffWhitespace _3,
+        PatchReadBudget _4,
+        CancellationToken _5) =>
         NextOrResult(sha);
 
     public Task<BoundedDiffResult> Compare(
-        string fromSha,
+        string _1,
         string toSha,
-        string? path,
-        string? oldPath,
-        DiffWhitespace whitespace,
-        PatchReadBudget budget,
-        CancellationToken token) =>
+        string? _2,
+        string? _3,
+        DiffWhitespace _4,
+        PatchReadBudget _5,
+        CancellationToken _6) =>
         NextOrResult(toSha);
 
     public static BoundedDiffResult Result(string text) =>
