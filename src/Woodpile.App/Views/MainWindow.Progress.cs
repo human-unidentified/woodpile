@@ -223,6 +223,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action) =>
+    internal Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action) =>
         Operations.RunQuietAsync(tab, title, action);
 }

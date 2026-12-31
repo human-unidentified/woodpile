@@ -268,9 +268,22 @@ public sealed partial class MainWindow
     {
         tab.ShowWorkspace(changes: true);
         Dispatcher.UIThread.Post(
-            () => CommitMessageBox.Focus(NavigationMethod.Tab),
+            ChangesOverlay.FocusCommitMessage,
             DispatcherPriority.Loaded);
     }
 
     private static KeyModifiers PlatformModifier => Shortcuts.PlatformModifier;
+
+    // Clicks and key presses in this window.
+    internal int UserInputCount { get; private set; }
+
+    // A modifier alone does nothing, so it does not count.
+    private void OnAnyKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl
+            or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
+        {
+            UserInputCount++;
+        }
+    }
 }

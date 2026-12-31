@@ -51,7 +51,7 @@ A row of a list uses `WpRowHoverBrush` under the pointer, not `WpHoverBrush`. Th
 
 Spacing uses the 4/8 grid. Tokens: `Space2`, `Space4`, `Space8`, `Space12`, `Space16`, `Space24`.
 In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowSpacing`. In code use `UiTokens.Space(8)`.
-`MainWindow.axaml` still has old numeric `Margin`, `Padding`, `CornerRadius` and `BorderThickness`. The allow list covers them. Do not add new ones. Use a token or a panel class.
+`MainWindow.axaml` and the views that came out of it still have old numeric `Margin`, `Padding`, `CornerRadius` and `BorderThickness`. The allow list covers them. Do not add new ones. Use a token or a panel class.
 
 ### Control and panel styles
 

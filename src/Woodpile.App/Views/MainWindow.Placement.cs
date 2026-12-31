@@ -144,9 +144,9 @@ public sealed partial class MainWindow
         }
 
         var changesListWidth = viewModel.ChangesListWidth;
-        if (ChangesGrid.ColumnDefinitions.Count >= 3 && ChangesGrid.ColumnDefinitions[0].ActualWidth > 150)
+        if (ChangesOverlay.ListWidth > 150)
         {
-            changesListWidth = ChangesGrid.ColumnDefinitions[0].ActualWidth;
+            changesListWidth = ChangesOverlay.ListWidth;
         }
 
         if (HistoryHeaderGrid.ColumnDefinitions.Count >= 9

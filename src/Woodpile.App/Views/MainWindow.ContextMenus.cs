@@ -164,7 +164,7 @@ public sealed partial class MainWindow
         flyout.ShowAt(anchor, showAtPointer: true);
     }
 
-    private void ShowMultiChangeContextMenu(
+    internal void ShowMultiChangeContextMenu(
         Control anchor,
         RepoTabViewModel tab,
         IReadOnlyList<FileChangeItem> items,
@@ -178,7 +178,7 @@ public sealed partial class MainWindow
             flyout.Items.Add(menuItem);
         }
 
-        AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ToggleStageFilesAsync(tab, items));
+        AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ChangesOverlay.ToggleStageFilesAsync(tab, items));
         var discardBlocked = DisabledActionRules.DiscardBlockedReason(
             items.Any(item => item.IsStaged), anyFileInConflict: items.Any(item => item.IsInConflict));
         var touched = DiscardTargets.CountTouched(items, path => Path.Exists(Path.Combine(ToRepoFullPath(tab, path), ".git")));
@@ -187,13 +187,13 @@ public sealed partial class MainWindow
             ? $"Delete {count}\u2026"
             : $"Discard {count}\u2026";
         var fromFolder = tab.SelectedChangeRows.OfType<FileFolderRow>().Any();
-        AddAction(discardHeader, () => DiscardSelectedChangeAsync(tab, items, fromFolder), isEnabled: discardBlocked is null);
+        AddAction(discardHeader, () => ChangesOverlay.DiscardSelectedChangeAsync(tab, items, fromFolder), isEnabled: discardBlocked is null);
         SetDisabledHint(flyout, discardBlocked);
 
         AddAction(
             "Copy paths",
             () => CopyTextAsync(string.Join(Environment.NewLine, items.Select(item => item.Path))));
-        if (folder is not null && ChangeTree(tab, folder.IsStaged == true) is { } tree)
+        if (folder is not null && ChangesOverlay.ChangeTree(tab, folder.IsStaged == true) is { } tree)
         {
             AddFolderItems(flyout, tree, folder);
         }
@@ -201,7 +201,7 @@ public sealed partial class MainWindow
         flyout.ShowAt(anchor, showAtPointer: true);
     }
 
-    private async void OnFileRowDoubleTapped(object? sender, TappedEventArgs e)
+    internal async void OnFileRowDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is not Visual source
             || source.FindAncestorOfType<CheckBox>(includeSelf: true) is not null
@@ -263,7 +263,7 @@ public sealed partial class MainWindow
             tab.RepoPath,
             path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
 
-    private static T? FindContextItem<T>(object? source, T? fallback) where T : class
+    internal static T? FindContextItem<T>(object? source, T? fallback) where T : class
     {
         if (source is Visual visual)
         {
@@ -279,7 +279,7 @@ public sealed partial class MainWindow
         return fallback;
     }
 
-    private void ShowFileContextMenu(
+    internal void ShowFileContextMenu(
         Control anchor,
         RepoTabViewModel tab,
         string path,
@@ -403,7 +403,7 @@ public sealed partial class MainWindow
                 change.IsStaged, singleFile: true, anyFileInConflict: change.IsInConflict);
             AddAction(
                 change.IsNewOnDisk ? "Delete" : "Discard changes...",
-                () => DiscardSelectedChangeAsync(tab, [change]),
+                () => ChangesOverlay.DiscardSelectedChangeAsync(tab, [change]),
                 isEnabled: discardBlocked is null);
             SetDisabledHint(flyout, discardBlocked);
         }

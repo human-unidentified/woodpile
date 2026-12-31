@@ -101,7 +101,7 @@ public sealed partial class MainWindow
 
     private static string FormatError(Exception exception) => UiErrors.Format(exception);
 
-    private async void OnUpdateSubmodulesClick(object? sender, RoutedEventArgs e)
+    internal async void OnUpdateSubmodulesClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
