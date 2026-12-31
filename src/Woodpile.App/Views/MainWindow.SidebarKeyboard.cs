@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -245,6 +246,18 @@ public sealed partial class MainWindow
                 return;
             }
 
+            var rowList = current is Button ? FindOwningRowList(current) : null;
+            if (rowList is not null)
+            {
+                var adjacent = rowList.IndexOfRow(current!) + delta;
+                if (adjacent >= 0 && adjacent < rowList.ItemCount)
+                {
+                    e.Handled = true;
+                    rowList.FocusRow(adjacent);
+                    return;
+                }
+            }
+
             var rows = GetOrderedSidebarFocusRows();
             if (rows.Count == 0)
             {
@@ -252,7 +265,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var entry = current is ListBoxItem item ? FindOwningRefList(item) : current;
+            var entry = current is ListBoxItem item ? FindOwningRefList(item) : (Control?)rowList ?? current;
             var index = entry is null ? -1 : rows.IndexOf(entry);
             var next = e.Key == Key.Down
                 ? (index < 0 ? 0 : Math.Min(index + 1, rows.Count - 1))
@@ -278,6 +291,12 @@ public sealed partial class MainWindow
                 return;
             }
 
+            if (target is VirtualRowsControl targetRows)
+            {
+                targetRows.FocusRow(delta > 0 ? 0 : targetRows.ItemCount - 1);
+                return;
+            }
+
             target.Focus(NavigationMethod.Directional);
             target.BringIntoView();
         }, "Sidebar action");
@@ -286,8 +305,11 @@ public sealed partial class MainWindow
     private bool IsSidebarFocusRow(Control control) =>
         control.IsEffectivelyVisible
         && control.IsEffectivelyEnabled
-        && ((control is Button && control.Focusable && !IsInRefList(control))
-            || (control is ListBox { ItemCount: > 0 } && IsInRefList(control)));
+        && ((control is Button && control.Focusable && !IsInRefList(control) && FindOwningRowList(control) is null)
+            || (control is ListBox { ItemCount: > 0 } && IsInRefList(control))
+            || control is VirtualRowsControl { ItemCount: > 0 });
+
+    private static VirtualRowsControl? FindOwningRowList(Control row) => FindVisualAncestor<VirtualRowsControl>(row);
 
     private bool IsInRefList(Control control) =>
         IsWithin(control, LocalBranchesList)
