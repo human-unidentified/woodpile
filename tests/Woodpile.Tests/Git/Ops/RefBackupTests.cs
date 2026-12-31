@@ -149,6 +149,24 @@ public sealed class RefBackupTests
     }
 
     [Fact]
+    public async Task DropStash_WhenTheEntryGoesAwayBeforeTheDrop_KeepsItsBackup()
+    {
+        using var repo = new TempRepo();
+        var stashes = new StashOps(repo.Runner);
+        await CreateStashAsync(repo, stashes, "older");
+        await CreateStashAsync(repo, stashes, "newer");
+        var entries = await stashes.ListAsync(repo.RepoPath);
+        stashes.AfterVerifyBeforeDropForTests = () => repo.Run("stash", "drop", entries[0].RefName);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => stashes.DropAsync(repo.RepoPath, entries[0].RefName, expectedSha: entries[0].Sha));
+
+        Assert.Equal(entries[1].Sha, Assert.Single(await stashes.ListAsync(repo.RepoPath)).Sha);
+        var backups = await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath);
+        Assert.Contains(backups, backup => backup.Sha == entries[0].Sha);
+    }
+
+    [Fact]
     public async Task DropStash_WithoutEntry_FailsWithoutDeleting()
     {
         using var repo = new TempRepo();
