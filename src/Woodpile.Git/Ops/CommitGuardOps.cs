@@ -23,7 +23,7 @@ public sealed class CommitGuardOps(GitRunner runner)
 
     internal int MaxFindings { get; init; } = 200;
 
-    internal TimeSpan TimeLimit { get; init; } = TimeSpan.FromSeconds(10);
+    internal TimeSpan TimeLimit { get; init; } = runner.CheckLimit ?? TimeSpan.FromSeconds(10);
 
     /// <summary>The staged new and changed files as git prints them. An equal text means an equal content.</summary>
     public Task<string> ReadStagedAsync(string repoPath, CancellationToken cancellationToken = default) =>
