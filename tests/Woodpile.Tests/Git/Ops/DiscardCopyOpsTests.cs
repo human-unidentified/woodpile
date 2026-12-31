@@ -110,6 +110,47 @@ public sealed class DiscardCopyOpsTests : IDisposable
         Assert.Equal("old", File.ReadAllText(Path.Combine(_root, "a.txt")));
     }
 
+    // Each of these is another place on Windows than its text says, or no file at all.
+    [Theory]
+    [InlineData("a/D:/outside/evil.txt")]
+    [InlineData(".git./hooks/pre-commit")]
+    [InlineData(".git /config")]
+    [InlineData(".git::$INDEX_ALLOCATION/hooks/pre-rebase")]
+    [InlineData("git~1/hooks/pre-commit")]
+    [InlineData("GIT~1/config")]
+    [InlineData("a.txt:ads")]
+    [InlineData("NUL")]
+    [InlineData("a/nul/b.txt")]
+    [InlineData("a\0b")]
+    public void WindowsPathToAnotherPlace_GoesToTheRepositoryFolder(string note)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var folder = Directory.CreateDirectory(Path.Combine(GitDir, "woodpile-discard-bad")).FullName;
+        File.WriteAllText(Path.Combine(folder, "a.txt"), "old");
+        File.WriteAllText(folder + ".path", "file\n" + note);
+        File.WriteAllText(Path.Combine(_root, "a.txt"), "current");
+
+        var copy = Assert.Single(DiscardCopyOps.Read(GitDir));
+
+        Assert.Null(copy.RelativePath);
+        Assert.Equal(DiscardCopyState.Unknown, DiscardCopyOps.ReadState(_root, copy));
+        Assert.Equal("a (restored).txt", DiscardCopyOps.Restore(_root, copy));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(_root, "a (restored).txt")));
+        Assert.Equal("current", File.ReadAllText(Path.Combine(_root, "a.txt")));
+    }
+
+    [Fact]
+    public void ReadState_PathThatCannotBeRead_IsUnknown()
+    {
+        var copy = Leave() with { RelativePath = "a\0b" };
+
+        Assert.Equal(DiscardCopyState.Unknown, DiscardCopyOps.ReadState(_root, copy));
+    }
+
     [Fact]
     public void Delete_MovesTheCopyToTheBinAndCleansTheGitFolder()
     {

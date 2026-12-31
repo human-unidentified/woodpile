@@ -46,8 +46,9 @@ public static class DiscardCopyOps
                 : WorktreeFileCopy.HasSameBytes(path, copy.CopyPath) ? DiscardCopyState.Same
                 : DiscardCopyState.Different;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
+            // One bad copy must not hide the list.
             return DiscardCopyState.Unknown;
         }
     }
@@ -135,11 +136,16 @@ public static class DiscardCopyOps
 
     // The git folder can come from an archive of another person.
     private static bool IsInsideRepository(string path) =>
-        path.Length > 0
-        && !Path.IsPathRooted(path)
-        && !(OperatingSystem.IsWindows() && path.Contains('\\'))
-        && path.Split('/').All(segment => segment is not ("" or "." or "..")
-            && !segment.Equals(".git", StringComparison.OrdinalIgnoreCase));
+        path.Split('/').All(segment => segment is not ("" or "." or "..")
+            && segment.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && !segment.Equals(".git", StringComparison.OrdinalIgnoreCase)
+            && !(OperatingSystem.IsWindows() && IsAnotherNameOnWindows(segment)));
+
+    // Windows drops a dot or a space at the end, reads some names as devices, and "git~1" is the short name of ".git".
+    private static bool IsAnotherNameOnWindows(string segment) =>
+        segment[^1] is '.' or ' '
+        || Path.GetFullPath(segment, @"C:\r") != @"C:\r\" + segment
+        || segment.Equals("git~1", StringComparison.OrdinalIgnoreCase);
 
     private static string FreePath(string folder, string name)
     {
