@@ -761,6 +761,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 DiffFontSettings.ReadSize(settings.Ui.DiffFontSize, Settings.UiSettings.DefaultDiffFontSize),
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             Diff.Mode = ParseDiffMode(settings.Ui.DiffViewMode);
+            Diff.ImageMode = ParseImageMode(settings.Ui.ImageDiffMode);
             Diff.IgnoreLineEndingChanges = settings.Ui.DiffIgnoreLineEndings;
             Diff.IgnoreWhitespaceChanges = settings.Ui.DiffIgnoreWhitespace;
             Diff.CompactLineHeight = settings.Ui.DiffCompactLineHeight;
@@ -1562,6 +1563,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 break;
             case nameof(DiffDisplayViewModel.Mode):
             case nameof(DiffDisplayViewModel.CompactLineHeight):
+            case nameof(DiffDisplayViewModel.ImageMode):
                 break;
             default:
                 return;
@@ -2006,6 +2008,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.DiffFontSize = Diff.Font.Size;
             settings.Ui.DiffFontWeight = Diff.Font.Weight.ToString();
             settings.Ui.DiffViewMode = Diff.IsSideBySide ? "SideBySide" : "Inline";
+            settings.Ui.ImageDiffMode = Diff.ImageMode.ToString();
             settings.Ui.DiffIgnoreLineEndings = Diff.IgnoreLineEndingChanges;
             settings.Ui.DiffIgnoreWhitespace = Diff.IgnoreWhitespaceChanges;
             settings.Ui.DiffCompactLineHeight = Diff.CompactLineHeight;
@@ -2079,6 +2082,11 @@ public partial class MainWindowViewModel : ViewModelBase
         string.Equals(mode, "SideBySide", StringComparison.OrdinalIgnoreCase)
             ? DiffViewMode.SideBySide
             : DiffViewMode.Inline;
+
+    private static ImageDiffMode ParseImageMode(string? mode) =>
+        string.Equals(mode, nameof(ImageDiffMode.Swipe), StringComparison.OrdinalIgnoreCase) ? ImageDiffMode.Swipe
+        : string.Equals(mode, nameof(ImageDiffMode.OnionSkin), StringComparison.OrdinalIgnoreCase) ? ImageDiffMode.OnionSkin
+        : ImageDiffMode.TwoUp;
 
     private string NormalizeAccent(string? accent)
     {

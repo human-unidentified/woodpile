@@ -22,6 +22,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         ["Ui.UiFontWeight"] = "Bold",
         ["Ui.DiffFontWeight"] = "Bold",
         ["Ui.DiffViewMode"] = "SideBySide",
+        ["Ui.ImageDiffMode"] = "Swipe",
         ["Ui.SyntaxThemeLight"] = "AtomOneLight",
         ["Ui.SyntaxThemeDark"] = "Dracula",
         ["Repositories.PullBehavior"] = "rebase",
@@ -115,6 +116,9 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
 
         viewModel.Diff.Mode = DiffViewMode.SideBySide;
         Assert.Equal("SideBySide", new SettingsStore(path).Load().Ui.DiffViewMode);
+
+        viewModel.Diff.ImageMode = ImageDiffMode.OnionSkin;
+        Assert.Equal("OnionSkin", new SettingsStore(path).Load().Ui.ImageDiffMode);
 
         viewModel.Diff.IgnoreLineEndingChanges = true;
         Assert.True(new SettingsStore(path).Load().Ui.DiffIgnoreLineEndings);

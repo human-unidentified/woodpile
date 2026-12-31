@@ -64,6 +64,9 @@ public sealed class DiffViewControl : Decorator
     public static readonly StyledProperty<IReadOnlyList<ImageComparison>?> ImagesProperty =
         ImageDiffView.ImagesProperty.AddOwner<DiffViewControl>();
 
+    public static readonly StyledProperty<ImageDiffMode> ImageModeProperty =
+        ImageDiffView.ImageModeProperty.AddOwner<DiffViewControl>();
+
     private readonly DiffCanvas _canvas;
     private readonly ImageDiffView _imageView = new();
     private readonly ScrollViewer _scrollViewer;
@@ -112,6 +115,13 @@ public sealed class DiffViewControl : Decorator
         grid.Children.Add(_findBar);
         Grid.SetRow(_imageView, 1);
         grid.Children.Add(_imageView);
+        _imageView.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ImageDiffView.ImageModeProperty)
+            {
+                SetCurrentValue(ImageModeProperty, _imageView.ImageMode);
+            }
+        };
         Grid.SetRow(_scrollViewer, 2);
         grid.Children.Add(_scrollViewer);
         Child = grid;
@@ -122,6 +132,12 @@ public sealed class DiffViewControl : Decorator
     {
         get => GetValue(ImagesProperty);
         set => SetValue(ImagesProperty, value);
+    }
+
+    public ImageDiffMode ImageMode
+    {
+        get => GetValue(ImageModeProperty);
+        set => SetValue(ImageModeProperty, value);
     }
 
     private void LayOutImages()
@@ -328,7 +344,11 @@ public sealed class DiffViewControl : Decorator
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == ImagesProperty)
+        if (change.Property == ImageModeProperty)
+        {
+            _imageView.ImageMode = ImageMode;
+        }
+        else if (change.Property == ImagesProperty)
         {
             _imageView.Images = Images;
             LayOutImages();

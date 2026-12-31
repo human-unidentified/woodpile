@@ -28,6 +28,9 @@ public sealed partial class DiffDisplayViewModel : ViewModelBase
     private bool _compactLineHeight;
 
     [ObservableProperty]
+    private ImageDiffMode _imageMode;
+
+    [ObservableProperty]
     private FontSelection _font = new(
         Settings.UiSettings.DefaultDiffFontFamily,
         Settings.UiSettings.DefaultDiffFontSize,

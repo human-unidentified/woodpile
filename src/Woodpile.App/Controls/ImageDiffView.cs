@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -10,12 +11,15 @@ using Woodpile.App.ViewModels;
 namespace Woodpile.App.Controls;
 
 /// <summary>
-/// The old and the new version of images side by side. It decodes off the UI thread and owns the bitmaps.
+/// The old and the new version of images. It decodes off the UI thread and owns the bitmaps.
 /// </summary>
 internal sealed class ImageDiffView : Decorator
 {
     public static readonly StyledProperty<IReadOnlyList<ImageComparison>?> ImagesProperty =
         AvaloniaProperty.Register<ImageDiffView, IReadOnlyList<ImageComparison>?>(nameof(Images));
+
+    public static readonly StyledProperty<ImageDiffMode> ImageModeProperty =
+        AvaloniaProperty.Register<ImageDiffView, ImageDiffMode>(nameof(ImageMode), defaultBindingMode: BindingMode.TwoWay);
 
     private const long MaxPixels = 40_000_000;
     private const long MaxSmallPixels = 4_000_000;
@@ -26,6 +30,7 @@ internal sealed class ImageDiffView : Decorator
     private const double ListTextHeight = 96;
 
     private readonly List<Bitmap> _bitmaps = [];
+    private ImageCompareModes? _modes;
     private int _generation;
     private Typeface _headerTypeface;
     private double _headerFontSize;
@@ -52,12 +57,22 @@ internal sealed class ImageDiffView : Decorator
         }
     }
 
+    public ImageDiffMode ImageMode
+    {
+        get => GetValue(ImageModeProperty);
+        set => SetValue(ImageModeProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == ImagesProperty)
         {
             Rebuild();
+        }
+        else if (change.Property == ImageModeProperty)
+        {
+            _modes?.Show(ImageMode);
         }
     }
 
@@ -93,6 +108,7 @@ internal sealed class ImageDiffView : Decorator
     private void Release()
     {
         _generation++;
+        _modes = null;
         Child = null;
         foreach (var bitmap in _bitmaps)
         {
@@ -153,17 +169,26 @@ internal sealed class ImageDiffView : Decorator
 
         var maxPixels = isListed ? MaxSmallPixels : MaxPixels;
         var isChange = comparison is { Before: not null, After: not null };
-        if (comparison.Before is { } before)
+        var oldPicture = comparison.Before is { } before
+            ? AddSide(grid, 0, before, isChange ? "Before" : "Deleted", "removed", maxPixels)
+            : null;
+        var newPicture = comparison.After is { } after
+            ? AddSide(grid, 1, after, isChange ? "After" : "Added", "added", maxPixels)
+            : null;
+        if (!isListed && oldPicture is not null && newPicture is not null)
         {
-            AddSide(grid, 0, before, isChange ? "Before" : "Deleted", "removed", maxPixels);
-        }
-
-        if (comparison.After is { } after)
-        {
-            AddSide(grid, 1, after, isChange ? "After" : "Added", "added", maxPixels);
+            _modes = new ImageCompareModes(grid, oldPicture, newPicture, ChooseMode);
         }
 
         return grid;
+    }
+
+    private void ChooseMode(ImageDiffMode mode)
+    {
+        SetCurrentValue(ImageModeProperty, mode);
+
+        // A click on the checked button unchecks it, and the mode does not change.
+        _modes?.Show(ImageMode);
     }
 
     private static string Summary(ImageComparison comparison)
@@ -186,7 +211,7 @@ internal sealed class ImageDiffView : Decorator
         return block;
     }
 
-    private void AddSide(Grid grid, int column, ImageSide side, string? label, string? role, long maxPixels)
+    private Image AddSide(Grid grid, int column, ImageSide side, string? label, string? role, long maxPixels)
     {
         var picture = new Image { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
         RenderOptions.SetBitmapInterpolationMode(picture, BitmapInterpolationMode.HighQuality);
@@ -232,6 +257,8 @@ internal sealed class ImageDiffView : Decorator
             problem.Text = ImageDecoder.TooLargeMessage;
             problem.IsVisible = true;
         }
+
+        return picture;
     }
 
     private async Task DecodeAsync(
@@ -264,6 +291,7 @@ internal sealed class ImageDiffView : Decorator
             _bitmaps.Add(bitmap);
             picture.Source = bitmap;
             ((Border)picture.Parent!).IsVisible = true;
+            _modes?.Show(ImageMode);
         }
         else
         {
