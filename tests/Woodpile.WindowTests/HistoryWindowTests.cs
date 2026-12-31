@@ -286,6 +286,42 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
     }
 
     [Fact]
+    public async Task ScrollDuringTheFirstLoad_StaysAfterTheLoadSelectsHead()
+    {
+        // More than one batch of rows, so the list shows rows while the load still runs.
+        using var repo = HistoryRepo.Create(600);
+        var gate = new TaskCompletionSource();
+        await app.RunAsync(async driver =>
+        {
+            driver.ViewModel.Tabs.CollectionChanged += (_, change) =>
+            {
+                foreach (var added in change.NewItems?.OfType<RepoTabViewModel>() ?? [])
+                {
+                    added.HistoryBatchGateForTests = (_, token) => gate.Task.WaitAsync(token);
+                }
+            };
+            await driver.ViewModel.OpenRepositoryAsync(repo.RepoPath);
+            var tab = driver.Tab;
+            tab.Health.HealthSuggestionDismissed = true;
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count > 0, () => tab.HistorySummary);
+            var point = WindowDriver.CenterOf(driver.Find<ListBox>("HistoryList"));
+            driver.Window.MouseWheel(point, new Vector(0, -20));
+            await driver.WaitForAsync(() => history.IndexOf(history.Rows[0]) > 0, () => history.Place);
+            var top = HistoryView.Subject(history.Rows[0]);
+
+            gate.SetResult();
+            await driver.WaitForAsync(
+                () => tab.FirstLoad.IsCompleted && tab.CommitDetails.SelectedCommit is not null,
+                () => tab.HistorySummary);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(HistoryRepo.Subject(600), tab.CommitDetails.SelectedCommit!.Subject);
+            Assert.Equal(top, HistoryView.Subject(history.Rows[0]));
+        });
+    }
+
+    [Fact]
     public async Task PageDown_ReusesTheRowViews_AndShowsTheRightText()
     {
         using var repo = HistoryRepo.Create(CommitCount);

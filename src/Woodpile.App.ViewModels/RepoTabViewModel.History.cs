@@ -485,21 +485,28 @@ public partial class RepoTabViewModel
                     }
 
                     HistorySummary = FormatHistoryCount(source.Count);
-                    if (selectedSha is not null && CommitDetails.SelectedCommit is null)
+                    // The user can scroll while the load runs. The default selection must not move the list then.
+                    var keepsPlace = revealSha is null && FirstVisibleRow?.Invoke() is not null;
+                    SelectDefault(selectedSha);
+                    if (!showAllBranches)
                     {
-                        var selectedIndex = source.IndexOfSha(selectedSha);
-                        if (selectedIndex >= 0 && selectedIndex < source.Count)
-                        {
-                            CommitDetails.SelectedCommit = source[selectedIndex] as HistoryRow;
-                        }
+                        SelectDefault(head?.Sha);
                     }
 
-                    if (CommitDetails.SelectedCommit is null && !showAllBranches && head?.Sha is { } headSha)
+                    void SelectDefault(string? sha)
                     {
-                        var headIndex = source.IndexOfSha(headSha);
-                        if (headIndex >= 0 && headIndex < source.Count)
+                        if (CommitDetails.SelectedCommit is not null || sha is null)
                         {
-                            CommitDetails.SelectedCommit = source[headIndex] as HistoryRow;
+                            return;
+                        }
+
+                        if (keepsPlace)
+                        {
+                            TrySelect(sha);
+                        }
+                        else if (source.IndexOfSha(sha) is var index and >= 0)
+                        {
+                            CommitDetails.SelectedCommit = source[index] as HistoryRow;
                         }
                     }
 
