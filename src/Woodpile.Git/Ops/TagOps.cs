@@ -148,7 +148,8 @@ public sealed class TagOps
             remote,
             "refs/tags/" + tagName,
             expectedId,
-            $"The tag '{tagName}' on {remote} is not the same as your local tag, or it is not there. Woodpile did not delete it there. Your local tag is deleted. Fetch with all tags first, then check the tag.",
+            $"The tag '{tagName}' on {remote} is not the same as your local tag, or it is not there. Woodpile did not delete it. Your local tag is kept. Fetch with all tags first, then check the tag. To delete only the local tag, clear 'Also delete on {remote}'.",
+            "Your local tag is kept.",
             onOutput,
             cancellationToken).ConfigureAwait(false);
     }

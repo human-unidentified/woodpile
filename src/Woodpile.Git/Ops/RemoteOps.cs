@@ -174,6 +174,7 @@ public sealed class RemoteOps
             "refs/heads/" + branchName,
             expectedSha,
             $"The branch '{branchName}' on {remote} changed or was already deleted there. Woodpile did not delete it there. Fetch with Prune first, then try again.",
+            failureNote: null,
             onOutput,
             cancellationToken).ConfigureAwait(false);
     }

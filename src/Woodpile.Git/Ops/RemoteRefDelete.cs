@@ -12,6 +12,7 @@ internal static class RemoteRefDelete
         string refName,
         string expectedId,
         string changedMessage,
+        string? failureNote,
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
@@ -37,7 +38,7 @@ internal static class RemoteRefDelete
         var rejected = result.StandardOutput.Split('\n').FirstOrDefault(line => line.StartsWith('!'))?.TrimEnd('\r');
         var error = rejected?.EndsWith("[rejected] (stale info)", StringComparison.Ordinal) == true
             ? changedMessage
-            : result.StandardError + rejected;
+            : string.Join(Environment.NewLine, new[] { (result.StandardError + rejected).Trim(), failureNote }.OfType<string>());
         throw new GitException(runner.ExecutablePath, arguments, repoPath, result.ExitCode, error);
     }
 }

@@ -54,8 +54,7 @@ public sealed class RemotePushTests
             }
             else
             {
-                File.WriteAllText(Path.Combine(barePath, "hooks", "pre-receive"), "#!/bin/sh\nexit 1\n");
-                MakeExecutable(Path.Combine(barePath, "hooks", "pre-receive"));
+                RemoteTestHelpers.RejectPushes(barePath);
             }
 
             var exception = await Assert.ThrowsAsync<GitException>(
@@ -68,14 +67,6 @@ public sealed class RemotePushTests
         finally
         {
             DeleteDirectory(barePath);
-        }
-    }
-
-    private static void MakeExecutable(string path)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 

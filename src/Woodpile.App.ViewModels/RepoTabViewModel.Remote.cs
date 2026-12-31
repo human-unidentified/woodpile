@@ -154,11 +154,11 @@ public partial class RepoTabViewModel
             async token =>
             {
                 var operations = new TagOps(Session.Runner);
-                await operations.DeleteAsync(RepoPath, tagName, onOutput, cancellationToken: token);
                 if (alsoDeleteOnRemote)
                 {
                     await operations.DeleteRemoteAsync(RepoPath, remote, tagName, remoteTagId ?? string.Empty, onOutput, cancellationToken: token);
                 }
+                await operations.DeleteAsync(RepoPath, tagName, onOutput, cancellationToken: token);
             },
             cancellationToken);
 
