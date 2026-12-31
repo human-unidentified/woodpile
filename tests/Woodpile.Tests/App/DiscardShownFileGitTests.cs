@@ -235,7 +235,9 @@ public sealed class DiscardShownFileGitTests : IDisposable
         _repo.WriteFile(path, "version 3\n");
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardChangesAsync(selection, shown));
 
-        Assert.Equal($"Nothing was discarded. '{path}' changed while the question was open.", error.Message);
+        Assert.Equal(
+            $"Nothing was discarded. '{path}' changed while the question was open. If a program still writes to it, stop that program, then discard again.",
+            error.Message);
         Assert.Empty(bin.Deleted);
 
         await tab.DiscardChangesAsync(selection, await tab.ReadStampsAsync(selection, items));
