@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Woodpile.App.Controls;
+using Woodpile.App.Themes;
 using Woodpile.App.Views;
 using Woodpile.Git.Blame;
 using Woodpile.Tests.Fixtures;
@@ -54,6 +55,33 @@ public sealed class BlameScrollWindowTests(HeadlessApp app)
             tab.LeaveBlame();
             await OpenAsync("b.txt");
             Assert.Equal(0, scroll.Offset.Y);
+        });
+    }
+
+    [Fact]
+    public async Task TheLastLine_ScrollsAboveTheHorizontalScrollBar()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", LongText("a") + new string('x', 2000) + "\n");
+        repo.Commit("First");
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var control = driver.Find<BlameView>("BlameHost").FindControl<BlameViewControl>("BlameControl")!;
+            var scroll = control.ScrollViewerForTests;
+            await tab.OpenBlameAsync(new BlameTarget("a.txt"));
+            await driver.WaitForAsync(() => tab.Blame.IsReady && control.HorizontalExtent > control.HorizontalViewport);
+            var rows = (LineCount + 1) * MonoTextMetrics.RowHeight(control.DiffFontSize);
+            var bar = UiTokens.Thickness("WpScrollBarGutter").Right;
+
+            control.Focus();
+            driver.Press(PhysicalKey.End);
+
+            await driver.WaitForAsync(() => scroll.Offset.Y > 0);
+            Assert.True(
+                scroll.Offset.Y + scroll.Viewport.Height >= rows + bar - 0.5,
+                $"offset {scroll.Offset.Y}, viewport {scroll.Viewport.Height}, rows {rows}");
         });
     }
 
