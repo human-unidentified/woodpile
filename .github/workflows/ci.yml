@@ -67,7 +67,7 @@ jobs:
           echo "windows-tests: $RESULT"
           [ "$RESULT" = "success" ]
 
-  build-linux:
+  linux-package:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -87,15 +87,11 @@ jobs:
       - name: Test
         run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo --logger trx --results-directory TestResults
 
-      # They need no screen: Avalonia.Headless opens the window.
-      - name: Window tests
-        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo --logger trx --results-directory TestResults
-
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: test-results-linux-${{ github.run_attempt }}
+          name: test-results-linux-unit-${{ github.run_attempt }}
           path: TestResults
 
       # The build and upload run even when a test fails, so the artifact stays available.
@@ -131,3 +127,39 @@ jobs:
           name: woodpile-linux-x64
           path: woodpile-linux-x64.tar.gz
           if-no-files-found: error
+
+  linux-window-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # They need no screen: Avalonia.Headless opens the window.
+      - name: Window tests
+        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-linux-window-${{ github.run_attempt }}
+          path: TestResults
+
+  # The branch ruleset requires this check name. A skipped job would pass it, so this job always runs.
+  build-linux:
+    needs: [linux-package, linux-window-tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the Linux jobs
+        env:
+          PACKAGE_RESULT: ${{ needs.linux-package.result }}
+          WINDOW_RESULT: ${{ needs.linux-window-tests.result }}
+        run: |
+          echo "linux-package: $PACKAGE_RESULT"
+          echo "linux-window-tests: $WINDOW_RESULT"
+          [ "$PACKAGE_RESULT" = "success" ] && [ "$WINDOW_RESULT" = "success" ]

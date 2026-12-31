@@ -19,7 +19,7 @@ flowchart LR
 
 ## Get a build from CI
 
-Every pull request builds a Linux package in the `build-linux` job.
+Every pull request builds a Linux package in the `linux-package` job.
 
 1. Open the pull request on GitHub and select the **CI** run.
 2. Download the `woodpile-linux-x64` artifact at the bottom of the run page.
