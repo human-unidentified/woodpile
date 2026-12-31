@@ -728,7 +728,8 @@ public sealed partial class BlameViewControl : Decorator
             }
 
             var offset = _scrollViewer.Offset;
-            var target = BlameLayout.OffsetToReveal(_current, _rowHeight, offset.Y, ViewportHeight());
+            var height = ViewportHeight() - BottomGutter(ViewportWidth());
+            var target = BlameLayout.OffsetToReveal(_current, _rowHeight, offset.Y, height);
             if (target != offset.Y)
             {
                 _scrollViewer.Offset = new Vector(offset.X, target);
@@ -938,7 +939,6 @@ public sealed partial class BlameViewControl : Decorator
 
         protected override Size MeasureOverride(Size availableSize)
         {
-            var height = _lines.Count * _rowHeight;
             var viewport = ViewportWidth();
             if (viewport <= 0 && !double.IsInfinity(availableSize.Width))
             {
@@ -952,7 +952,7 @@ public sealed partial class BlameViewControl : Decorator
                 desiredWidth = 0;
             }
 
-            return new Size(desiredWidth, height);
+            return new Size(desiredWidth, (_lines.Count * _rowHeight) + BottomGutter(viewport));
         }
 
         public override void Render(DrawingContext context)
@@ -1726,6 +1726,13 @@ public sealed partial class BlameViewControl : Decorator
         {
             var viewportHeight = _scrollViewer?.Viewport.Height ?? Bounds.Height;
             return viewportHeight <= 0 ? Bounds.Height : viewportHeight;
+        }
+
+        // The horizontal scroll bar lies over the bottom of the view, so the last line needs room above it.
+        private double BottomGutter(double viewportWidth)
+        {
+            var gutter = UiTokens.Thickness("WpScrollBarGutter").Right;
+            return _lines.Count > 0 && _columns.TextLeft + _maxLineWidth + gutter > viewportWidth ? gutter : 0;
         }
 
         private double ViewportWidth()
