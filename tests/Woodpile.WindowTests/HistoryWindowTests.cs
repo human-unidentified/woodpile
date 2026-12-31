@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
@@ -5,6 +7,8 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Running;
+using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 using Xunit.Abstractions;
 
@@ -127,6 +131,92 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
                 && Math.Abs(row.ColumnDefinitions[4].ActualWidth - 220) < 0.5
                 && Math.Abs(header.ColumnDefinitions[4].ActualWidth - 220) < 0.5);
         });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    // A comparison makes the load replace the rows at its start.
+    [InlineData(true)]
+    public async Task ScopeSwitch_DoesNotNarrowTheGraphColumnWhileLoading(bool comparing)
+    {
+        // The branches are older than the first batch of the history, so only a later batch has them.
+        using var repo = CreateRepoWithOldBranches(branches: 4, newerCommits: 600);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 609);
+            var header = driver.Find<Grid>("HistoryHeaderGrid");
+            var before = header.ColumnDefinitions[0].Width.Value;
+            Assert.True(tab.MaxGraphLane >= 4, $"lane {tab.MaxGraphLane}");
+
+            foreach (var showAllBranches in new[] { true, false })
+            {
+                var firstBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                tab.HistoryBatchGateForTests = async (batch, token) =>
+                {
+                    if (batch == 1)
+                    {
+                        firstBatch.TrySetResult();
+                        await release.Task.WaitAsync(token);
+                    }
+                };
+
+                if (comparing)
+                {
+                    var rows = tab.HistoryItems!;
+                    await tab.CommitDetails.ShowCommitComparisonAsync((HistoryRow)rows[1]!, (HistoryRow)rows[0]!);
+                }
+
+                var load = tab.SetHistoryScopeAsync(showAllBranches);
+                await driver.WaitForAsync(() => firstBatch.Task.IsCompleted);
+
+                Assert.Equal(500, tab.HistoryItems?.Count);
+                Assert.Equal(before, header.ColumnDefinitions[0].Width.Value);
+
+                release.TrySetResult();
+                await load;
+                Assert.Equal(before, header.ColumnDefinitions[0].Width.Value);
+            }
+
+            tab.HistoryBatchGateForTests = null;
+        });
+    }
+
+    private static TempRepo CreateRepoWithOldBranches(int branches, int newerCommits)
+    {
+        var stream = new StringBuilder();
+        var mark = 0;
+        int Commit(string branch, params int[] parents)
+        {
+            mark++;
+            stream.Append(CultureInfo.InvariantCulture, $"commit refs/heads/{branch}\nmark :{mark}\n")
+                .Append(CultureInfo.InvariantCulture, $"committer T <t@example.invalid> {1_700_000_000 + (mark * 60)} +0000\n")
+                .Append("data 1\nc\n");
+            for (var index = 0; index < parents.Length; index++)
+            {
+                stream.Append(CultureInfo.InvariantCulture, $"{(index == 0 ? "from" : "merge")} :{parents[index]}\n");
+            }
+
+            return mark;
+        }
+
+        var root = Commit("main");
+        var sides = Enumerable.Range(0, branches).Select(number => Commit($"old{number}", root)).ToList();
+        var tip = root;
+        foreach (var side in sides)
+        {
+            tip = Commit("main", tip, side);
+        }
+
+        for (var number = 0; number < newerCommits; number++)
+        {
+            tip = Commit("main", tip);
+        }
+
+        var repo = new TempRepo();
+        repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet"], new GitOptions { StandardInput = stream.ToString() })
+            .GetAwaiter().GetResult();
+        return repo;
     }
 
     [Fact]

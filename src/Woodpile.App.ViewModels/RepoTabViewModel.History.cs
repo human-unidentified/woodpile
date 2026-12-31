@@ -173,7 +173,8 @@ public partial class RepoTabViewModel
                 isShown = true;
                 _historySource = source;
                 _loadingSource = null;
-                MaxGraphLane = _isAllBranchesShown == showAllBranches ? Math.Max(MaxGraphLane, maxLane) : maxLane;
+                // Later batches can have more lanes, so the column must not get narrower before the load ends.
+                MaxGraphLane = Math.Max(MaxGraphLane, maxLane);
                 _isAllBranchesShown = showAllBranches;
                 // The search or filter view runs again at the end of the load. Until then its old rows stay.
                 if (IsSearchActive || HasActiveFilter)
@@ -313,7 +314,6 @@ public partial class RepoTabViewModel
                     SearchStatusChanged?.Invoke(null);
                     CommitDetails.ResetCommitComparison();
                     CommitDetails.SelectedCommit = null;
-                    MaxGraphLane = -1;
                     _filterMatchSource = source;
                     _filterMatches = [];
                     _filterSource = null;
