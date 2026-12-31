@@ -208,7 +208,7 @@ public sealed class OpenedCopyStore
     /// <summary>Records the payload identity read from its open handle and creates the metadata sidecar.</summary>
     public OpenedCopyFile TrackPayload(string folder, string payloadPath, FileContentIdentity payload)
     {
-        if (!TryGetOwnedFolderGuid(folder, out var folderGuid))
+        if (!TryGetOwnedFolderGuid(folder, out _))
         {
             throw new IOException("The opened copy folder is not available.");
         }

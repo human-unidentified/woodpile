@@ -197,7 +197,7 @@ public sealed class FileHistorySelectionTests
     [Fact]
     public async Task AutoSelect_OnlyOnceOnNewContext_AndNotOnRefreshWithEmptySelection()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, _) = Create();
         using var _ = history;
         var script = source.AddScript(Query);
         script.EmitRange(MakeCommits(200));
@@ -304,7 +304,7 @@ public sealed class FileHistorySelectionTests
     [Fact]
     public async Task Restore_OneFound_ShowsSingleDiff_AndNoSavedFoundIsEmpty()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, diff) = Create();
         using var _ = history;
         var initial = MakeCommits(2);
         var first = source.AddScript(Query);
@@ -475,7 +475,7 @@ public sealed class FileHistorySelectionTests
     [Fact]
     public async Task Suspend_DuringLoad_IgnoresLateDataAndError()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, _) = Create();
         using var _ = history;
         var script = source.AddScript(Query);
         script.EmitRange(MakeCommits(200));
@@ -550,7 +550,7 @@ public sealed class FileHistorySelectionTests
     [Fact]
     public async Task ThreeSelectionAndContextChange_ClearDiffImmediately_WithoutRequest()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, diff) = Create();
         using var _ = history;
         var commits = MakeCommits(3);
         var script = source.AddScript(Query);
@@ -716,7 +716,7 @@ public sealed class FileHistorySelectionTests
     [Fact]
     public async Task LegacyFormatters_PreserveOldStrings()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, _) = Create();
         using var _ = history;
         var script = source.AddScript(Query);
         script.EmitRange(MakeCommits(4));
@@ -740,7 +740,7 @@ public sealed class FileHistorySelectionTests
     [Fact]
     public async Task CloseAndDispose_ClearSelectionPendingDiffAndNotice()
     {
-        var (history, ui, source, diff) = Create();
+        var (history, _, source, _) = Create();
         var commits = MakeCommits(2);
         var script = source.AddScript(Query);
         script.EmitRange(commits);

@@ -680,8 +680,6 @@ public partial class RepoTabViewModel
             {
                 return;
             }
-
-            index = _historySource.IndexOfSha(sha);
         }
 
         if (reusesRunningPin || HasActiveFilter)
