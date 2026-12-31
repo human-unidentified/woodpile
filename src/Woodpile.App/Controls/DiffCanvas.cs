@@ -479,7 +479,7 @@ internal sealed partial class DiffCanvas : Control
         {
             var rowTop = _layout.TopOf(currentStart);
             var rowBottom = rowTop + _layout.HeightOf(currentStart);
-            if (rowTop < target - tolerance || rowBottom > target + viewportHeight + tolerance)
+            if (rowTop - StickyInset(currentStart) < target - tolerance || rowBottom > target + viewportHeight + tolerance)
             {
                 target = _changes.OffsetForCurrent(max, _layout) ?? target;
             }
@@ -650,6 +650,8 @@ internal sealed partial class DiffCanvas : Control
             var bottom = _layout.TopOf(current.Start + current.Count);
             context.DrawRectangle(_currentChangeMarker, null, new Rect(0, top, 3, bottom - top));
         }
+
+        DrawStickyHeader(context);
     }
 
     public bool CanGoToChange(int direction) => _changes.CanMove(direction, ScrollOffset, MaxScrollOffset, _layout);
@@ -713,8 +715,8 @@ internal sealed partial class DiffCanvas : Control
         }
 
         _scrollAnchor = null;
-        var top = _layout.TopOf(row);
-        var bottom = top + _layout.HeightOf(row);
+        var top = _layout.TopOf(row) - StickyInset(row);
+        var bottom = _layout.TopOf(row) + _layout.HeightOf(row);
         var offset = _scrollViewer.Offset.Y;
         if (top < offset)
         {

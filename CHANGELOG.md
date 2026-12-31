@@ -4,6 +4,7 @@
 
 ### Changed
 - In a diff of several files each file starts with a full-width bar with its name. A long path is cut at its start, and the tooltip shows it whole. The bar text is not selectable.
+- While you scroll such a diff, the bar of the file at the top stays there until the bar of the next file pushes it out. Page Up and Page Down, the search and the arrow keys do not leave a line under it.
 
 ## [0.6.0] - 2026-12-31
 

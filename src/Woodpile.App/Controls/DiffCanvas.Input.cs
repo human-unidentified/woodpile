@@ -16,6 +16,14 @@ internal sealed partial class DiffCanvas : Control
             return;
         }
 
+        // The row and the hunk buttons under the sticky bar are not on screen.
+        if (IsOnStickyHeader(e.GetPosition(this)))
+        {
+            Focus();
+            e.Handled = true;
+            return;
+        }
+
         if (!_selectsLines)
         {
             PressText(e);
@@ -195,6 +203,12 @@ internal sealed partial class DiffCanvas : Control
             return;
         }
 
+        if (e.KeyModifiers == KeyModifiers.None && ScrollPage(e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (!_selectsLines)
         {
             OnTextKeyDown(e);
@@ -311,8 +325,8 @@ internal sealed partial class DiffCanvas : Control
             return;
         }
 
-        var top = _layout.TopOf(index);
-        var bottom = top + _layout.HeightOf(index);
+        var top = _layout.TopOf(index) - StickyInset(index);
+        var bottom = _layout.TopOf(index) + _layout.HeightOf(index);
         var offset = _scrollViewer.Offset;
         var y = offset.Y;
         if (top < y)
@@ -530,10 +544,11 @@ internal sealed partial class DiffCanvas : Control
         if (_scrollViewer is not null && viewport > 0)
         {
             var offset = _scrollViewer.Offset.Y;
-            if (y < offset)
+            var top = StickyHeader()?.Bar.Bottom ?? offset;
+            if (y < top)
             {
-                ScrollBy(-_layout.HeightOf(RowAtClamped(offset)));
-                return RowAtClamped(_scrollViewer.Offset.Y);
+                ScrollBy(-_layout.HeightOf(RowAtClamped(top)));
+                return RowAtClamped(StickyHeader()?.Bar.Bottom ?? _scrollViewer.Offset.Y);
             }
 
             if (y >= offset + viewport)

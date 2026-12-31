@@ -283,6 +283,11 @@ public sealed class DiffViewControl : Decorator
 
     internal IReadOnlyList<Rect> DrawnFindMarks => _canvas.DrawnFindMarks;
 
+    /// <summary>The header row that the last render kept at the top of the view, and its top in the view, for tests.</summary>
+    internal (int Row, double Top)? DrawnStickyHeader => _canvas.DrawnStickyHeader is { } sticky
+        ? (sticky.Row, sticky.Bar.Y - _scrollViewer.Offset.Y)
+        : null;
+
     /// <summary>The file names of the drawn header bars, as shown, for tests.</summary>
     internal IReadOnlyList<string> DrawnHeaderNames => _canvas.DrawnHeaderNames.ToList();
 
