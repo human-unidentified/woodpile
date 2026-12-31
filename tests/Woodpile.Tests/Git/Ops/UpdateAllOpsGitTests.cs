@@ -436,10 +436,12 @@ public sealed class UpdateAllOpsGitTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task FileOutsideGitInASubmodule_KeepsThatSubmodule(bool nested, bool fetched)
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task FileOutsideGitInASubmodule_KeepsThatSubmodule(bool nested, bool fetched, bool recurse)
     {
         const string inner = "inner";
         const string path = SubmoduleTestHelpers.SubmodulePath;
@@ -459,6 +461,11 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         }
 
         PublishSubmodule();
+        if (recurse)
+        {
+            SetSubmoduleRecurse();
+        }
+
         var folder = nested ? $"{path}/{inner}" : path;
         var exclude = _repo.Run("-C", folder, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").StandardOutput.Trim();
         Directory.CreateDirectory(Path.GetDirectoryName(exclude)!);
@@ -493,6 +500,36 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.Null(result.SubmoduleProblem);
         Assert.True(File.Exists(PathOf($"{SubmoduleTestHelpers.SubmodulePath}/inner/new.txt")));
         Assert.Empty(_repo.Run("status", "--porcelain").StandardOutput);
+    }
+
+    [Fact]
+    public async Task CommitInANestedSubmodule_IsNotLostWithSubmoduleRecurse()
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        const string nested = $"{path}/inner";
+        using var child = SubmoduleTestHelpers.CreateChild();
+        using var grandchild = SubmoduleTestHelpers.CreateChild();
+        child.Run("submodule", "--quiet", "add", grandchild.RepoPath, "inner");
+        child.Commit("Add nested submodule");
+        AddSubmodule(child);
+        grandchild.WriteFile("new.txt", "new");
+        grandchild.Commit("Add new.txt");
+        child.Run("-C", "inner", "pull", "--quiet", "origin", "main");
+        child.Commit("Move nested submodule");
+        PublishSubmodule();
+        SetSubmoduleRecurse();
+        var plan = await PlanAsync();
+        var local = "";
+        _ops.BeforeSubmodulesForTests = () =>
+        {
+            _repo.Run("-C", nested, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "Only here");
+            local = _repo.Run("-C", nested, "rev-parse", "HEAD").StandardOutput;
+        };
+
+        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan));
+
+        Assert.Equal(local, _repo.Run("-C", nested, "rev-parse", "HEAD").StandardOutput);
+        Assert.Equal($"{nested} is on a commit that no branch or tag has", result.SubmoduleProblem);
     }
 
     [Theory]
@@ -776,6 +813,14 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         _other.Run("push", "--quiet", "origin", "main");
         _repo.Run("pull", "--quiet", "--ff-only");
         _repo.Run("submodule", "--quiet", "update", "--init", "--recursive");
+    }
+
+    private void SetSubmoduleRecurse()
+    {
+        foreach (var folder in new[] { ".", SubmoduleTestHelpers.SubmodulePath })
+        {
+            _repo.Run("-C", folder, "config", "submodule.recurse", "true");
+        }
     }
 
     private void PublishSubmodule(string path = SubmoduleTestHelpers.SubmodulePath)
