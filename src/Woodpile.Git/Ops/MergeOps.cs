@@ -494,6 +494,7 @@ public sealed class MergeOps
 
     public async Task CheckoutDetachedAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
     {
+        await new OverwriteCheck(_runner).ForSwitchAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(repoPath, ["switch", "--no-overwrite-ignore", "--detach", sha], cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 }

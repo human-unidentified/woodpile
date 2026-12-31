@@ -64,6 +64,18 @@ internal sealed class OverwriteCheck
         _git = new IgnoredCollisionReader(runner);
     }
 
+    /// <summary>"git switch" itself refuses for other files, so only the submodule folders need a check.</summary>
+    public async Task ForSwitchAsync(string repoPath, string revision, CancellationToken cancellationToken)
+    {
+        // For "git switch" a branch wins over a tag with the same name.
+        if ((await ResolveAsync(repoPath, $"refs/heads/{revision}", cancellationToken).ConfigureAwait(false)
+            ?? await ResolveAsync(repoPath, revision, cancellationToken).ConfigureAwait(false)) is { } commit)
+        {
+            var lost = await new SubmoduleFolderReader(_runner).ReadLostAsync(repoPath, commit, cancellationToken).ConfigureAwait(false);
+            ThrowIfAny(lost.Select(path => path + "/").ToList());
+        }
+    }
+
     public async Task ForMergeAsync(string repoPath, string revision, CancellationToken cancellationToken)
     {
         if (await ResolveAsync(repoPath, revision, cancellationToken).ConfigureAwait(false) is not { } commit)
@@ -2070,12 +2082,17 @@ internal sealed class OverwriteCheck
             throw new InvalidOperationException($"No files were changed. {scan.Refusal}");
         }
 
-        if (scan.Files.Count > 0)
+        ThrowIfAny(scan.Files);
+    }
+
+    private static void ThrowIfAny(IReadOnlyList<string> lost)
+    {
+        if (lost.Count > 0)
         {
-            var more = scan.Files.Count > NamedFiles ? $" and {scan.Files.Count - NamedFiles} more" : string.Empty;
+            var more = lost.Count > NamedFiles ? $" and {lost.Count - NamedFiles} more" : string.Empty;
             throw new InvalidOperationException(
                 "No files were changed. The operation would overwrite files that are not in git: "
-                + $"{string.Join(", ", scan.Files.Take(NamedFiles))}{more}. Move or delete them, then try again.");
+                + $"{string.Join(", ", lost.Take(NamedFiles))}{more}. Move or delete them, then try again.");
         }
     }
 

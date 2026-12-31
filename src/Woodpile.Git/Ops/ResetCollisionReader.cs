@@ -60,9 +60,34 @@ public sealed class ResetCollisionReader
                 var conflicts = paths.Where(item => item.CanConflict).Select(item => item.Path).ToHashSet(StringComparer.Ordinal);
                 var plain = written.Keys.Where(path => !conflicts.Contains(path)).ToList();
                 var sparseUnknown = await RemoveOutsideSparseAsync(repoPath, written, plain, cancellationToken).ConfigureAwait(false);
-                return await FindLostAsync(repoPath, written, [], sparseUnknown, cancellationToken).ConfigureAwait(false);
+                var scan = await FindLostAsync(repoPath, written, [], sparseUnknown, cancellationToken).ConfigureAwait(false);
+                return scan with { Files = await RemoveCleanSubmodulesAsync(repoPath, scan.Files, cancellationToken).ConfigureAwait(false) };
             },
             cancellationToken);
+
+    private async Task<IReadOnlyList<string>> RemoveCleanSubmodulesAsync(
+        string repoPath,
+        IReadOnlyList<string> lost,
+        CancellationToken cancellationToken)
+    {
+        string[] folders = [.. lost.Where(path => path.EndsWith('/')).Select(path => path.TrimEnd('/'))];
+        if (folders.Length == 0)
+        {
+            return lost;
+        }
+
+        var reader = new SubmoduleFolderReader(_runner);
+        var clean = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var path in await new SubmoduleOps(_runner).ReadSubmodulePathsAsync(repoPath, folders, cancellationToken).ConfigureAwait(false))
+        {
+            if (!await reader.HasFilesToLoseAsync(repoPath, path, cancellationToken).ConfigureAwait(false))
+            {
+                clean.Add(path + "/");
+            }
+        }
+
+        return lost.Where(path => !clean.Contains(path)).ToList();
+    }
 
     private async Task<ResetScan> ScanAsync(string repoPath, string commit, CancellationToken cancellationToken)
     {
