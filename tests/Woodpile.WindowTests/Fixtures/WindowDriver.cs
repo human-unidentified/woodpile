@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Win32.SafeHandles;
@@ -88,7 +89,10 @@ public sealed class WindowDriver(MainWindow window)
     private static extern SafeFileHandle OpenWithNoLock(string path, int flags);
 
     public T Find<T>(string name) where T : Control =>
-        Window.FindControl<T>(name) ?? throw new InvalidOperationException($"The window has no {typeof(T).Name} '{name}'.");
+        Window.FindControl<T>(name)
+        // A view inside the window has its own name scope.
+        ?? Window.GetLogicalDescendants().OfType<T>().FirstOrDefault(control => control.Name == name)
+        ?? throw new InvalidOperationException($"The window has no {typeof(T).Name} '{name}'.");
 
     public async Task WaitForStartAsync()
     {
