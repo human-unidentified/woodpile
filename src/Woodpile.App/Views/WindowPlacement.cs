@@ -5,6 +5,19 @@ namespace Woodpile.App.Views;
 
 internal static class WindowPlacement
 {
+    // A large font needs a taller window, but never one that is taller than the screen.
+    public static double MinHeight(Window window, double defaultHeight, double fontScale)
+    {
+        var height = Math.Round(defaultHeight * fontScale);
+        if ((window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary) is { } screen)
+        {
+            var frame = window.FrameSize is { } size ? size.Height - window.ClientSize.Height : 0;
+            height = Math.Min(height, Math.Floor((screen.WorkingArea.Height / screen.Scaling) - frame));
+        }
+
+        return Math.Max(defaultHeight, height);
+    }
+
     public static PixelPoint EnsureVisible(Window window, PixelPoint position, double width, double height)
     {
         var screens = window.Screens;

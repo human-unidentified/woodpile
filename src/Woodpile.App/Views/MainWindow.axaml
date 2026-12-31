@@ -1437,10 +1437,10 @@
                                         <Button Grid.Column="3" Classes="outline" Content="{Binding ActiveTab.SkipOperationText}" Click="OnOperationSkipClick" IsVisible="{Binding ActiveTab.CanSkipOperation}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.SkipOperationTooltip}" />
                                         <Button Grid.Column="4" Classes="primary" Content="{Binding ActiveTab.ContinueOperationText}" Click="OnOperationContinueClick" IsVisible="{Binding ActiveTab.CanFinishOperation}" IsEnabled="{Binding ActiveTab.IsContinueEnabled}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.ContinueToolTip}" ToolTip.ShowOnDisabled="True" />
                                     </Grid>
-                                    <ListBox Classes="plain"
+                                    <ListBox x:Name="ConflictFilesList"
+                                             Classes="plain"
                                              ItemsSource="{Binding ActiveTab.ConflictFiles}"
                                              IsVisible="{Binding ActiveTab.HasConflictRows}"
-                                             MaxHeight="140"
                                              ScrollViewer.AllowAutoHide="False">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ConflictFileItem">
