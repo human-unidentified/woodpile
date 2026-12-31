@@ -42,6 +42,7 @@
                               Grid.Row="2"
                               DataContext="{Binding $parent[views:DiffPane].Display}"
                               Lines="{Binding $parent[views:DiffPane].Lines}"
+                              Images="{Binding $parent[views:DiffPane].Images}"
                               IsCovered="{Binding $parent[views:DiffPane].IsCovered}"
                               Mode="{Binding Mode}"
                               CompactLineHeight="{Binding CompactLineHeight}"

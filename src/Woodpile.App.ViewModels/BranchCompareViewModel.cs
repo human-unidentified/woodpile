@@ -167,6 +167,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
     {
         if (value is null)
         {
+            DiffImages = null;
             LargeDiff.Notice = null;
         }
     }
@@ -271,6 +272,9 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     private string? _diffHiddenNotice;
+
+    [ObservableProperty]
+    private IReadOnlyList<ImageComparison>? _diffImages;
 
     [ObservableProperty]
     private string _diffPlaceholderText = "Loading comparison...";
@@ -997,8 +1001,13 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
             }
 
             var built = FileHistoryDiffBuilder.Build(visibleFiles, exactFiles, singleFile: true);
-            var lines = built.Lines.Count > 0
-                ? built.Lines
+            var picture = _session is not null && visibleFiles.Count == 1
+                ? await ImagePreviewReader.ReadAsync(
+                    _session.Runner, _session.RepoPath, visibleFiles[0], previewSha ?? SelectedSha, workingPath: null,
+                    ImagePreviewReader.MaxBytes, token)
+                : null;
+            var lines = picture is not null && visibleFiles[0].IsBinary ? []
+                : built.Lines.Count > 0 ? built.Lines
                 : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
             if (built.Lines.Count > 0
                 && built.Sources.Any(source => source is not null)
@@ -1029,7 +1038,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                     return;
                 }
 
-                ShowDiff(file.DisplayPath, lines, built.HiddenNotice);
+                ShowDiff(file.DisplayPath, lines, built.HiddenNotice, picture is null ? null : [picture]);
             });
         }
         catch (OperationCanceledException exception)
@@ -1140,7 +1149,11 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
     private void ShowDiffMessage(string header, string message) =>
         ShowDiff(header, [new DiffLine(DiffLineKind.Message, null, null, message)]);
 
-    private void ShowDiff(string header, IReadOnlyList<DiffLine> lines, string? hiddenNotice = null)
+    private void ShowDiff(
+        string header,
+        IReadOnlyList<DiffLine> lines,
+        string? hiddenNotice = null,
+        IReadOnlyList<ImageComparison>? images = null)
     {
         _staleDiff?.Stop();
         _isDiffStale = false;
@@ -1154,6 +1167,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         DiffHeader = header;
         DiffHiddenNotice = hiddenNotice;
         DiffLines = lines;
+        DiffImages = images;
         LargeDiff.Notice = null;
         SetPlaceholder(string.Empty, false);
     }

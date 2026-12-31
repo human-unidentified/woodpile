@@ -39,6 +39,9 @@ public sealed partial class FileHistoryViewModel : ViewModelBase, IDisposable
     private string? _diffHiddenNotice;
 
     [ObservableProperty]
+    private IReadOnlyList<ImageComparison>? _diffImages;
+
+    [ObservableProperty]
     private FileHistoryEntry? _selectedEntry;
 
     /// <summary>The diff can still be the one of an older selection.</summary>

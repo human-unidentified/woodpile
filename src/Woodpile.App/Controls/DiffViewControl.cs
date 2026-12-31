@@ -61,7 +61,14 @@ public sealed class DiffViewControl : Decorator
             nameof(CanGoToNextChange),
             control => control.CanGoToNextChange);
 
+    public static readonly StyledProperty<IReadOnlyList<ImageComparison>?> ImagesProperty =
+        ImageDiffView.ImagesProperty.AddOwner<DiffViewControl>();
+
     private readonly DiffCanvas _canvas;
+    private readonly ImageDiffView _imageView = new();
+    private readonly ScrollViewer _scrollViewer;
+    private readonly RowDefinition _imageRow = new(GridLength.Auto);
+    private readonly RowDefinition _textRow = new(1, GridUnitType.Star);
     private readonly DiffFindBar _findBar;
     private IReadOnlyList<(int Line, int Start, int Length)> _matches = [];
     private int _currentMatch = -1;
@@ -87,7 +94,7 @@ public sealed class DiffViewControl : Decorator
             SetAndRaise(CanGoToPreviousChangeProperty, ref _canGoToPreviousChange, _canvas.CanGoToChange(-1));
             SetAndRaise(CanGoToNextChangeProperty, ref _canGoToNextChange, _canvas.CanGoToChange(1));
         };
-        var scrollViewer = new ScrollViewer
+        _scrollViewer = new ScrollViewer
         {
             Content = _canvas,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -95,16 +102,34 @@ public sealed class DiffViewControl : Decorator
             Background = Brushes.Transparent,
         };
 
-        _canvas.Attach(scrollViewer);
+        _canvas.Attach(_scrollViewer);
         _findBar = new DiffFindBar { IsVisible = false };
         _findBar.TextChanged += (_, _) => UpdateFind();
         _findBar.NavigateRequested += (_, direction) => NavigateFind(direction);
         _findBar.CloseRequested += (_, _) => CloseFind();
-        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        var grid = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), _imageRow, _textRow] };
         grid.Children.Add(_findBar);
-        Grid.SetRow(scrollViewer, 1);
-        grid.Children.Add(scrollViewer);
+        Grid.SetRow(_imageView, 1);
+        grid.Children.Add(_imageView);
+        Grid.SetRow(_scrollViewer, 2);
+        grid.Children.Add(_scrollViewer);
         Child = grid;
+    }
+
+    /// <summary>Pictures of the diff. They take the whole view when there are no lines, else its upper two thirds.</summary>
+    public IReadOnlyList<ImageComparison>? Images
+    {
+        get => GetValue(ImagesProperty);
+        set => SetValue(ImagesProperty, value);
+    }
+
+    private void LayOutImages()
+    {
+        var hasImages = Images is { Count: > 0 };
+        var hasText = !hasImages || Lines is { Count: > 0 };
+        _imageRow.Height = hasImages ? new GridLength(2, GridUnitType.Star) : GridLength.Auto;
+        _textRow.Height = hasText ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        _scrollViewer.IsVisible = hasText;
     }
 
     public void OpenFind()
@@ -294,9 +319,15 @@ public sealed class DiffViewControl : Decorator
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == LinesProperty)
+        if (change.Property == ImagesProperty)
+        {
+            _imageView.Images = Images;
+            LayOutImages();
+        }
+        else if (change.Property == LinesProperty)
         {
             _canvas.Lines = Lines ?? [];
+            LayOutImages();
             if (_findBar.IsVisible)
             {
                 UpdateFind(navigate: false);

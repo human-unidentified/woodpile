@@ -203,6 +203,7 @@ public sealed partial class FileHistoryViewModel
             DiffHeader = PinnedPathMissingMessage;
             DiffHiddenNotice = null;
             DiffLines = [];
+            DiffImages = null;
             return Task.CompletedTask;
         }
 

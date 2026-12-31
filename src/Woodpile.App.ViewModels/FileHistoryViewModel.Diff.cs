@@ -22,6 +22,7 @@ public sealed partial class FileHistoryViewModel
     {
         if (value is null)
         {
+            DiffImages = null;
             LargeDiff.Notice = null;
         }
     }
@@ -219,6 +220,16 @@ public sealed partial class FileHistoryViewModel
                 builtLines = [new DiffLine(DiffLineKind.Context, null, null, singleFile ? "No changes for this file." : "No changes.")];
             }
 
+            var picture = !isFolder && _session is { } repo && visible.Files.Count == 1
+                ? await ImagePreviewReader.ReadAsync(
+                    repo.Runner, repo.RepoPath, visible.Files[0], pin?.Commit.Sha ?? selected[0].Sha, workingPath: null,
+                    ImagePreviewReader.MaxBytes, token)
+                : null;
+            if (picture is not null && visible.Files[0].IsBinary)
+            {
+                builtLines = [];
+            }
+
             await _ui.InvokeAsync(async () =>
             {
                 if (!IsDiffCurrent(contextVersion, diffVersion, pinVersion, token))
@@ -268,7 +279,7 @@ public sealed partial class FileHistoryViewModel
                     return;
                 }
 
-                ShowDiff(header, shown, built.HiddenNotice);
+                ShowDiff(header, shown, built.HiddenNotice, picture is null ? null : [picture]);
                 LargeDiff.Notice = isCut ? LargeDiffState.SomeMessage : null;
             });
         }
@@ -531,7 +542,11 @@ public sealed partial class FileHistoryViewModel
         && (pinVersion == 0
             || (_blamePin is { } pin && pin.Version == pinVersion && IsPinCurrent(pin)));
 
-    private void ShowDiff(string header, IReadOnlyList<DiffLine>? lines, string? hiddenNotice = null)
+    private void ShowDiff(
+        string header,
+        IReadOnlyList<DiffLine>? lines,
+        string? hiddenNotice = null,
+        IReadOnlyList<ImageComparison>? images = null)
     {
         StopStaleTimer();
         IsDiffOutdated = false;
@@ -546,6 +561,7 @@ public sealed partial class FileHistoryViewModel
         DiffHeader = header;
         DiffHiddenNotice = hiddenNotice;
         DiffLines = lines;
+        DiffImages = images;
     }
 
     private void ClearDiffNow(string header)
