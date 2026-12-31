@@ -62,6 +62,19 @@ public sealed class BlameLayoutTests
         Assert.Equal(1, BlameLayout.PreviousGroupStart(model, 1));
     }
 
+    [Theory]
+    [InlineData(1000, true, true)]
+    [InlineData(520, true, false)]
+    [InlineData(410, false, false)]
+    public void Columns_InANarrowView_DropTheDateThenTheName(double width, bool name, bool date)
+    {
+        var columns = BlameColumns.Create(charWidth: 8, gutterWidth: 40, width: width);
+
+        Assert.Equal(name, columns.NameX < columns.AuthorWidth);
+        Assert.Equal(date, columns.DateX < columns.AuthorWidth);
+        Assert.True(width - columns.TextLeft >= 30 * 8);
+    }
+
     [Fact]
     public void PageLines_KeepsOneLineOfContext()
     {
