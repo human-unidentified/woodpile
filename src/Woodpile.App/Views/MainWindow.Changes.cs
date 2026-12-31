@@ -340,7 +340,8 @@ public sealed partial class MainWindow
         return container is not null;
     }
 
-    private async void OnStageHunkRequested(object? sender, HunkItem hunk)
+    // The XAML uses this handler. The analyzer sees that only for EventArgs handlers, so it is not private.
+    internal async void OnStageHunkRequested(object? _, HunkItem hunk)
     {
         await RunUiAsync(async () =>
         {
@@ -534,7 +535,8 @@ public sealed partial class MainWindow
         }, "Discard");
     }
 
-    private async void OnDiscardHunkRequested(object? sender, HunkItem hunk)
+    // Not private for the same reason as OnStageHunkRequested.
+    internal async void OnDiscardHunkRequested(object? _, HunkItem hunk)
     {
         await RunUiAsync(async () =>
         {

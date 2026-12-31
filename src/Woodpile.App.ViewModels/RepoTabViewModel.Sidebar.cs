@@ -166,8 +166,6 @@ public partial class RepoTabViewModel
         }
     }
 
-    private static string FormatChangesCount(int count) => SidebarHints.ChangesCount(count);
-
     private static int CountChangedFiles(IReadOnlyList<FileChange> changes)
     {
         var paths = new HashSet<string>(StringComparer.Ordinal);
