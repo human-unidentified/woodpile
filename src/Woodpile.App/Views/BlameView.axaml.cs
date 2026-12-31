@@ -302,6 +302,7 @@ public partial class BlameView : UserControl
         if (_subscribed is not null)
         {
             _subscribed.ScrollRequested -= OnScrollRequested;
+            _subscribed.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribed.CommitMessageLoaded -= OnCommitMessageLoaded;
             _subscribed.OptimizeRequested -= OnOptimizeRequested;
             _subscribed.FileList.PropertyChanged -= OnFileListPropertyChanged;
@@ -318,10 +319,21 @@ public partial class BlameView : UserControl
 
         BlameControl.MessageProvider = viewModel.GetCommitMessage;
         viewModel.ScrollRequested += OnScrollRequested;
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.CommitMessageLoaded += OnCommitMessageLoaded;
         viewModel.OptimizeRequested += OnOptimizeRequested;
         viewModel.FileList.PropertyChanged += OnFileListPropertyChanged;
         UpdateFileListColumn();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // Another path or a closed page starts at the top. A reload of the same file keeps its place.
+        if (e.PropertyName == nameof(BlameViewModel.Path) ||
+            (e.PropertyName == nameof(BlameViewModel.State) && ViewModel?.State == BlameState.Idle))
+        {
+            BlameControl.ScrollToTop();
+        }
     }
 
     private void OnFileListPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

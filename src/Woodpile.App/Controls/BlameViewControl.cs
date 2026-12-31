@@ -175,6 +175,8 @@ public sealed partial class BlameViewControl : Decorator
         _canvas.RevealColumn(line - 1, characterIndex, length);
     }
 
+    internal void ScrollToTop() => _scrollViewer.Offset = default;
+
     internal double HorizontalOffset => _scrollViewer.Offset.X;
 
     internal double HorizontalExtent => _scrollViewer.Extent.Width;
