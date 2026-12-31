@@ -9,10 +9,18 @@ namespace Woodpile.Git.Ops;
 internal sealed class SubmoduleUpdater
 {
     private readonly GitRunner _runner;
+    private readonly bool _manual;
+    private readonly Action<string>? _onOutput;
 
-    public SubmoduleUpdater(GitRunner runner)
+    /// <param name="manual">
+    /// For the command of the user, which also initializes the submodules ("--init"). The user already confirmed the
+    /// loss of commits that no ref has.
+    /// </param>
+    public SubmoduleUpdater(GitRunner runner, bool manual = false, Action<string>? onOutput = null)
     {
         _runner = runner;
+        _manual = manual;
+        _onOutput = onOutput;
     }
 
     /// <returns>Why some submodules did not move, or null.</returns>
@@ -23,7 +31,7 @@ internal sealed class SubmoduleUpdater
         {
             await UpdateChildrenAsync(repoPath, "", problems, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!_manual || problems.Count > 0)
         {
             problems.Add("stopped");
         }
@@ -34,12 +42,19 @@ internal sealed class SubmoduleUpdater
     /// <param name="parent">A repository that is already on its final commit.</param>
     private async Task UpdateChildrenAsync(string parent, string prefix, List<string> problems, CancellationToken cancellationToken)
     {
-        var tree = await ReadAsync(parent, ["ls-tree", "-r", "-z", "HEAD"], cancellationToken).ConfigureAwait(false);
-        // "160000 commit sha<tab>path"
-        var links = tree.StandardOutput.Split('\0').Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal)).ToList();
+        var index = await ReadAsync(parent, ["ls-files", "--stage", "-z"], cancellationToken).ConfigureAwait(false);
+        // "160000 sha 0<tab>path". git does not update a submodule in a conflict, which has another stage.
+        var links = index.StandardOutput.Split('\0')
+            .Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal) && entry.Contains(" 0\t", StringComparison.Ordinal))
+            .ToList();
         if (links.Count == 0)
         {
             return;
+        }
+
+        if (_manual)
+        {
+            await new SubmoduleOps(_runner).InitAsync(parent, _onOutput, cancellationToken).ConfigureAwait(false);
         }
 
         var names = await ReadUpdatedNamesAsync(parent, cancellationToken).ConfigureAwait(false);
@@ -54,7 +69,7 @@ internal sealed class SubmoduleUpdater
 
             try
             {
-                var target = link[..tab].Split(' ')[2];
+                var target = link.Split(' ')[1];
                 if (await MoveAsync(parent, path, submodule, target, prefix + path, cancellationToken).ConfigureAwait(false) is { } problem)
                 {
                     problems.Add(problem);
@@ -89,7 +104,8 @@ internal sealed class SubmoduleUpdater
             return null;
         }
 
-        if (await new SubmoduleLossReader(_runner).LosesHeadAsync(parent, path, submodule.Name, target, cancellationToken).ConfigureAwait(false))
+        if (!_manual
+            && await new SubmoduleLossReader(_runner).LosesHeadAsync(parent, path, submodule.Name, target, cancellationToken).ConfigureAwait(false))
         {
             return $"{shownPath} is on a commit that no branch or tag has";
         }
@@ -109,24 +125,32 @@ internal sealed class SubmoduleUpdater
                 return $"the remote of {shownPath} does not have commit {target[..7]}";
             }
 
-            if (await UpdateAllOps.ReadCollisionAsync(_runner, folder, target, shownPath + "/", cancellationToken).ConfigureAwait(false) is { } collision)
-            {
-                return collision;
-            }
-
-            // With "rebase" or "merge" git can make an autostash in the submodule.
+            var overwriteCheck = new OverwriteCheck(_runner);
             var stashCheck = new StashLossCheck(_runner);
             if (submodule.Update == "rebase")
             {
                 await stashCheck.ForRebaseAsync(folder, target, pull: false, cancellationToken).ConfigureAwait(false);
+                await overwriteCheck.ForRebaseAsync(folder, target, forkPoint: null, cancellationToken).ConfigureAwait(false);
             }
             else if (submodule.Update == "merge")
             {
                 await stashCheck.ForMergeAsync(folder, target, pull: false, cancellationToken).ConfigureAwait(false);
+                await overwriteCheck.ForMergeAsync(folder, target, cancellationToken).ConfigureAwait(false);
+                await new HiddenEditCheck(_runner).ForMergeAsync(folder, target, cancellationToken).ConfigureAwait(false);
+            }
+            else if (await UpdateAllOps.ReadCollisionAsync(_runner, folder, target, shownPath + "/", cancellationToken).ConfigureAwait(false) is { } collision)
+            {
+                return collision;
             }
         }
 
-        await new SubmoduleOps(_runner).UpdateOneAsync(parent, path, cancellationToken).ConfigureAwait(false);
+        await new SubmoduleOps(_runner).UpdateOneAsync(parent, path, _onOutput, cancellationToken).ConfigureAwait(false);
+        if (_manual)
+        {
+            // A merge that has nothing to do, or an own command, can leave HEAD where it is.
+            return null;
+        }
+
         // With "submodule.<name>.update=merge" the new commit can be another one than the target.
         return await ReadHeadAsync(folder, cancellationToken).ConfigureAwait(false) == head ? $"git did not update {shownPath}" : null;
     }
@@ -162,7 +186,8 @@ internal sealed class SubmoduleUpdater
 
         string[] readUpdates = ["--get-regexp", @"^submodule\..*\.update$"];
         var updates = await ReadConfigAsync(parent, readUpdates, cancellationToken).ConfigureAwait(false);
-        var sharedUpdates = await ReadConfigAsync(parent, ["--blob", "HEAD:.gitmodules", .. readUpdates], cancellationToken).ConfigureAwait(false);
+        string[] shared = File.Exists(Path.Combine(parent, ".gitmodules")) ? ["--file", ".gitmodules"] : ["--blob", "HEAD:.gitmodules"];
+        var sharedUpdates = await ReadConfigAsync(parent, [.. shared, .. readUpdates], cancellationToken).ConfigureAwait(false);
 
         return names
             .Where(item => IsActive(item.Key, item.Value) && UpdateOf(item.Value) != "none")

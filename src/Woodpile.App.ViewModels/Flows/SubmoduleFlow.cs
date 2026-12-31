@@ -18,7 +18,7 @@ public sealed class SubmoduleFlow(OperationRunner operations)
             ProgressTitle.For("Updating submodules"),
             async token => CreateQuestion(await submoduleOps.ReadLostHeadsAsync(tab.RepoPath, token)),
             "Nothing was updated. A submodule moved to another commit that no branch or tag has. Update again to see it.",
-            (output, token) => submoduleOps.UpdateAsync(tab.RepoPath, output, token));
+            (output, token) => submoduleOps.UpdateCheckedAsync(tab.RepoPath, output, token));
     }
 
     private static ConfirmRequest? CreateQuestion(IReadOnlyList<SubmoduleHead> lost) => lost.Count == 0 ? null : new(

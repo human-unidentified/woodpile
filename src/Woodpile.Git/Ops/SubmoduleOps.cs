@@ -5,6 +5,10 @@ namespace Woodpile.Git.Ops;
 
 public sealed class SubmoduleOps
 {
+    // In literal pathspec mode git finds no match for the patterns of "submodule.active".
+    private static readonly GitOptions NoLiteralPathspecs =
+        new() { AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" } };
+
     private readonly GitRunner _runner;
 
     public SubmoduleOps(GitRunner runner)
@@ -16,6 +20,19 @@ public sealed class SubmoduleOps
     public Task<IReadOnlyList<SubmoduleHead>> ReadLostHeadsAsync(string repoPath, CancellationToken cancellationToken = default) =>
         new SubmoduleLossReader(_runner).ReadLostHeadsAsync(repoPath, cancellationToken);
 
+    /// <summary>
+    /// Initializes and updates the submodules one by one. A submodule whose files the update would lose stays as it is,
+    /// and the error at the end names it. Ask about the commits of <see cref="ReadLostHeadsAsync"/> before this call.
+    /// </summary>
+    public async Task UpdateCheckedAsync(string repoPath, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        if (await new SubmoduleUpdater(_runner, manual: true, onOutput).UpdateAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } problems)
+        {
+            throw new InvalidOperationException($"Some submodules were not updated: {problems}");
+        }
+    }
+
+    /// <summary>For a new worktree, where the submodules have nothing to lose.</summary>
     public async Task UpdateAsync(
         string repoPath,
         Action<string>? onOutput = null,
@@ -28,15 +45,23 @@ public sealed class SubmoduleOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    internal Task InitAsync(string repoPath, Action<string>? onOutput, CancellationToken cancellationToken) =>
+        _runner.RunAsync(
+            repoPath,
+            ["submodule", "init"],
+            NoLiteralPathspecs,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput);
+
     /// <summary>Updates one submodule without its nested submodules.</summary>
-    public Task UpdateOneAsync(string repoPath, string path, CancellationToken cancellationToken = default) =>
+    internal Task UpdateOneAsync(string repoPath, string path, Action<string>? onOutput, CancellationToken cancellationToken) =>
         _runner.RunAsync(
             repoPath,
             // "submodule.recurse" also moves the nested submodules, before their own checks.
             ["-c", "submodule.recurse=false", "submodule", "update", "--", $":(literal){path}"],
-            // In literal pathspec mode git finds no match for the patterns of "submodule.active".
-            new GitOptions { AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" } },
-            cancellationToken: cancellationToken);
+            NoLiteralPathspecs,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput);
 
     public async Task<bool> IsSubmoduleAsync(
         string repoPath,
