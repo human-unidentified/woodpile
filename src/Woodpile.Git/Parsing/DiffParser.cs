@@ -155,14 +155,65 @@ public sealed class DiffParser
                 throw new InvalidOperationException($"Git could not compare the files.\n{result.StandardError}");
             }
 
-            return Parse(result.StandardOutput, whitespace);
+            return await AddOldTextAsync(Parse(result.StandardOutput, whitespace)).ConfigureAwait(false);
         }
 
         // Only the size of one file is limited: these reads had no other limit before.
         using var budget = new PatchReadBudget(long.MaxValue, int.MaxValue, TimeSpan.FromDays(1), maxFileBytes);
         var patch = await _runner.ReadPatchAsync(repoPath, arguments, budget, normalExitCode, cancellationToken)
             .ConfigureAwait(false);
-        return MarkLargeFile(Parse(TextEncodings.Utf8NoBom.GetString(patch.Output), whitespace), patch.EndsInLargeFile);
+        var files = MarkLargeFile(Parse(TextEncodings.Utf8NoBom.GetString(patch.Output), whitespace), patch.EndsInLargeFile);
+        return await AddOldTextAsync(files).ConfigureAwait(false);
+
+        async Task<IReadOnlyList<DiffFile>> AddOldTextAsync(IReadOnlyList<DiffFile> visible) =>
+            NeedsOldText(visible, whitespace)
+                ? WithOldText(visible, await ReadFilesAsync(
+                    repoPath, WithoutIgnoreAll(arguments), DiffWhitespace.Exact, maxFileBytes, cancellationToken, normalExitCode).ConfigureAwait(false))
+                : visible;
+    }
+
+    private static bool NeedsOldText(IReadOnlyList<DiffFile> files, DiffWhitespace whitespace) =>
+        whitespace == DiffWhitespace.IgnoreAll
+        && files.Any(file => file.Hunks.Any(hunk => hunk.Lines.Any(line => line.Kind == DiffLineKind.Context)));
+
+    private static IReadOnlyList<string> WithoutIgnoreAll(IReadOnlyList<string> arguments)
+    {
+        var exact = arguments.ToList();
+        // The first one is the option: a path of the same name comes after it.
+        exact.Remove("-w");
+        return exact;
+    }
+
+    // With "-w" git takes the context lines from the new file. The exact diff has the old text of each one that differs.
+    private static IReadOnlyList<DiffFile> WithOldText(IReadOnlyList<DiffFile> visible, IReadOnlyList<DiffFile> exact)
+    {
+        var oldTexts = new Dictionary<(string Path, int Number), string>();
+        foreach (var file in exact)
+        {
+            foreach (var line in file.Hunks.SelectMany(hunk => hunk.Lines))
+            {
+                if (line.OldNo is { } number)
+                {
+                    oldTexts.TryAdd((file.OldPath, number), line.Text);
+                }
+            }
+        }
+
+        DiffLine Restore(string path, DiffLine line) =>
+            line.Kind == DiffLineKind.Context
+            && line.OldNo is { } number
+            && oldTexts.TryGetValue((path, number), out var old)
+            && old != line.Text
+                ? line with { OldText = old }
+                : line;
+
+        return
+        [
+            .. visible.Select(file => file with
+            {
+                Hunks = [.. file.Hunks.Select(hunk => hunk with { Lines = [.. hunk.Lines.Select(line => Restore(file.OldPath, line))] })],
+            }),
+        ];
     }
 
     private static IReadOnlyList<DiffFile> MarkLargeFile(IReadOnlyList<DiffFile> files, bool endsInLargeFile) =>
@@ -392,6 +443,16 @@ public sealed class DiffParser
             var text = TextEncodings.Utf8NoBom.GetString(patch.Output);
             var files = MarkLargeFile(ParseBounded(text, whitespace, budget, cancellationToken), patch.EndsInLargeFile);
             cancellationToken.ThrowIfCancellationRequested();
+            if (NeedsOldText(files, whitespace))
+            {
+                // Its own budget: the read of the old text must not use up the limit of the caller.
+                using var exactBudget = new PatchReadBudget(budget.MaxOutputBytes, budget.MaxLineBytes, maxFileBytes: budget.MaxFileBytes);
+                var exact = await ReadBoundedAsync(
+                    repoPath, WithoutIgnoreAll(arguments), exactBudget, DiffWhitespace.Exact, cancellationToken).ConfigureAwait(false);
+                // Over a limit there is no old text: the diff itself still shows.
+                files = WithOldText(files, exact.Files);
+            }
+
             return budget.IsTimedOut
                 ? new BoundedDiffResult(BoundedDiffStatus.TimedOut, [])
                 : new BoundedDiffResult(BoundedDiffStatus.Complete, files);
