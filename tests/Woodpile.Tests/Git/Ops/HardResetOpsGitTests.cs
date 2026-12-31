@@ -404,6 +404,59 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditsInASubmodule_AreNamedOnlyWhenTheResetDiscardsThem(bool recurse)
+    {
+        AddSubmodule();
+        _repo.Run("config", "submodule.recurse", recurse ? "true" : "false");
+        _repo.WriteFile("sub/inner.txt", Mine);
+
+        var lost = await _operations.ReadLostChangesAsync("HEAD");
+        await _operations.ResetAsync("HEAD", []);
+
+        Assert.Equal(recurse ? ["sub"] : [], lost.Select(change => change.Path));
+        Assert.Equal(recurse ? "one\n" : Mine, Read("sub/inner.txt").ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task SubmoduleWhereTheCommitHasAFile_IsNamed()
+    {
+        _repo.WriteFile("sub", "old\n");
+        _repo.Commit("File");
+        var commit = Sha("HEAD");
+        _repo.Run("rm", "--quiet", "sub");
+        _repo.Run("commit", "--quiet", "-m", "Remove");
+        AddSubmodule();
+        _repo.WriteFile("sub/inner.txt", Mine);
+
+        var lost = await _operations.ReadLostChangesAsync(commit);
+
+        Assert.Equal(["sub"], lost.Select(change => change.Path));
+    }
+
+    [Fact]
+    public async Task FileInThePlaceOfASubmodule_IsNamed()
+    {
+        AddSubmodule();
+        TestDirectory.Delete(FullPath("sub"));
+        _repo.WriteFile("sub", Mine);
+
+        var lost = await _operations.ReadLostChangesAsync("HEAD");
+
+        Assert.Equal(["sub"], lost.Select(change => change.Path));
+    }
+
+    private void AddSubmodule()
+    {
+        using var library = new TempRepo();
+        library.WriteFile("inner.txt", "one\n");
+        library.Commit("Library");
+        _repo.Run("-c", "protocol.file.allow=always", "submodule", "add", "--quiet", library.RepoPath, "sub");
+        _repo.Run("commit", "--quiet", "-m", "Add submodule");
+    }
+
     /// <summary>Adds the files in a new commit, then goes back to the commit before it.</summary>
     private string CommitAndGoBack(string path, string? second = null, string? remove = null)
     {

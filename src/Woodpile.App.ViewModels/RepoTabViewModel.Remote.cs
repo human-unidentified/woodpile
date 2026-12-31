@@ -226,6 +226,9 @@ public partial class RepoTabViewModel
 
     public Task<ResetScan> ScanHardResetAsync(string sha) => new HardResetOps(Session, _platformShell).ScanAsync(sha);
 
+    public Task<IReadOnlyList<FileChange>> ReadHardResetChangesAsync(string sha) =>
+        new HardResetOps(Session, _platformShell).ReadLostChangesAsync(sha);
+
     /// <param name="untracked">The untracked files that the question showed.</param>
     public async Task<string?> ResetHardAsync(string sha, IReadOnlyList<string> untracked, CancellationToken cancellationToken = default) =>
         _lossError = await ExecuteAndRefreshAsync(
