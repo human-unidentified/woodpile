@@ -30,6 +30,7 @@ public sealed class MergeOps
     {
         await new OverwriteCheck(_runner).ForMergeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
         await new StashLossCheck(_runner).ForMergeAsync(repoPath, branchName, pull: false, cancellationToken).ConfigureAwait(false);
+        await new HiddenEditCheck(_runner).ForMergeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
         // A squash merge writes no merge commit, so it runs as configured.
         var encoding = mode == MergeMode.Squash
             ? []

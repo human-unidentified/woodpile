@@ -740,6 +740,11 @@ public sealed class RewriteOps
                 $"{submodule} is a submodule and the backup has a file there. Move the folder out of the repository, then try again.");
         }
 
+        if (await new HiddenEditCheck(_runner).ReadResetRefusalAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } hidden)
+        {
+            return RestoreScan.Refused(hidden);
+        }
+
         var scan = await ScanLostByResetAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
         return !stashLocalChanges
             && scan.Files.Sum(path => path.Length + 22) > MaxPathStashLength
