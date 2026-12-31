@@ -10,6 +10,7 @@ using Woodpile.App.ViewModels.Syntax;
 using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -312,7 +313,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
         var host = new ControlledHost();
         var observed = new List<Task>();
         var dispatcher = new AvaloniaUiDispatcher();
-        var syntax = new SyntaxService(dispatcher, SyntaxLoader.Create(_ => { }), _ => { });
+        var syntax = new SyntaxService(dispatcher, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var dependencies = new RepoBrowserDependencies(dispatcher, syntax, new DiffDisplayViewModel());
         var model = new RepoBrowserViewModel(
             session,

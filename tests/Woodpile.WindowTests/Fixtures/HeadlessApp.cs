@@ -6,10 +6,12 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.App.Views;
 using Woodpile.Git.Search;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.WindowTests.Fixtures;
@@ -82,6 +84,25 @@ public sealed class HeadlessApp : IDisposable
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pathIndexCoordinator")]
     private static extern ref PathIndexBuildCoordinator PathIndexOf(MainWindowViewModel viewModel);
 
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_syntax")]
+    private static extern ref SyntaxService SyntaxOf(MainWindowViewModel viewModel);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_ui")]
+    private static extern ref IUiDispatcher UiOf(MainWindowViewModel viewModel);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "WarnSyntax")]
+    private static extern void WarnSyntax(MainWindowViewModel viewModel, string message);
+
+    // The app stops the colors of a file when one line takes 50 ms. A busy machine takes that long for any line.
+    private static void RemoveSyntaxTimeLimit(MainWindowViewModel viewModel)
+    {
+        void Warn(string message) => WarnSyntax(viewModel, message);
+
+        var syntax = new SyntaxService(UiOf(viewModel), HighlightFixture.CreateLoader(Warn), Warn);
+        syntax.Use(viewModel.Syntax);
+        SyntaxOf(viewModel) = syntax;
+    }
+
     private static void RunApp(Func<WindowDriver, Task> test, FakeBin bin)
     {
         if (Application.Current?.ApplicationLifetime is not ClassicDesktopStyleApplicationLifetime desktop)
@@ -109,6 +130,7 @@ public sealed class HeadlessApp : IDisposable
             ShellOf(driver.Window) = bin;
             // The app builds the file list below normal priority, so a busy machine can hold it back for a long time.
             PathIndexOf(driver.ViewModel) = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
+            RemoveSyntaxTimeLimit(driver.ViewModel);
             try
             {
                 await driver.WaitForStartAsync();
