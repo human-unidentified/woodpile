@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Commit checks the staged changes and warns about `.env` files, private keys, certificates, common access tokens, passwords in code and files over 10 MB; you can cancel, commit anyway, or turn off the warning for one item in that repository.
 - Discarding edits in tracked files keeps a backup in Actions > Backups that can be restored after confirmation.
 - Update all branches (Ctrl+Shift+U, the Pull arrow or the Local branches menu) fetches and moves every local branch to its upstream without switching branches, skips branches with own commits, and asks before it resets a branch to a rebased upstream.
 - Pull without rebase warns when the upstream of the current branch looks rewritten (after a force push). It offers a rebase with a backup ref and lists the commits that the rebase removes.

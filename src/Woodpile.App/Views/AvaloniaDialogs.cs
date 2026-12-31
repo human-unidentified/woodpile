@@ -90,6 +90,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         new CommitMessageDialog(request).ShowDialog<string?>(Owner);
 
+    public Task<CommitGuardDialogResult?> ShowCommitGuardAsync(CommitGuardDialogRequest request) =>
+        new CommitGuardDialog(request).ShowDialog<CommitGuardDialogResult?>(Owner);
+
     public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
         new DiffPreviewDialog(request.Title, request.Header, request.Lines).ShowDialog(Owner);
 

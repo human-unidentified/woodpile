@@ -46,6 +46,9 @@ public interface IDialogs
     /// <returns>Null when the user cancels.</returns>
     Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request);
 
+    /// <returns>Null when the user cancels, so nothing is committed.</returns>
+    Task<CommitGuardDialogResult?> ShowCommitGuardAsync(CommitGuardDialogRequest request);
+
     Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request);
 
     /// <returns>The SHA of the commit that the user chose, or null when the dialog is closed.</returns>

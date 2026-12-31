@@ -79,6 +79,11 @@ public sealed class Settings
 
         public List<string> RecentCommitMessages { get; set; } = [];
 
+        public const int MaxAllowedGuardFingerprints = 500;
+
+        // Hashes of the items that the check before a commit does not show again.
+        public List<string> AllowedGuardFingerprints { get; set; } = [];
+
         public Dictionary<string, string> CommitDrafts { get; set; } = new();
 
         public Dictionary<string, AmendDraftSettings> AmendDrafts { get; set; } = new();
@@ -94,10 +99,17 @@ public sealed class Settings
             && !HealthSuggestionDismissed
             && HistoryGraphWidth <= 0
             && RecentCommitMessages is not { Count: > 0 }
+            && AllowedGuardFingerprints is not { Count: > 0 }
             && CommitDrafts is not { Count: > 0 }
             && AmendDrafts is not { Count: > 0 }
             && SidebarFolders is not { IsEmpty: false }
             && ExtensionData is not { Count: > 0 };
+
+        public void AllowGuardFingerprint(string fingerprint) =>
+            AllowedGuardFingerprints = [.. (AllowedGuardFingerprints ?? [])
+                .Where(item => item != fingerprint)
+                .TakeLast(MaxAllowedGuardFingerprints - 1),
+                fingerprint];
 
         public void RememberCommitMessage(string message)
         {

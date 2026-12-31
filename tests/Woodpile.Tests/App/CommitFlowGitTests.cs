@@ -1,4 +1,6 @@
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -86,6 +88,101 @@ public sealed class CommitFlowGitTests : IDisposable
         Assert.Equal("Add a file", Log(_repo.RepoPath, "HEAD"));
         Assert.Equal("Commit failed", _tab.Progress.Title);
     });
+
+    [Fact]
+    public Task CancelledCheck_CommitsNothingAndSavesNothing() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _repo.Run("remote", "add", "origin", _remotePath);
+        _repo.Run("push", "--quiet", "-u", "origin", "main");
+        await StageAsync(".env", "A=1");
+        _main.PushAfterCommit = true;
+        _main.PersistPreferences();
+        var settings = File.ReadAllText(_store.SettingsPath);
+        _dialogs.Answer(null);
+
+        await _main.Commits.RunAsync(_tab);
+
+        Assert.Equal(".env", Assert.Single(Report(0).Findings).Path);
+        Assert.Equal("Add a file", Log(_repo.RepoPath, "HEAD"));
+        Assert.Equal("Add a file", Log(_remotePath, "main"));
+        Assert.Equal("A  .env", _repo.Run("status", "--porcelain").StandardOutput.Trim());
+        Assert.Equal("Change", _tab.CommitMessage);
+        Assert.Equal(settings, File.ReadAllText(_store.SettingsPath));
+        Assert.False(_tab.Progress.IsRunning);
+    });
+
+    [Fact]
+    public Task CommitAnyway_CommitsAndRemembersNothing() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await StageAsync(".env", "A=1");
+        _dialogs.Answer(new CommitGuardDialogResult(Allow: null));
+
+        await _main.Commits.RunAsync(_tab);
+
+        Assert.Equal("Change", Log(_repo.RepoPath, "HEAD"));
+        Assert.Single(_dialogs.Shown);
+        Assert.Empty(_main.GetRepositorySettings(_tab.RepoPath).AllowedGuardFingerprints);
+    });
+
+    [Fact]
+    public Task StagedChangeWhileTheDialogIsOpen_IsCheckedAgain() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await StageAsync(".env", "A=1");
+        _dialogs.Answer(new CommitGuardDialogResult(Allow: null), () =>
+        {
+            _repo.WriteFile(".env.local", "B=2");
+            _repo.Run("add", "-A");
+        });
+        _dialogs.Answer(null);
+
+        await _main.Commits.RunAsync(_tab);
+
+        Assert.Equal(2, Report(1).Findings.Count);
+        Assert.Equal("Add a file", Log(_repo.RepoPath, "HEAD"));
+    });
+
+    [Fact]
+    public Task DoNotWarnAgain_ShowsTheRestAndThenCommits() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await StageAsync(".env", "A=1");
+        await StageAsync(".env.local", "B=2");
+        _dialogs.Answer(null);
+
+        await _main.Commits.RunAsync(_tab);
+
+        var findings = Report(0).Findings;
+        _dialogs.Answer(new CommitGuardDialogResult(findings[0]));
+        _dialogs.Answer(new CommitGuardDialogResult(findings[1]));
+
+        await _main.Commits.RunAsync(_tab);
+
+        Assert.Equal(".env.local", Assert.Single(Report(2).Findings).Path);
+        Assert.Equal("Change", Log(_repo.RepoPath, "HEAD"));
+        var saved = Assert.Single(_store.Load().Repositories.Values).AllowedGuardFingerprints;
+        Assert.Equal(findings.Select(finding => finding.Fingerprint), saved);
+    });
+
+    [Fact]
+    public Task FailedCheck_AsksAndCanStillCommit() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await StageAsync("a.txt", "second");
+        // A MERGE_HEAD with no commit stops the check. The user removes it and commits with no check.
+        var mergeHead = Path.Combine(_repo.RepoPath, ".git", "MERGE_HEAD");
+        File.WriteAllText(mergeHead, new string('1', 40) + "\n");
+        _dialogs.Answer(new CommitGuardDialogResult(Allow: null), () => File.Delete(mergeHead));
+
+        await _main.Commits.RunAsync(_tab);
+
+        Assert.Null(Report(0).Staged);
+        Assert.Equal("Change", Log(_repo.RepoPath, "HEAD"));
+    });
+
+    private CommitGuardReport Report(int index) => Assert.IsType<CommitGuardDialogRequest>(_dialogs.Shown[index]).Report;
 
     private async Task OpenAsync()
     {
