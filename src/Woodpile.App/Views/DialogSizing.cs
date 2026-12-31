@@ -7,6 +7,9 @@ public sealed record DialogSizing(
     double? MinHeight,
     DialogResize Resize)
 {
+    /// <summary>Only a window with <see cref="DialogResize.Both"/> keeps its size for the next time.</summary>
+    public bool RemembersSize { get; init; } = true;
+
     public static DialogSizing Fixed(double width) => new(width, null, width, null, DialogResize.Fixed);
 
     public static DialogSizing WidthOnly(double width) => new(width, null, width, null, DialogResize.Width);

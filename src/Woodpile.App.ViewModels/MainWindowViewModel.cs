@@ -1322,6 +1322,27 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    public Settings.WindowSettings? DialogSize(string kind) =>
+        _loadedSettings?.DialogWindows.GetValueOrDefault(kind);
+
+    public void SaveDialogSize(string kind, double width, double height, bool maximized)
+    {
+        if (_loadedSettings is not { } settings)
+        {
+            return;
+        }
+
+        var window = settings.DialogWindows.GetValueOrDefault(kind) ?? new();
+        window.Width = width;
+        window.Height = height;
+        window.Maximized = maximized;
+        settings.DialogWindows[kind] = window;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
     public void SaveBrowserHistoryFirstParent(bool value)
     {
         _browserHistoryFirstParent = value;

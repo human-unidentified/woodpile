@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -8,7 +9,9 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -31,12 +34,17 @@ public abstract class DialogBase : Window
     private Control? _initialFocus;
     private bool _selectAllOnFocus;
     private bool _fitHeightOnOpen;
+    private readonly bool _remembersSize;
+    private double? _savedHeight;
+    private Size _openSize;
+    private Size _normalSize;
 
     protected DialogBase(string title, DialogSizing sizing, string? context = null)
     {
         Title = title;
         Classes.Add("dialog");
         ApplySizing(sizing);
+        _remembersSize = sizing.Resize == DialogResize.Both && sizing.RemembersSize;
 
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
@@ -158,6 +166,68 @@ public abstract class DialogBase : Window
         }
     }
 
+    // MainWindow is the one owner of the settings file, also for a dialog of another window.
+    private static MainWindowViewModel? Preferences =>
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.DataContext
+            as MainWindowViewModel;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        // Show sets IsVisible before it reads the size and centers the window. A derived constructor is done by then.
+        if (_remembersSize && change.Property == IsVisibleProperty && change.GetNewValue<bool>())
+        {
+            ApplySavedSize();
+        }
+    }
+
+    private void ApplySavedSize()
+    {
+        if (Preferences?.DialogSize(GetType().Name) is not { Width: { } width, Height: { } height } saved)
+        {
+            return;
+        }
+
+        var size = WindowPlacement.FitSize(this, new Size(width, height), new Size(MinWidth, MinHeight));
+        Width = size.Width;
+        // With no minimum height, the content height at the first layout is the minimum. It must come first.
+        if (MinHeight > 0)
+        {
+            SizeToContent = SizeToContent.Manual;
+            Height = size.Height;
+        }
+        else
+        {
+            _savedHeight = size.Height;
+        }
+
+        if (saved.Maximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    protected override void OnResized(WindowResizedEventArgs e)
+    {
+        base.OnResized(e);
+        if (WindowState == WindowState.Normal)
+        {
+            _normalSize = e.ClientSize;
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        // A size that the user did not change is not saved, so a smaller screen does not replace the saved one.
+        if (_remembersSize && _openSize != default && (maximized || _normalSize != _openSize))
+        {
+            Preferences?.SaveDialogSize(GetType().Name, _normalSize.Width, _normalSize.Height, maximized);
+        }
+
+        base.OnClosed(e);
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
@@ -172,6 +242,16 @@ public abstract class DialogBase : Window
                 MinHeight = startHeight;
             }
         }
+
+        var openHeight = double.IsNaN(Height) ? ClientSize.Height : Height;
+        if (_savedHeight is { } savedHeight)
+        {
+            openHeight = Math.Max(MinHeight, savedHeight);
+            // A second change of the height during Show is lost, so it waits.
+            Dispatcher.UIThread.Post(() => Height = openHeight, DispatcherPriority.Loaded);
+        }
+
+        _openSize = _normalSize = new Size(ClientSize.Width, openHeight);
 
         if (_initialFocus is { } target)
         {

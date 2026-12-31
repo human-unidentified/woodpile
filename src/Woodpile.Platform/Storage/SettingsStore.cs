@@ -121,6 +121,16 @@ public sealed class SettingsStore
         settings.General.TerminalCommand ??= string.Empty;
         settings.Window ??= new();
         settings.BrowserWindow ??= new();
+        settings.DialogWindows ??= new();
+        var emptyKinds = settings.DialogWindows
+            .Where(entry => entry.Value is null)
+            .Select(entry => entry.Key)
+            .ToList();
+        foreach (var kind in emptyKinds)
+        {
+            settings.DialogWindows.Remove(kind);
+        }
+
         settings.Layout ??= new();
         settings.Layout.HistoryColumns ??= new();
         settings.Sidebar ??= new();
