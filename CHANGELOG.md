@@ -29,6 +29,7 @@
 - Delete worktree works with a submodule whose .git file points nowhere, refuses a folder that holds something else than the worktree with a clear text, and keeps a folder that came back while the question was open.
 - A worktree that is removed and created again at the same path no longer shows the status of the old one.
 - An error of Reset hard is shown when you close the tab or the window while the reset still runs.
+- The Reset hard question no longer lists a submodule with local edits when git keeps them.
 
 ## [0.5.1] - 2026-12-30
 

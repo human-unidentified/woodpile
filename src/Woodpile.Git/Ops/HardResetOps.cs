@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 
@@ -18,6 +19,45 @@ public sealed class HardResetOps
     /// <summary>What a hard reset to <paramref name="commit"/> destroys. Changes nothing.</summary>
     public Task<ResetScan> ScanAsync(string commit, CancellationToken cancellationToken = default) =>
         new ResetCollisionReader(_session.Runner).ReadAsync(_session.RepoPath, commit, cancellationToken);
+
+    /// <summary>The changes of the status that a hard reset to <paramref name="commit"/> discards.</summary>
+    public async Task<IReadOnlyList<FileChange>> ReadLostChangesAsync(string commit, CancellationToken cancellationToken = default)
+    {
+        var changes = (await _session.ReadStatusAsync(cancellationToken: cancellationToken).ConfigureAwait(false)).Changes;
+        var submodules = changes
+            .Where(change => change.IsSubmodule && Directory.Exists(Path.Combine(_session.RepoPath, change.Path)))
+            .Select(change => change.Path)
+            .ToHashSet(StringComparer.Ordinal);
+        if (submodules.Count == 0)
+        {
+            return changes;
+        }
+
+        var recurse = await _session.Runner.RunAsync(
+            _session.RepoPath,
+            ["config", "--type=bool", "--default=false", "--get", "submodule.recurse"],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (recurse.StandardOutput.Trim() == "true")
+        {
+            return changes;
+        }
+
+        // git keeps the folder of a submodule, unless the commit has a file at its path.
+        var entries = await _session.Runner.RunAsync(
+            _session.RepoPath,
+            ["ls-tree", "-z", commit, "--", .. submodules],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        foreach (var entry in entries.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split('\t', 2);
+            if (parts[0].Split(' ')[1] == "blob")
+            {
+                submodules.Remove(parts[1]);
+            }
+        }
+
+        return changes.Where(change => !submodules.Contains(change.Path)).ToList();
+    }
 
     /// <param name="confirmed">The files of the scan that the question showed. With other files now, nothing changes.</param>
     public async Task ResetAsync(string commit, IReadOnlyList<string> confirmed, CancellationToken cancellationToken = default)

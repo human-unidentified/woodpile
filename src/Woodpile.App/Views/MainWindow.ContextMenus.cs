@@ -757,7 +757,7 @@ public sealed partial class MainWindow
             ? ResetQuestion.Move(tab.BranchName, displayName, detail, branchPushed)
             : ResetQuestion.Hard(
                 shortName,
-                (await tab.Session.ReadStatusAsync()).Changes,
+                await tab.ReadHardResetChangesAsync(targetRev),
                 scan,
                 PlatformShell.TrashName,
                 branchPushed);
