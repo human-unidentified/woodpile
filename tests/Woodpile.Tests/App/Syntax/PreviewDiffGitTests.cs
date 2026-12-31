@@ -41,7 +41,7 @@ public sealed class PreviewDiffGitTests : IDisposable
         using var tab = await OpenAsync();
         var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, "stash@{0}");
 
-        var lines = tab.PreviewDiff(files, "No changes.");
+        var lines = tab.PreviewDiff(files, "No changes.").Lines;
         await LoadAsync(lines, last: 1);
 
         AssertComment(lines, DiffLineKind.Added, "int value = 2;", expected: true);
@@ -50,7 +50,7 @@ public sealed class PreviewDiffGitTests : IDisposable
         Assert.Equal(3, _counts.Parses);
         var calls = GitCalls;
 
-        var again = tab.PreviewDiff(files, "No changes.");
+        var again = tab.PreviewDiff(files, "No changes.").Lines;
         await LoadAsync(again, last: 1);
 
         AssertComment(again, DiffLineKind.Added, "int value = 2;", expected: true);
@@ -70,7 +70,7 @@ public sealed class PreviewDiffGitTests : IDisposable
         // Three dots, as "Compare with" does: the old side is the merge base, not the tip of main.
         var threeDot = tab.PreviewDiff(
             await new WorktreeOps(tab.Session.Runner).ReadBranchDiffAsync(tab.RepoPath, "main", "feature"),
-            "No differences.");
+            "No differences.").Lines;
         await LoadAsync(threeDot, last: 0);
 
         AssertComment(threeDot, DiffLineKind.Removed, "int value = 1;", expected: false);
@@ -79,7 +79,7 @@ public sealed class PreviewDiffGitTests : IDisposable
         // Two dots, as the compare of two commits does: the old side is the tip of main.
         var twoDot = tab.PreviewDiff(
             await tab.Session.ReadComparisonDiffAsync("main", "feature", "a.cs", oldPath: null, cancellationToken: CancellationToken.None),
-            "No differences.");
+            "No differences.").Lines;
         await LoadAsync(twoDot, last: 0);
 
         AssertComment(twoDot, DiffLineKind.Removed, "int value = 1;", expected: true);

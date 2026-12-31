@@ -54,6 +54,8 @@ public interface IDialogs
 
     Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request);
 
+    Task ShowDiffWindowAsync(DiffWindowDialogRequest request);
+
     /// <returns>The SHA of the commit that the user chose, or null when the dialog is closed.</returns>
     Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request);
 

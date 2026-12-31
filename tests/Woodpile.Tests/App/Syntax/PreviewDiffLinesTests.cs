@@ -25,7 +25,7 @@ public sealed class PreviewDiffLinesTests
     [Fact]
     public void EachFile_HasAHeaderAndItsSource()
     {
-        var (lines, files) = PreviewDiffLines.Build(DiffParser.Parse(Patch), "Nothing.", nameOneFile: true);
+        var (lines, files, _) = PreviewDiffLines.Build(DiffParser.Parse(Patch), "Nothing.", nameOneFile: true);
 
         Assert.Equal(
             ["gone.cs", "old name.cs -> new name.cs", "logo.png"],
@@ -45,7 +45,7 @@ public sealed class PreviewDiffLinesTests
     {
         var parsed = DiffParser.Parse(Patch).Take(1).ToArray();
 
-        var (lines, _) = PreviewDiffLines.Build(parsed, "Nothing.", nameOneFile);
+        var (lines, _, _) = PreviewDiffLines.Build(parsed, "Nothing.", nameOneFile);
 
         Assert.Equal(headers, lines.Count(line => line.Kind == DiffLineKind.FileHeader));
     }
@@ -53,7 +53,7 @@ public sealed class PreviewDiffLinesTests
     [Fact]
     public void NoFiles_GiveOneLineOfText()
     {
-        var (lines, files) = PreviewDiffLines.Build([], "Nothing.", nameOneFile: true);
+        var (lines, files, _) = PreviewDiffLines.Build([], "Nothing.", nameOneFile: true);
 
         Assert.Equal("Nothing.", Assert.Single(lines).Text);
         Assert.Empty(files);
