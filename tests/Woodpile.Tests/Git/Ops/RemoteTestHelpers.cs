@@ -29,6 +29,17 @@ internal static class RemoteTestHelpers
         }
     }
 
+    public static void RejectPushes(string barePath)
+    {
+        var hook = Path.Combine(barePath, "hooks", "pre-receive");
+        Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
+        File.WriteAllText(hook, "#!/bin/sh\nexit 1\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     public static string CreateBareRemote()
     {
         var path = Directory.CreateTempSubdirectory("woodpile-remote-").FullName;

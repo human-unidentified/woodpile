@@ -12,6 +12,7 @@ namespace Woodpile.Tests.App;
 public sealed class TagFlowGitTests : IDisposable
 {
     private const string Remote = "origin";
+    private const string NotTheSameError = "The tag 'v1' on origin is not the same as your local tag, or it is not there. Woodpile did not delete it. Your local tag is kept. Fetch with all tags first, then check the tag. To delete only the local tag, clear 'Also delete on origin'.";
 
     private readonly TempRepo _repo = new();
     private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-tag-").FullName;
@@ -217,12 +218,40 @@ public sealed class TagFlowGitTests : IDisposable
         await _main.Tags.DeleteAsync(_tab, "v1", Remote);
 
         Assert.Equal(movedOnRemote, RemoteRefs().Contains("refs/tags/v1"));
-        Assert.DoesNotContain("v1", _repo.Run("tag", "--list").StandardOutput);
-        Assert.Equal(
-            movedOnRemote
-                ? "The tag 'v1' on origin is not the same as your local tag, or it is not there. Woodpile did not delete it there. Your local tag is deleted. Fetch with all tags first, then check the tag."
-                : null,
-            _tab.Progress.Error);
+        Assert.Equal(movedOnRemote ? "v1" : string.Empty, _repo.Run("tag", "--list", "v1").StandardOutput.Trim());
+        Assert.Equal(movedOnRemote ? NotTheSameError : null, _tab.Progress.Error);
+    });
+
+    [Fact]
+    public Task Delete_TagThatIsNotOnTheRemote_KeepsTheLocalTag() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await AddRemoteAsync();
+        _repo.Run("tag", "v1");
+        _dialogs.Answer(new DeleteTagDialogResult(DeleteOnRemote: true));
+
+        await _main.Tags.DeleteAsync(_tab, "v1", Remote);
+
+        Assert.Equal("v1", _repo.Run("tag", "--list").StandardOutput.Trim());
+        Assert.Equal(NotTheSameError, _tab.Progress.Error);
+    });
+
+    [Fact]
+    public Task Delete_RemoteRejects_KeepsBothTagsAndSaysSo() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await AddRemoteAsync();
+        _repo.Run("tag", "v1");
+        _repo.Run("push", "--quiet", Remote, "v1");
+        RemoteTestHelpers.RejectPushes(_remotePath);
+        _dialogs.Answer(new DeleteTagDialogResult(DeleteOnRemote: true));
+
+        await _main.Tags.DeleteAsync(_tab, "v1", Remote);
+
+        Assert.Equal("v1", _repo.Run("tag", "--list").StandardOutput.Trim());
+        Assert.Contains("refs/tags/v1", RemoteRefs());
+        Assert.Contains("[remote rejected] (pre-receive hook declined)", _tab.Progress.Error);
+        Assert.Contains("Your local tag is kept.", _tab.Progress.Error);
     });
 
     [Fact]

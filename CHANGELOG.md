@@ -11,6 +11,7 @@
 ### Fixed
 - Restoring a history backup or undoing a history edit warns before the reset removes commits that are already on a remote.
 - Delete of a branch is refused when the branch is checked out, rebased or bisected under a name that differs only by case, in a repository that ignores case.
+- Deleting a tag with "Also delete on remote" deletes the remote tag first and keeps the local tag when the remote delete fails.
 - Force delete of a branch keeps the branch when another Git process adds a commit to it during the delete.
 - A worktree whose path has a line break, possible on Linux and macOS, is listed with its full path (needs Git 2.36 or later).
 - Actions > Backups reads a long backup list with at most eight git processes at once, and closing the tab stops the load.
