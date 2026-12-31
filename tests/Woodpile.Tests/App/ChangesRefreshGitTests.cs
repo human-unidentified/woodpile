@@ -60,6 +60,28 @@ public sealed class ChangesRefreshGitTests : IDisposable
     });
 
     [Fact]
+    public Task UntrackedFile_SelectionTellsTheViewThatTheButtonDeletes() => UiThread.Run(async () =>
+    {
+        Write("new.txt", "new\n");
+        await SelectAsync("new.txt");
+        var labels = new List<string>();
+        _tab!.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(RepoTabViewModel.SelectedDiscardActionLabel))
+            {
+                labels.Add(_tab.SelectedDiscardActionLabel);
+            }
+        };
+
+        _tab.SelectChangeRows(false, [], added: null);
+        var row = _tab.UnstagedRows!.OfType<ChangeFileRow>().Single(row => row.File.Path == "new.txt");
+        _tab.SelectChangeRows(false, [row], added: null);
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal("Delete", labels.LastOrDefault());
+    });
+
+    [Fact]
     public Task UntrackedFolder_StaysTheSame() => UiThread.Run(async () =>
     {
         Write("folder/a.txt", "a\n");

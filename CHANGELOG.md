@@ -33,6 +33,7 @@
 - A picture in a low pane, such as in file history or Swipe in commit details, is no longer tiny: it keeps a readable height, and the view scrolls.
 - In a narrow diff pane the buttons move under the file name, so the name stays readable.
 - "Refreshed" no longer shows on a tab that you select while another tab still refreshes.
+- In Changes the button says "Delete" at once when you select an untracked file.
 - At the minimum window size the conflict banner shows two files, so the commit details stay visible. With a large UI font the minimum window height grows, up to the height of the screen.
 - The question to skip a step, and the question to abort after a stop, do not open together with the dialog of another command.
 - A failed operation, such as a rejected push, shows the text of git once in the progress sheet.
