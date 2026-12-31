@@ -8,7 +8,7 @@ namespace Woodpile.App.Views;
 public sealed class ErrorDialog : DialogBase
 {
     public ErrorDialog(string title, string message)
-        : base(title, new DialogSizing(600, null, 520, 280, DialogResize.Both))
+        : base(title, new DialogSizing(600, null, 520, 280, DialogResize.Both) { RemembersSize = false })
     {
         MaxHeight = 480;
         var output = new ScrollViewer

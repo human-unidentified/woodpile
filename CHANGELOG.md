@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Windows that you can resize, such as Compare branches and Settings, open with the size that you gave them last time.
+
 ## [0.7.0] - 2026-12-31
 
 Woodpile 0.7.0 shows changed images, lets you select text in Blame and Contents, and protects submodules.

@@ -18,6 +18,20 @@ internal static class WindowPlacement
         return Math.Max(defaultHeight, height);
     }
 
+    // The minimum wins over a screen that is too small for it.
+    public static Size FitSize(Window window, Size size, Size minimum)
+    {
+        var max = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        if ((window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary) is { } screen)
+        {
+            max = screen.WorkingArea.Size.ToSize(screen.Scaling);
+        }
+
+        return new Size(
+            Math.Max(minimum.Width, Math.Min(size.Width, max.Width)),
+            Math.Max(minimum.Height, Math.Min(size.Height, max.Height)));
+    }
+
     public static PixelPoint EnsureVisible(Window window, PixelPoint position, double width, double height)
     {
         var screens = window.Screens;

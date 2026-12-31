@@ -20,6 +20,9 @@ public sealed class Settings
 
     public WindowSettings BrowserWindow { get; set; } = new();
 
+    // The size of each window of one kind. The keys are class names of the dialogs.
+    public Dictionary<string, WindowSettings> DialogWindows { get; set; } = new();
+
     public LayoutSettings Layout { get; set; } = new();
 
     public SidebarSettings Sidebar { get; set; } = new();
