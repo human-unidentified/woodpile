@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+Woodpile 0.6.0 adds a command for all branches and more protection for your work.
+
+- **Update all branches.** Ctrl+Shift+U moves every local branch to its upstream without switching branches.
+- **Check before commit.** Woodpile warns about `.env` files, keys, tokens, passwords in code and large files.
+- **Rewritten history.** Pull warns after a force push and lists the commits that a rebase removes.
+- **Discard is safer.** Discarded edits have a backup, and copies left after a crash show in the status bar.
+- **Stash, reset and merge.** Woodpile refuses when git would lose your changes without a word.
+- **Delete is safer.** A branch or tag that changed or is in use is not deleted.
+- **Large diffs.** A diff over 4 MB shows only when you ask for it.
+- **Compare branches.** One click previews a commit in the same window.
+- **Pull button and Settings.** The Pull button and its menu work as one control. Layout and sidebar choices are in the View menu.
+
 ### Added
 - Commit checks the staged changes and warns about `.env` files, private keys, certificates, common access tokens, passwords in code and files over 10 MB; you can cancel, commit anyway, or turn off the warning for one item in that repository.
 - A copy that a discard of a hunk or lines left after a crash or a failure shows in the status bar of the repository. You can compare it with the file, restore it without writing over anything, or delete it.
