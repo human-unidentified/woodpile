@@ -92,6 +92,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        CommandLogHost.Owner = this;
         _findShortcut = new FindShortcut(this, MainMenu);
         SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
@@ -541,7 +542,7 @@ public sealed partial class MainWindow : Window
         _settingsApplied = true;
     }
 
-    private async Task CopyTextAsync(string text) =>
+    internal async Task CopyTextAsync(string text) =>
         await ClipboardCopy.TrySetTextAsync(this, text, exception =>
         {
             if (DataContext is MainWindowViewModel viewModel)
@@ -796,7 +797,7 @@ public sealed partial class MainWindow : Window
         }, "About Woodpile");
     }
 
-    private Task RunUiAsync(Func<Task> action, string what) =>
+    internal Task RunUiAsync(Func<Task> action, string what) =>
         UiErrorBoundary.RunUiAsync(this, action, what);
 
     private async Task RunDialogCommandAsync(Func<Task> action, string what)
