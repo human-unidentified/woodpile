@@ -19,12 +19,7 @@
 - Update submodules keeps a submodule when the update would overwrite ignored files, files in a folder that is not a checked-out submodule, or files that an autostash loses. It updates the other submodules and names the kept ones.
 - Update submodules and Update all branches keep a submodule with the `merge` update mode when the merge would lose changes of a file marked assume-unchanged, and check a merge or a rebase in a submodule for ignored files in renamed folders.
 - In a repository with no commits, the Discard button is off until you select files in the Changes view.
-
-### Fixed
 - Pull with rebase, rebase and history edits start much faster on a branch with many local commits or merges: the check for files that git would overwrite no longer starts several git processes for each commit.
-
-### Fixed
-
 - A status bar message no longer stays after you switch to another tab.
 - At the minimum window size the conflict banner shows two files, so the commit details stay visible. With a large UI font the minimum window height grows, up to the height of the screen.
 
