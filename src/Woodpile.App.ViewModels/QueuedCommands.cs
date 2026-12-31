@@ -1,9 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Woodpile.App.ViewModels;
 
 /// <summary>The write commands of a tab that wait for the queue of the repository. Use it on the UI thread.</summary>
+[SuppressMessage("Design", "CA1001", Justification = "A command can still ask for the queue after the tab closed, and the source has no timer to free.")]
 public sealed class QueuedCommands
 {
-    // Not disposed: a command can still ask for the queue after the tab closed.
     private CancellationTokenSource _wait = new();
 
     public int Count { get; set; }

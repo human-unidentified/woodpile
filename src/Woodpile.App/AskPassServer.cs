@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Pipes;
@@ -8,6 +9,7 @@ namespace Woodpile.App;
 internal sealed class AskPassServer : IDisposable
 {
     private readonly Func<AskPassQuestion, CancellationToken, Task<string?>> _show;
+    [SuppressMessage("Usage", "CA2213", Justification = "A question that is open during Dispose still releases the semaphore.")]
     private readonly SemaphoreSlim _oneAtATime = new(1);
     private readonly LocalPipeServer _pipe;
     private readonly HashSet<string> _refused = [];

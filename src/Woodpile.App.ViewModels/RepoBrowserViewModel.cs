@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -29,6 +30,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private readonly Func<string, string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? _comparisonDiff;
     private readonly string _repoName;
     private readonly CancellationTokenSource _lifetime = new();
+    [SuppressMessage("Usage", "CA2213", Justification = "The load that gets the source disposes it when it ends. Dispose only cancels it.")]
     private CancellationTokenSource? _reload;
     private TaskCompletionSource? _loadFinished;
     private BrowserReference _published;

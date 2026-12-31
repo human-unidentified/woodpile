@@ -37,7 +37,9 @@ dotnet_diagnostic.IDE0059.severity = warning
 dotnet_diagnostic.IDE0060.severity = warning
 dotnet_diagnostic.IDE0110.severity = warning
 dotnet_diagnostic.IDE1006.severity = warning
+dotnet_diagnostic.CA1001.severity = warning
 dotnet_diagnostic.CA1068.severity = warning
+dotnet_diagnostic.CA2213.severity = warning
 
 # IDE0005 needs the documentation file. The project does not require XML documentation.
 dotnet_diagnostic.CS1572.severity = none
@@ -46,7 +48,6 @@ dotnet_diagnostic.CS1574.severity = none
 dotnet_diagnostic.CS1591.severity = none
 
 # Rules of AnalysisMode=Recommended that the code does not follow yet.
-dotnet_diagnostic.CA1001.severity = suggestion
 dotnet_diagnostic.CA1010.severity = suggestion
 dotnet_diagnostic.CA1069.severity = suggestion
 dotnet_diagnostic.CA1711.severity = suggestion

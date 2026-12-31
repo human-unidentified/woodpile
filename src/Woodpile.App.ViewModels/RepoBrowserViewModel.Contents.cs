@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Blame;
 using Woodpile.Git.Model;
@@ -16,7 +17,9 @@ public sealed partial class RepoBrowserViewModel
 
     private readonly DiffDisplayViewModel _fallbackDiff = new();
     private readonly Func<string, long, int, CancellationToken, Task<BlobContent>> _readBlob = null!;
+    [SuppressMessage("Usage", "CA2213", Justification = "The load that gets the source disposes it when it ends. Dispose only cancels it.")]
     private CancellationTokenSource? _contentsCancellation;
+    [SuppressMessage("Usage", "CA2213", Justification = "The load that gets the source disposes it when it ends. Dispose only cancels it.")]
     private CancellationTokenSource? _syntaxCancellation;
     private IUiTimer? _loadingHintTimer;
     private int _syntaxGeneration;

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
@@ -64,6 +65,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly RefreshQueue _refreshQueue = new();
     private RefreshMode _refreshMode;
     private bool _bulkInfoRefresh;
+    [SuppressMessage("Usage", "CA2213", Justification = "LifetimeToken is read after the tab closed, and the source has no timer to free.")]
     private readonly CancellationTokenSource _lifetime = new();
     private bool _disposed;
     private int _statusGeneration;

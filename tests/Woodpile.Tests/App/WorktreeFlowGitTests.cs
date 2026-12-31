@@ -37,6 +37,7 @@ public sealed class WorktreeFlowGitTests : IDisposable
             tab.Dispose();
         }
 
+        _tab?.Dispose();
         _repo.Dispose();
         TestDirectory.Delete(_folder);
     }

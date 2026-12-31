@@ -335,7 +335,7 @@ public sealed class AskPassGitTests : IDisposable
 
         public bool SignedIn { get; private set; }
 
-        public void Dispose() => _listener.Stop();
+        public void Dispose() => _listener.Dispose();
 
         private async Task ServeAsync()
         {

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.ViewModels.Flows;
@@ -10,6 +11,7 @@ using Woodpile.Tests.Fixtures;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
+[SuppressMessage("Design", "CA1001", Justification = "xUnit calls IAsyncLifetime.DisposeAsync, which disposes the repository.")]
 public sealed class CloseFlowGitTests : IAsyncLifetime
 {
     private readonly TempRepo _repo = new();

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
@@ -9,6 +10,7 @@ using Woodpile.Platform.Shell;
 
 namespace Woodpile.App.Views;
 
+[SuppressMessage("Design", "CA1001", Justification = "The window cancels the source when it closes. The source has no timer to free.")]
 public sealed class AboutDialog : DialogBase
 {
     private const string RepositoryUrl = "https://github.com/human-unidentified/woodpile";
