@@ -97,6 +97,8 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
 
     internal string? ComparisonToSha => _comparisonToSha;
 
+    public LargeDiffState LargeDiff { get; } = new();
+
     internal void ReloadDiff()
     {
         if (_selectedCommitFiles.Count > 0)
@@ -341,7 +343,11 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void ShowDiff(string header, IReadOnlyList<DiffLine>? lines, string? hiddenNotice = null)
+    private void ShowDiff(
+        string header,
+        IReadOnlyList<DiffLine>? lines,
+        string? hiddenNotice = null,
+        string? largeNotice = null)
     {
         // Another diff starts at its top, and empty lines move the view there.
         if (!string.Equals(DiffHeader, header, StringComparison.Ordinal))
@@ -352,6 +358,7 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
         DiffHeader = header;
         DiffHiddenNotice = hiddenNotice;
         DiffLines = lines;
+        LargeDiff.Notice = largeNotice;
         _isDiffStale = false;
 
         // With no lines, the diff of this click can still come, so its limit goes on.
@@ -522,6 +529,9 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        LargeDiff.Begin(
+            $"{sha}\n{comparisonFrom}\n{comparisonTo}\n{string.Join('\n', files.Select(file => file.Path))}",
+            ReloadDiff);
         if (files.Count == 1)
         {
             await LoadSingleCommitFileDiffAsync(files[0], sha, comparisonFrom, comparisonTo);
@@ -553,16 +563,25 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
             }
 
             var whitespace = _whitespace();
-            Task<IReadOnlyList<DiffFile>> ReadAsync(DiffWhitespace mode) =>
+            var limit = LargeDiff.Limit;
+            Task<IReadOnlyList<DiffFile>> ReadAsync(IReadOnlyList<string> filter, DiffWhitespace mode) =>
                 comparisonFrom is not null && comparisonTo is not null
-                    ? _session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, paths, mode, token)
-                    : _session.ReadCommitDiffAsync(sha!, paths, mode, token);
-            var diffFiles = await ReadAsync(whitespace);
+                    ? _session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, filter, mode, limit, token)
+                    : _session.ReadCommitDiffAsync(sha!, filter, mode, limit, token);
+            var diffFiles = await ReadAsync(paths, whitespace);
             IReadOnlyList<DiffFile> exactFiles = [];
-            if (whitespace != DiffWhitespace.Exact
+            if (diffFiles.Any(diffFile => diffFile.IsTooLarge))
+            {
+                (diffFiles, exactFiles) = await ReadFileByFileAsync(files, whitespace, ReadAsync);
+            }
+            else if (whitespace != DiffWhitespace.Exact
                 && files.Take(MultiFileMaxFiles).Any(file => WhitespaceDiff.CanHide(FindDiffFile(diffFiles, file))))
             {
-                exactFiles = await ReadAsync(DiffWhitespace.Exact);
+                exactFiles = await ReadAsync(paths, DiffWhitespace.Exact);
+                if (exactFiles.Any(diffFile => diffFile.IsTooLarge))
+                {
+                    (diffFiles, exactFiles) = await ReadFileByFileAsync(files, whitespace, ReadAsync);
+                }
             }
 
             token.ThrowIfCancellationRequested();
@@ -594,6 +613,15 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
                 else if (diffFile.IsBinary)
                 {
                     fileLines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                }
+                else if (diffFile.IsTooLarge && !hidden)
+                {
+                    if (diffFile.IsRenamed)
+                    {
+                        fileLines.Add(WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden: true));
+                    }
+
+                    fileLines.Add(new DiffLine(DiffLineKind.Message, null, null, LargeDiffState.Message));
                 }
                 else if (diffFile.IsRenamed && (hidden || diffFile.Hunks.Count == 0))
                 {
@@ -637,7 +665,12 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
             var deadline = ColorDeadline(_staleDetails, token);
             var colored = await WithColorsAsync(_isOnScreen(), deadline, lines, sources, token);
             var anyHidden = lines.Any(WhitespaceDiff.IsHiddenLine);
-            ShowDiff(header, colored, anyHidden ? WhitespaceDiff.SomeHiddenNotice : null);
+            var anyLarge = lines.Any(LargeDiffState.IsLargeLine);
+            ShowDiff(
+                header,
+                colored,
+                anyHidden ? WhitespaceDiff.SomeHiddenNotice : null,
+                anyLarge ? LargeDiffState.SomeMessage : null);
         }
         catch (OperationCanceledException)
         {
@@ -646,6 +679,36 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
         {
             ShowDiff(UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception), []);
         }
+    }
+
+    // One read of all paths stops at a file that is too large, so each file is read alone. A read of the whole
+    // selection could then lose the files after it.
+    private static async Task<(IReadOnlyList<DiffFile> Visible, IReadOnlyList<DiffFile> Exact)> ReadFileByFileAsync(
+        IReadOnlyList<CommitFileItem> files,
+        DiffWhitespace whitespace,
+        Func<IReadOnlyList<string>, DiffWhitespace, Task<IReadOnlyList<DiffFile>>> read)
+    {
+        var visible = new List<DiffFile>();
+        var exact = new List<DiffFile>();
+        var lines = 0;
+        foreach (var file in files.Take(MultiFileMaxFiles))
+        {
+            string[] paths = file.OldPath is { Length: > 0 } oldPath && oldPath != file.Path ? [oldPath, file.Path] : [file.Path];
+            var found = await read(paths, whitespace);
+            visible.AddRange(found);
+            if (whitespace != DiffWhitespace.Exact && WhitespaceDiff.CanHide(FindDiffFile(found, file)))
+            {
+                exact.AddRange(await read(paths, DiffWhitespace.Exact));
+            }
+
+            lines += found.Sum(diffFile => diffFile.Hunks.Sum(hunk => hunk.Lines.Count));
+            if (lines >= MultiFileMaxLines)
+            {
+                break;
+            }
+        }
+
+        return (visible, exact);
     }
 
     private static DiffFile? FindDiffFile(IReadOnlyList<DiffFile> diffFiles, CommitFileItem file) =>
@@ -669,16 +732,26 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
 
         try
         {
+            var limit = LargeDiff.Limit;
             var (files, hidden) = await WhitespaceDiff.ReadAsync(_whitespace(), whitespace =>
                 comparisonFrom is not null && comparisonTo is not null
-                    ? _session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, file.Path, file.OldPath, whitespace, token)
-                    : _session.ReadCommitDiffAsync(sha!, file.Path, file.OldPath, whitespace, token));
+                    ? _session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, file.Path, file.OldPath, whitespace, limit, token)
+                    : _session.ReadCommitDiffAsync(sha!, file.Path, file.OldPath, whitespace, limit, token));
             token.ThrowIfCancellationRequested();
 
             var diffFile = files.FirstOrDefault();
             if (diffFile is null)
             {
                 ShowDiff($"{file.DisplayPath} (no diff)", []);
+                return;
+            }
+
+            if (!hidden && files.Any(candidate => candidate.IsTooLarge))
+            {
+                ShowDiff(
+                    file.DisplayPath,
+                    diffFile.IsRenamed ? [WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden: true)] : [],
+                    largeNotice: LargeDiffState.Message);
                 return;
             }
 

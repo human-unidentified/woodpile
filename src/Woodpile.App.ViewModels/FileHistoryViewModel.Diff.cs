@@ -16,6 +16,16 @@ public sealed partial class FileHistoryViewModel
     private readonly Func<string, string, CancellationToken, Task<IReadOnlyList<FileChange>>>? _comparisonChanges;
     private readonly Func<PatchReadBudget> _createBudget;
 
+    public LargeDiffState LargeDiff { get; } = new();
+
+    partial void OnDiffLinesChanged(IReadOnlyList<DiffLine>? value)
+    {
+        if (value is null)
+        {
+            LargeDiff.Notice = null;
+        }
+    }
+
     private bool HasDiffSource => _session is not null || _commitDiff is not null || _comparisonDiff is not null;
 
     private Task LoadDiffAsync(IReadOnlyList<FileHistoryEntry> selected, string header) =>
@@ -29,6 +39,9 @@ public sealed partial class FileHistoryViewModel
         var diffVersion = _diffVersion;
         var contextVersion = _contextVersion;
         var pinVersion = pin?.Version ?? 0;
+        LargeDiff.Begin(
+            $"{pin?.Commit.Sha}\n{string.Join('\n', selected.Select(entry => $"{entry.Sha} {entry.Path}"))}",
+            () => _ui.Observe(LoadDiffCoreAsync(selected, pin, header), "Show large diff"));
 
         if (_staleDiff is null)
         {
@@ -61,7 +74,7 @@ public sealed partial class FileHistoryViewModel
         var token = cancellation.Token;
         try
         {
-            using var budget = _createBudget();
+            using var budget = LargeDiff.Limit is null ? LargeDiffState.CreateBudget(showsAll: true) : _createBudget();
             var isFolder = pin is null && _currentQuery?.IsFolder == true;
             var folderPath = isFolder ? _currentQuery!.Path : string.Empty;
             string? diffPath;
@@ -150,8 +163,15 @@ public sealed partial class FileHistoryViewModel
                 return;
             }
 
+            var isCut = visible.Files.Any(file => file.IsTooLarge);
+            if (isCut && !isFolder)
+            {
+                await PublishLargeDiffAsync(contextVersion, diffVersion, pinVersion, header, token);
+                return;
+            }
+
             BoundedDiffResult? exact = null;
-            if (_whitespace != DiffWhitespace.Exact && ShouldReadExact(visible, filteredChanges, isFolder, changes))
+            if (!isCut && _whitespace != DiffWhitespace.Exact && ShouldReadExact(visible, filteredChanges, isFolder, changes))
             {
                 if (await TryPublishTimeoutAsync(contextVersion, diffVersion, pinVersion, budget, token))
                 {
@@ -176,6 +196,13 @@ public sealed partial class FileHistoryViewModel
                 {
                     await PublishDiffMessageAsync(contextVersion, diffVersion, pinVersion, exactError, token);
                     return;
+                }
+
+                // The exact read of a folder stops at the large file, so it lacks the files after it.
+                if (isFolder && exact.Files.Any(file => file.IsTooLarge))
+                {
+                    exact = null;
+                    isCut = true;
                 }
             }
 
@@ -242,6 +269,7 @@ public sealed partial class FileHistoryViewModel
                 }
 
                 ShowDiff(header, shown, built.HiddenNotice);
+                LargeDiff.Notice = isCut ? LargeDiffState.SomeMessage : null;
             });
         }
         catch (OperationCanceledException)
@@ -315,6 +343,21 @@ public sealed partial class FileHistoryViewModel
             }
         });
     }
+
+    private Task PublishLargeDiffAsync(
+        long contextVersion,
+        long diffVersion,
+        long pinVersion,
+        string header,
+        CancellationToken token) =>
+        _ui.InvokeAsync(() =>
+        {
+            if (IsDiffCurrent(contextVersion, diffVersion, pinVersion, token))
+            {
+                ShowDiff(header, []);
+                LargeDiff.Notice = LargeDiffState.Message;
+            }
+        });
 
     private Task<BoundedDiffResult> ReadDiffBoundedAsync(
         IReadOnlyList<FileHistoryEntry> selected,
@@ -492,6 +535,7 @@ public sealed partial class FileHistoryViewModel
     {
         StopStaleTimer();
         IsDiffOutdated = false;
+        LargeDiff.Notice = null;
 
         // Another diff starts at its top, and empty lines move the view there.
         if (!string.Equals(DiffHeader, header, StringComparison.Ordinal))

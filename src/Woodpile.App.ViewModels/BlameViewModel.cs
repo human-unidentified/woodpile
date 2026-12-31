@@ -5,6 +5,7 @@ using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Blame;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Text;
 
@@ -315,13 +316,22 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Reads the diff that the commit made to the file. A failure gives one line of text, not an exception.</summary>
-    public async Task<IReadOnlyList<DiffLine>> ReadChangeAsync(BlameCommit commit, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<DiffLine>> ReadChangeAsync(
+        BlameCommit commit,
+        bool showsAll = false,
+        CancellationToken cancellationToken = default)
     {
         var oldPath = commit.PreviousPath is { } previous && !string.Equals(previous, commit.Path, StringComparison.Ordinal) ? previous : null;
         try
         {
             var files = await new FileHistoryOps(_session.Runner)
-                .ReadCommitDiffAsync(_session.RepoPath, commit.Sha, commit.Path, oldPath, cancellationToken: cancellationToken);
+                .ReadCommitDiffAsync(
+                    _session.RepoPath,
+                    commit.Sha,
+                    commit.Path,
+                    oldPath,
+                    maxFileBytes: showsAll ? null : DiffParser.MaxFileDiffBytes,
+                    cancellationToken: cancellationToken);
             var (lines, sources) = PreviewDiffLines.Build(files, "No changes for this file.", nameOneFile: false);
             return _syntax.Attach(new SyntaxRepository(_session.RepoPath, _session.Runner), lines, sources);
         }

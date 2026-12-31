@@ -1,0 +1,19 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Woodpile.App.ViewModels"
+        x:Class="Woodpile.App.Views.LargeDiffNotice"
+        x:DataType="vm:LargeDiffState"
+        Classes="hiddenNotice"
+        IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+    <WrapPanel HorizontalAlignment="Center">
+        <TextBlock Classes="body muted"
+                   Text="{Binding Notice}"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
+        <Button Classes="noticeLink"
+                Content="Show anyway"
+                VerticalAlignment="Center"
+                ToolTip.Tip="Read the whole diff. A very large one can be slow and use much memory."
+                Command="{Binding ShowAnywayCommand}" />
+    </WrapPanel>
+</Border>

@@ -16,7 +16,8 @@ public sealed class PatchReadBudget : IDisposable
     public PatchReadBudget(
         long maxOutputBytes = 16 * 1024 * 1024,
         int maxLineBytes = 256 * 1024,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        int? maxFileBytes = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxOutputBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxLineBytes);
@@ -28,6 +29,7 @@ public sealed class PatchReadBudget : IDisposable
 
         _maxOutputBytes = maxOutputBytes;
         _maxLineBytes = maxLineBytes;
+        MaxFileBytes = maxFileBytes;
         _timeoutToken = _timeoutSource.Token;
         _timer = new Timer(OnTimeout, null, duration, Timeout.InfiniteTimeSpan);
     }
@@ -35,6 +37,9 @@ public sealed class PatchReadBudget : IDisposable
     public long MaxOutputBytes => _maxOutputBytes;
 
     public int MaxLineBytes => _maxLineBytes;
+
+    /// <summary>The most patch bytes of one file. The read stops there and keeps the files before it.</summary>
+    public int? MaxFileBytes { get; }
 
     public bool IsTimedOut
     {

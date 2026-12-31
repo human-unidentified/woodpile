@@ -7,7 +7,7 @@ public sealed record SyntaxFileSource(SyntaxSide? Old, SyntaxSide? New)
 {
     /// <summary>For a diff between two commits, or between a commit and the index.</summary>
     public static SyntaxFileSource? FromBlobs(DiffFile? file) =>
-        file is null || file.IsBinary ? null : new SyntaxFileSource(OldBlob(file), NewBlob(file));
+        file is null || file.IsBinary || file.IsTooLarge ? null : new SyntaxFileSource(OldBlob(file), NewBlob(file));
 
     /// <summary>For a diff of the Changes view. The new side of an unstaged change is the file on disk.</summary>
     public static SyntaxFileSource? FromChange(DiffFile file, bool staged, string repoPath)

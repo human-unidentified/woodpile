@@ -263,7 +263,11 @@ public partial class BlameView : UserControl
         }
 
         var lines = await viewModel.ReadChangeAsync(commit);
-        await new DiffPreviewDialog("Change", $"{commit.ShortSha}  {commit.Summary}", lines).ShowDialog(owner);
+        await new DiffPreviewDialog(
+            "Change",
+            $"{commit.ShortSha}  {commit.Summary}",
+            lines,
+            () => viewModel.ReadChangeAsync(commit, showsAll: true)).ShowDialog(owner);
     }
 
     private async Task CopyAsync(string? text) =>

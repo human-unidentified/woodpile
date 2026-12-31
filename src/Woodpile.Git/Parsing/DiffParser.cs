@@ -8,6 +8,9 @@ namespace Woodpile.Git.Parsing;
 
 public sealed class DiffParser
 {
+    /// <summary>The limit of one file for the views. A larger diff is read only when the user asks for it.</summary>
+    public const int MaxFileDiffBytes = 4 * 1024 * 1024;
+
     private readonly GitRunner _runner;
 
     public DiffParser(GitRunner runner)
@@ -21,14 +24,16 @@ public sealed class DiffParser
         string? path = null,
         string? oldPath = null,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default) =>
-        ReadCommitDiffAsync(repoPath, sha, BuildPathFilter(path, oldPath), whitespace, cancellationToken);
+        ReadCommitDiffAsync(repoPath, sha, BuildPathFilter(path, oldPath), whitespace, maxFileBytes, cancellationToken);
 
-    public async Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
+    public Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
         string repoPath,
         string sha,
         IReadOnlyList<string> paths,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -46,14 +51,7 @@ public sealed class DiffParser
         ];
 
         AddPathFilters(arguments, paths);
-
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-
-        return Parse(result.StandardOutput, whitespace);
+        return ReadFilesAsync(repoPath, arguments, whitespace, maxFileBytes, cancellationToken);
     }
 
     public Task<BoundedDiffResult> ReadCommitDiffBoundedAsync(
@@ -90,14 +88,16 @@ public sealed class DiffParser
         bool staged = false,
         string? oldPath = null,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default) =>
-        ReadWorkingDiffAsync(repoPath, BuildPathFilter(path, oldPath), staged, whitespace, cancellationToken);
+        ReadWorkingDiffAsync(repoPath, BuildPathFilter(path, oldPath), staged, whitespace, maxFileBytes, cancellationToken);
 
-    public async Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
+    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
         string repoPath,
         IReadOnlyList<string> paths,
         bool staged,
         DiffWhitespace whitespace,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -114,14 +114,7 @@ public sealed class DiffParser
         }
 
         AddPathFilters(arguments, paths);
-
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-
-        return Parse(result.StandardOutput, whitespace);
+        return ReadFilesAsync(repoPath, arguments, whitespace, maxFileBytes, cancellationToken);
     }
 
     /// <summary>Compares two files on disk. It runs no diff program of the repository.</summary>
@@ -129,22 +122,53 @@ public sealed class DiffParser
         string repoPath,
         string oldPath,
         string newPath,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["diff", "--no-index", "--no-ext-diff", "--no-textconv", ..DiffArgs.Patch, "--", oldPath, newPath],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-
+        string[] arguments = ["diff", "--no-index", "--no-ext-diff", "--no-textconv", ..DiffArgs.Patch, "--", oldPath, newPath];
         // 1 means that the files differ.
-        if (result.ExitCode is not (0 or 1))
+        return await ReadFilesAsync(repoPath, arguments, DiffWhitespace.Exact, maxFileBytes, cancellationToken, normalExitCode: 1)
+            .ConfigureAwait(false);
+    }
+
+    /// <param name="maxFileBytes">
+    /// Null reads all. Else git is stopped at the first file with a larger patch. That file is the last one of the
+    /// result: it has <see cref="DiffFile.IsTooLarge"/> and no hunks.
+    /// </param>
+    internal async Task<IReadOnlyList<DiffFile>> ReadFilesAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        DiffWhitespace whitespace,
+        int? maxFileBytes,
+        CancellationToken cancellationToken,
+        int? normalExitCode = null)
+    {
+        if (maxFileBytes is null)
         {
-            throw new InvalidOperationException($"Git could not compare the files.\n{result.StandardError}");
+            var result = await _runner.RunAsync(
+                repoPath,
+                arguments,
+                new GitOptions { BackgroundRead = true, ThrowOnError = normalExitCode is null },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode != 0 && result.ExitCode != normalExitCode)
+            {
+                throw new InvalidOperationException($"Git could not compare the files.\n{result.StandardError}");
+            }
+
+            return Parse(result.StandardOutput, whitespace);
         }
 
-        return Parse(result.StandardOutput, DiffWhitespace.Exact);
+        // Only the size of one file is limited: these reads had no other limit before.
+        using var budget = new PatchReadBudget(long.MaxValue, int.MaxValue, TimeSpan.FromDays(1), maxFileBytes);
+        var patch = await _runner.ReadPatchAsync(repoPath, arguments, budget, normalExitCode, cancellationToken)
+            .ConfigureAwait(false);
+        return MarkLargeFile(Parse(TextEncodings.Utf8NoBom.GetString(patch.Output), whitespace), patch.EndsInLargeFile);
     }
+
+    private static IReadOnlyList<DiffFile> MarkLargeFile(IReadOnlyList<DiffFile> files, bool endsInLargeFile) =>
+        endsInLargeFile && files.Count > 0
+            ? [.. files.Take(files.Count - 1), files[^1] with { Hunks = [], IsTooLarge = true }]
+            : files;
 
     public async Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(
         string repoPath,
@@ -182,15 +206,17 @@ public sealed class DiffParser
         string? path = null,
         string? oldPath = null,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default) =>
-        ReadComparisonDiffAsync(repoPath, fromSha, toSha, BuildPathFilter(path, oldPath), whitespace, cancellationToken);
+        ReadComparisonDiffAsync(repoPath, fromSha, toSha, BuildPathFilter(path, oldPath), whitespace, maxFileBytes, cancellationToken);
 
-    public async Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
+    public Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
         string repoPath,
         string fromSha,
         string toSha,
         IReadOnlyList<string> paths,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -204,14 +230,7 @@ public sealed class DiffParser
         ];
 
         AddPathFilters(arguments, paths);
-
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-
-        return Parse(result.StandardOutput, whitespace);
+        return ReadFilesAsync(repoPath, arguments, whitespace, maxFileBytes, cancellationToken);
     }
 
     public Task<BoundedDiffResult> ReadComparisonDiffBoundedAsync(
@@ -334,10 +353,10 @@ public sealed class DiffParser
         DiffWhitespace whitespace,
         CancellationToken cancellationToken)
     {
-        byte[] patch;
+        PatchRead patch;
         try
         {
-            patch = await _runner.ReadPatchAsync(repoPath, arguments, budget, cancellationToken).ConfigureAwait(false);
+            patch = await _runner.ReadPatchAsync(repoPath, arguments, budget, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -370,8 +389,8 @@ public sealed class DiffParser
 
         try
         {
-            var text = TextEncodings.Utf8NoBom.GetString(patch);
-            var files = ParseBounded(text, whitespace, budget, cancellationToken);
+            var text = TextEncodings.Utf8NoBom.GetString(patch.Output);
+            var files = MarkLargeFile(ParseBounded(text, whitespace, budget, cancellationToken), patch.EndsInLargeFile);
             cancellationToken.ThrowIfCancellationRequested();
             return budget.IsTimedOut
                 ? new BoundedDiffResult(BoundedDiffStatus.TimedOut, [])

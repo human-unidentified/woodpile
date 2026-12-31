@@ -237,7 +237,8 @@
                 <views:DiffPane Title="{Binding DiffHeader}"
                                 Display="{Binding Diff}"
                                 Lines="{Binding DiffLines}"
-                                HiddenNotice="{Binding DiffHiddenNotice}" />
+                                HiddenNotice="{Binding DiffHiddenNotice}"
+                                LargeDiff="{Binding LargeDiff}" />
                 <TextBlock Text="{Binding DiffPlaceholderText}"
                            Classes="emptyHint"
                            IsVisible="{Binding HasDiffPlaceholder}"

@@ -33,9 +33,11 @@
             </Border>
         </Grid>
     </Border>
-    <views:HiddenChangesNotice Grid.Row="1"
-                               Text="{Binding $parent[views:DiffPane].HiddenNotice}"
-                               Display="{Binding $parent[views:DiffPane].Display}" />
+    <StackPanel Grid.Row="1">
+        <views:HiddenChangesNotice Text="{Binding $parent[views:DiffPane].HiddenNotice}"
+                                   Display="{Binding $parent[views:DiffPane].Display}" />
+        <views:LargeDiffNotice DataContext="{Binding $parent[views:DiffPane].LargeDiff}" />
+    </StackPanel>
     <controls:DiffViewControl x:Name="DiffView"
                               Grid.Row="2"
                               DataContext="{Binding $parent[views:DiffPane].Display}"

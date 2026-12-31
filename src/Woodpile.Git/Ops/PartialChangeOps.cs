@@ -19,6 +19,8 @@ public sealed class PartialChangeOps
 
     public const string TypeChangeReason = "The file type changed. Stage or discard the whole file.";
 
+    public const string TooLargeReason = "This diff is not read in full. Stage or discard the whole file.";
+
     private readonly GitRunner _runner;
     private readonly RewriteOps _backups;
 
@@ -108,7 +110,7 @@ public sealed class PartialChangeOps
     {
         var path = shown.NewPath.Length > 0 ? shown.NewPath : shown.OldPath;
         var files = await new DiffParser(_runner)
-            .ReadWorkingDiffAsync(repoPath, path, staged, shown.OldPath, DiffWhitespace.Exact, cancellationToken)
+            .ReadWorkingDiffAsync(repoPath, path, staged, shown.OldPath, DiffWhitespace.Exact, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         return DiffChoice.ForPath(files, path)?.HasSameContent(shown) == true;
     }

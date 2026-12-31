@@ -101,10 +101,12 @@ public sealed class GitRunner
         return new GitResult(string.Empty, result.StandardError, result.ExitCode);
     }
 
-    internal async Task<byte[]> ReadPatchAsync(
+    /// <summary>A background read of a patch. The git process is killed when a limit of the budget is reached.</summary>
+    internal async Task<PatchRead> ReadPatchAsync(
         string repoPath,
         IReadOnlyList<string> arguments,
         PatchReadBudget budget,
+        int? normalExitCode = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(budget);
@@ -154,6 +156,12 @@ public sealed class GitRunner
                 throw new OperationCanceledException(cancellationToken);
             }
 
+            if (destination.IsFileTooLarge)
+            {
+                LogStopped(repoPath, fullArguments, watch.Elapsed, PatchFileLimitError);
+                return new PatchRead(destination.ToArray(), EndsInLargeFile: true);
+            }
+
             LogStopped(repoPath, fullArguments, watch.Elapsed, PatchLimitError);
             throw;
         }
@@ -174,8 +182,8 @@ public sealed class GitRunner
             throw;
         }
 
-        CompletePatch(repoPath, fullArguments, result);
-        return destination.ToArray();
+        CompletePatch(repoPath, fullArguments, result, normalExitCode);
+        return new PatchRead(destination.ToArray(), EndsInLargeFile: false);
     }
 
     /// <summary>A command that <paramref name="talk"/> feeds through its input while it reads the answers.</summary>
@@ -254,7 +262,8 @@ public sealed class GitRunner
     private void CompletePatch(
         string repoPath,
         IReadOnlyList<string> arguments,
-        ProcessResult result)
+        ProcessResult result,
+        int? normalExitCode)
     {
         var stderr = result.StandardErrorTruncated
             ? result.StandardError + (result.StandardError.Length > 0 ? "\n" : string.Empty) + "[stderr truncated]"
@@ -265,9 +274,12 @@ public sealed class GitRunner
             repoPath,
             result.Duration,
             result.ExitCode,
-            result.ExitCode == 0 ? null : stderr));
+            result.ExitCode == 0 ? null : stderr)
+        {
+            IsNormalExit = result.ExitCode == normalExitCode,
+        });
 
-        if (result.ExitCode != 0)
+        if (result.ExitCode != 0 && result.ExitCode != normalExitCode)
         {
             throw new GitException(_executablePath, arguments, repoPath, result.ExitCode, result.StandardError)
             {
@@ -295,6 +307,7 @@ public sealed class GitRunner
     private const int MaxPatchStandardErrorBytes = 256 * 1024;
     private const string PatchLimitError = "Diff input limit exceeded";
     private const string PatchTimeoutError = "Diff timed out";
+    private const string PatchFileLimitError = "Stopped: the diff of one file is over the size limit";
 
     private void LogCancelled(string repoPath, IReadOnlyList<string> arguments, TimeSpan elapsed) =>
         _log?.Log(new CommandLogEntry(_executablePath, arguments, repoPath, elapsed, null, "Cancelled"));

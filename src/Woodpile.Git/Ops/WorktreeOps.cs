@@ -425,14 +425,15 @@ public sealed class WorktreeOps
         string repoPath,
         string baseBranch,
         string branchName,
+        int? maxFileBytes = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _runner.RunAsync(
+        return await new DiffParser(_runner).ReadFilesAsync(
             repoPath,
             ["diff", ..DiffArgs.Patch, "-M", $"{baseBranch}...{branchName}"],
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        return DiffParser.Parse(result.StandardOutput);
+            DiffWhitespace.Exact,
+            maxFileBytes,
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<string> GetGitDirAsync(string worktreePath, CancellationToken cancellationToken = default)

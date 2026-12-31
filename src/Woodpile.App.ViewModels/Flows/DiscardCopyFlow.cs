@@ -1,5 +1,6 @@
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.ViewModels.Syntax;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
@@ -63,13 +64,20 @@ public sealed class DiscardCopyFlow(
 
     private async Task CompareAsync(RepoTabViewModel tab, DiscardCopy copy)
     {
-        var files = await new DiffParser(tab.Session.Runner).ReadFileDiffAsync(tab.RepoPath, copy.Name, copy.CopyPath);
-        var (lines, _) = PreviewDiffLines.Build(files, "No text changes. The files differ in their bytes.", nameOneFile: false);
+        async Task<IReadOnlyList<DiffLine>> ReadAsync(int? maxFileBytes)
+        {
+            var files = await new DiffParser(tab.Session.Runner)
+                .ReadFileDiffAsync(tab.RepoPath, copy.Name, copy.CopyPath, maxFileBytes);
+            return PreviewDiffLines.Build(files, "No text changes. The files differ in their bytes.", nameOneFile: false).Lines;
+        }
+
+        var lines = await ReadAsync(DiffParser.MaxFileDiffBytes);
         main.BeginDialog(tab);
         await dialogs.ShowDiffPreviewAsync(new DiffPreviewDialogRequest(
             "Compare discard copy",
             $"{copy.Name}: \"-\" is the file now, \"+\" is the discard copy.",
-            lines));
+            lines,
+            () => ReadAsync(null)));
     }
 
     private async Task RestoreAsync(RepoTabViewModel tab, DiscardCopy copy)

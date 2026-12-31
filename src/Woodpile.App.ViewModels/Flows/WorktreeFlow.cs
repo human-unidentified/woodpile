@@ -2,6 +2,7 @@ using System.Globalization;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Text;
@@ -306,13 +307,19 @@ public sealed class WorktreeFlow(
     {
         try
         {
-            var files = await new WorktreeOps(tab.Session.Runner)
-                .ReadBranchDiffAsync(tab.RepoPath, baseBranch, branchName);
-            var lines = tab.PreviewDiff(files, "No differences against base.");
+            Task<IReadOnlyList<DiffFile>> ReadAsync(int? maxFileBytes) => new WorktreeOps(tab.Session.Runner)
+                .ReadBranchDiffAsync(tab.RepoPath, baseBranch, branchName, maxFileBytes);
+            IReadOnlyList<DiffLine> Lines(IReadOnlyList<DiffFile> diff) => tab.PreviewDiff(diff, "No differences against base.");
 
-            var header = $"{baseBranch}...{branchName} · {(files.Count == 1 ? "1 file" : $"{files.Count} files")}";
+            var files = await ReadAsync(DiffParser.MaxFileDiffBytes);
+            var count = files.Count == 1 ? "1 file" : $"{files.Count} files";
+            // The read stops at a file that is too large, so more files can follow it.
+            var atLeast = files.Any(file => file.IsTooLarge) ? "at least " : string.Empty;
+            var header = $"{baseBranch}...{branchName} · {atLeast}{count}";
+            var lines = Lines(files);
             main.BeginDialog(tab);
-            await dialogs.ShowDiffPreviewAsync(new DiffPreviewDialogRequest(title, header, lines));
+            await dialogs.ShowDiffPreviewAsync(
+                new DiffPreviewDialogRequest(title, header, lines, async () => Lines(await ReadAsync(null))));
         }
         catch (GitException exception)
         {

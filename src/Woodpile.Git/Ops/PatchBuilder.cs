@@ -25,6 +25,11 @@ public static class PatchBuilder
             throw new InvalidOperationException(PartialChangeOps.HiddenChangesReason);
         }
 
+        if (file.IsTooLarge)
+        {
+            throw new InvalidOperationException(PartialChangeOps.TooLargeReason);
+        }
+
         if (file.IsTypeChange)
         {
             throw new InvalidOperationException(PartialChangeOps.TypeChangeReason);

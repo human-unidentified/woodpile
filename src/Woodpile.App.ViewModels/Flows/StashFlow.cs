@@ -1,5 +1,7 @@
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels.Flows;
@@ -27,10 +29,14 @@ public sealed class StashFlow(MainWindowViewModel main, OperationRunner operatio
     {
         try
         {
-            var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.Sha);
-            var lines = tab.PreviewDiff(files, "No changes.");
+            async Task<IReadOnlyList<DiffLine>> ReadAsync(int? maxFileBytes) => tab.PreviewDiff(
+                await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.Sha, maxFileBytes),
+                "No changes.");
+
+            var lines = await ReadAsync(DiffParser.MaxFileDiffBytes);
             main.BeginDialog(tab);
-            await dialogs.ShowDiffPreviewAsync(new DiffPreviewDialogRequest("Stash diff", entry.Display, lines));
+            await dialogs.ShowDiffPreviewAsync(
+                new DiffPreviewDialogRequest("Stash diff", entry.Display, lines, () => ReadAsync(null)));
         }
         catch (GitException exception)
         {

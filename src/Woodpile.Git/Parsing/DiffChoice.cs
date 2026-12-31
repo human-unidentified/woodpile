@@ -17,8 +17,10 @@ public static class DiffChoice
         {
             // A rename or copy pair names the old path only in OldPath. With status.renames=false
             // the old path is its own row, and that row must still get the diff.
+            // The read stops at a file that is too large, so the diff of the path can be missing for that reason.
             return files.FirstOrDefault(file =>
-                file.OldPath.Length > 0 && string.Equals(file.OldPath, path, StringComparison.Ordinal));
+                    file.OldPath.Length > 0 && string.Equals(file.OldPath, path, StringComparison.Ordinal))
+                ?? files.FirstOrDefault(file => file.IsTooLarge);
         }
 
         if (parts.Count < 2)
@@ -33,7 +35,8 @@ public static class DiffChoice
             NewPath = added.NewPath,
             IsBinary = removed.IsBinary || added.IsBinary,
             IsDeletedFile = false,
-            Hunks = [.. removed.Hunks, .. added.Hunks],
+            Hunks = added.IsTooLarge ? [] : [.. removed.Hunks, .. added.Hunks],
+            IsTooLarge = removed.IsTooLarge || added.IsTooLarge,
             HasDecodingErrors = removed.HasDecodingErrors || added.HasDecodingErrors,
             NewBlobId = added.NewBlobId,
             NewMode = added.NewMode,

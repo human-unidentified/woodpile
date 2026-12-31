@@ -10,6 +10,7 @@
 - Pull without rebase warns when the upstream of the current branch looks rewritten (after a force push), also when the pull itself fetches that push. It offers a rebase with a backup ref and lists the commits that the rebase removes.
 
 ### Changed
+- A diff of more than 4 MB for one file is no longer read on its own: the view says that it is too large and offers "Show anyway". Stage and discard of hunks and lines are off until you show it.
 - Compare branches previews the selected commit in the same window on a single click; double-click, Enter or the context menu opens it in History, and the commit menu can copy the SHA or return to the branch changes.
 
 ### Fixed
