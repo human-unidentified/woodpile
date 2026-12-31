@@ -94,6 +94,25 @@ public sealed class DialogSizeWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task RestoredDialog_DoesNotOpenMaximizedAgain()
+    {
+        await app.RunAsync(async driver =>
+        {
+            driver.ViewModel.SaveDialogSize(nameof(KeyboardShortcutsDialog), 900, 600, maximized: true);
+            var dialog = new KeyboardShortcutsDialog();
+            var shown = dialog.ShowDialog(driver.Window);
+            await driver.WaitForDialogAsync<KeyboardShortcutsDialog>();
+            await driver.WaitForIdleAsync();
+            dialog.WindowState = WindowState.Normal;
+            Dispatcher.UIThread.RunJobs();
+            dialog.Close();
+            await shown;
+
+            Assert.False(driver.ViewModel.DialogSize(nameof(KeyboardShortcutsDialog))!.Maximized);
+        });
+    }
+
+    [Fact]
     public async Task TooLargeSavedSize_OpensOnTheScreen()
     {
         await app.RunAsync(async driver =>

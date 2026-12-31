@@ -36,6 +36,7 @@ public abstract class DialogBase : Window
     private bool _fitHeightOnOpen;
     private readonly bool _remembersSize;
     private Size? _savedSize;
+    private bool _openMaximized;
     private Size _openSize;
     private Size _normalSize;
 
@@ -198,6 +199,7 @@ public abstract class DialogBase : Window
             Height = size.Height;
         }
 
+        _openMaximized = saved.Maximized;
         if (saved.Maximized)
         {
             WindowState = WindowState.Maximized;
@@ -221,7 +223,8 @@ public abstract class DialogBase : Window
     {
         var maximized = WindowState == WindowState.Maximized;
         // A size that the user did not change is not saved, so a smaller screen does not replace the saved one.
-        if (_remembersSize && _openSize != default && (maximized || _normalSize != _openSize))
+        var stateChanged = maximized != _openMaximized;
+        if (_remembersSize && _openSize != default && (maximized || stateChanged || _normalSize != _openSize))
         {
             Preferences?.SaveDialogSize(GetType().Name, _normalSize.Width, _normalSize.Height, maximized);
         }
