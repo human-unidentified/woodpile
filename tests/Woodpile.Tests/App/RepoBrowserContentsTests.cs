@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
-using Woodpile.Git.Blame;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.App.Fakes;

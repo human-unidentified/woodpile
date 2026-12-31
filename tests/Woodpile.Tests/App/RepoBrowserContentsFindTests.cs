@@ -1,5 +1,4 @@
 using Woodpile.App.ViewModels;
-using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.Fixtures;
 

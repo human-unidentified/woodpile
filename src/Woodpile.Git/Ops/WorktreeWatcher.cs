@@ -1,4 +1,3 @@
-using System.IO;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 

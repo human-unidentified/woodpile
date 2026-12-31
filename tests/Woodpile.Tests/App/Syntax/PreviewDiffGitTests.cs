@@ -3,7 +3,6 @@ using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
 

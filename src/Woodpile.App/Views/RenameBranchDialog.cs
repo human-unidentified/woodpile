@@ -1,8 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
-using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 

@@ -5,7 +5,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
-using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
 

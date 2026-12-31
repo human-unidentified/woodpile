@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
@@ -11,7 +10,6 @@ using Woodpile.App.ViewModels.Syntax;
 using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
-using Woodpile.Platform.Storage;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 

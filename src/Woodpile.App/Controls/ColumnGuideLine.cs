@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Controls;
 

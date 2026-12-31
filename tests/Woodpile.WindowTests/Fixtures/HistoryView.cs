@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;

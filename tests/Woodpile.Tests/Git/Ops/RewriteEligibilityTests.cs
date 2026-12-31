@@ -1,7 +1,6 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 using static Woodpile.Tests.Git.Ops.RewriteTestHelpers;
 

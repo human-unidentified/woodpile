@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;

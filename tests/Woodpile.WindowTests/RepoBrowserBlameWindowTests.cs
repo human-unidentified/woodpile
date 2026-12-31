@@ -14,7 +14,6 @@ using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Storage;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 

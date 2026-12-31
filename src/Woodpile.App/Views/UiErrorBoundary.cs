@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;

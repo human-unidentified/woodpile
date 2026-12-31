@@ -1,8 +1,6 @@
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
-using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
 

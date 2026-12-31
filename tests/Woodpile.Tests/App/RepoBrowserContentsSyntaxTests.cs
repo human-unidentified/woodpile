@@ -2,7 +2,6 @@ using Woodpile.App.Highlighting;
 using Woodpile.App.Highlighting.TextMate;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
-using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;

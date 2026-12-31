@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.ViewModels.Syntax;
