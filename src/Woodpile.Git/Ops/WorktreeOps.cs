@@ -21,6 +21,9 @@ public sealed class WorktreeOps
     private readonly StatusParser _statusParser;
     private readonly int _maxInitialActivityFiles;
 
+    // Test seam (InternalsVisibleTo): another writer holds the labels lock.
+    internal Action? MetadataLockBusy { get; set; }
+
     public WorktreeOps(GitRunner runner, int maxInitialActivityFiles = DefaultMaxInitialActivityFiles)
     {
         _runner = runner;
@@ -597,7 +600,7 @@ public sealed class WorktreeOps
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<T> WithMetadataLockAsync<T>(
+    private async Task<T> WithMetadataLockAsync<T>(
         string metadataPath,
         Func<Task<T>> action,
         CancellationToken cancellationToken)
@@ -620,7 +623,7 @@ public sealed class WorktreeOps
         }
     }
 
-    private static async Task<FileStream> AcquireMetadataLockAsync(string lockPath, CancellationToken cancellationToken)
+    private async Task<FileStream> AcquireMetadataLockAsync(string lockPath, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         while (true)
@@ -646,6 +649,7 @@ public sealed class WorktreeOps
                 }
             }
 
+            MetadataLockBusy?.Invoke();
             await Task.Delay(MetadataLockRetryDelay, cancellationToken).ConfigureAwait(false);
         }
     }

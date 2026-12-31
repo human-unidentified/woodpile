@@ -152,10 +152,24 @@ public sealed class AskPassGitTests : IDisposable
     {
         var open = 0;
         var most = 0;
+        var waited = new List<bool>();
+        var bothArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.QuestionArrived = waits =>
+        {
+            lock (waited)
+            {
+                waited.Add(waits);
+                if (waited.Count == 2)
+                {
+                    bothArrived.SetResult();
+                }
+            }
+        };
         _answer = async (question, token) =>
         {
             most = Math.Max(most, Interlocked.Increment(ref open));
-            await Task.Delay(200, token);
+            // The first question stays open until the other command asks too.
+            await bothArrived.Task.WaitAsync(Limit, token);
             Interlocked.Decrement(ref open);
             return "x";
         };
@@ -165,6 +179,7 @@ public sealed class AskPassGitTests : IDisposable
             FillWithoutHelper,
             new GitOptions { StandardInput = CredentialRequest })));
 
+        Assert.Equal([false, true], waited.Take(2));
         Assert.Equal(1, most);
         Assert.Equal(4, _questions.Count);
     }

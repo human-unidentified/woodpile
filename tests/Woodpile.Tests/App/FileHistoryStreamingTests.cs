@@ -344,6 +344,8 @@ public sealed class FileHistoryStreamingTests
         Assert.True(history.HasReachedEnd);
         Assert.False(history.IsLoading);
 
+        // The replaced run stopped its read, so nothing of it can come later.
+        await scriptA.ReaderFinished.WaitAsync(TimeSpan.FromSeconds(5));
         scriptA.Fail(new InvalidOperationException("late"));
         scriptA.Complete();
         Assert.Equal(2, history.Entries.Count);
@@ -697,21 +699,28 @@ public sealed class FileHistoryStreamingTests
             Script script,
             [EnumeratorCancellation] CancellationToken token)
         {
-            while (true)
+            try
             {
-                var message = await script.ReadAsync(token).ConfigureAwait(false);
-                if (message.IsEnd)
+                while (true)
                 {
-                    yield break;
-                }
+                    var message = await script.ReadAsync(token).ConfigureAwait(false);
+                    if (message.IsEnd)
+                    {
+                        yield break;
+                    }
 
-                if (message.Error is not null)
-                {
-                    throw message.Error;
-                }
+                    if (message.Error is not null)
+                    {
+                        throw message.Error;
+                    }
 
-                script.MarkRead();
-                yield return message.Commit!;
+                    script.MarkRead();
+                    yield return message.Commit!;
+                }
+            }
+            finally
+            {
+                script.FinishReading();
             }
         }
     }
@@ -723,6 +732,11 @@ public sealed class FileHistoryStreamingTests
         private int _readCount;
         private int _waitCount;
         private TaskCompletionSource? _waiter;
+        private readonly TaskCompletionSource _readerFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task ReaderFinished => _readerFinished.Task;
+
+        public void FinishReading() => _readerFinished.TrySetResult();
 
         public int ReadCount
         {

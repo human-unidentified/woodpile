@@ -7,6 +7,7 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
 {
     private readonly Queue<Action> _queued = new();
     private readonly Queue<Action> _background = new();
+    private int _resultInvokes;
 
     /// <summary>True keeps posted work until the test calls <see cref="RunPosted"/>.</summary>
     public bool HoldPosts { get; init; }
@@ -79,7 +80,14 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
         return task;
     }
 
-    public Task<T> InvokeAsync<T>(Func<T> action) => Task.FromResult(action());
+    /// <summary>How many calls asked for a result.</summary>
+    public int ResultInvokes => Volatile.Read(ref _resultInvokes);
+
+    public Task<T> InvokeAsync<T>(Func<T> action)
+    {
+        Interlocked.Increment(ref _resultInvokes);
+        return Task.FromResult(action());
+    }
 
     public IUiTimer CreateTimer(TimeSpan interval, Action tick)
     {

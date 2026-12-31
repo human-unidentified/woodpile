@@ -21,6 +21,9 @@ internal sealed class AskPassServer : IDisposable
 
     public AskPass AskPass { get; }
 
+    // Test seam (InternalsVisibleTo): a question arrived. True: it waits for an earlier one.
+    internal Action<bool>? QuestionArrived { get; set; }
+
     public static string Pack(string command, string folder, string prompt) => command + "\0" + folder + "\0" + prompt;
 
     public void Dispose() => _pipe.Dispose();
@@ -33,7 +36,9 @@ internal sealed class AskPassServer : IDisposable
             return null;
         }
 
-        await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var turn = _oneAtATime.WaitAsync(cancellationToken);
+        QuestionArrived?.Invoke(!turn.IsCompleted);
+        await turn.ConfigureAwait(false);
         try
         {
             // Ssh asks again after a refused answer. One Cancel refuses all questions of the git command.

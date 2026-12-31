@@ -569,12 +569,14 @@ public sealed class RepoBrowserContentsTests
             references.AddRange(await RunCycleAsync(session, cache));
         }
 
-        await Task.Delay(20);
-        for (var attempt = 0; attempt < 3; attempt++)
+        // A call that ends late can hold a model for a moment.
+        await WaitUntilAsync(() =>
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
-        }
+            GC.Collect();
+            return references.All(reference => !reference.IsAlive);
+        });
 
         Assert.All(references, reference => Assert.False(reference.IsAlive));
     }
