@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Platform.Storage;
@@ -155,6 +156,25 @@ public sealed class PushFlowGitTests : IDisposable
         await _main.Push.RunAsync(_tab, "main");
 
         Assert.Equal(Sha(_repo.RepoPath, "HEAD"), Sha(_remotePath, "main"));
+    });
+
+    [Fact]
+    public Task RejectedPush_ShowsTheTextOfGitOnce() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+
+        await AddRemoteAsync();
+        _repo.Run("push", "--quiet", "-u", Remote, "main");
+        _repo.Run("commit", "--quiet", "--amend", "-m", "Add the file again");
+        await _tab.RefreshInfoAsync();
+        _dialogs.Answer(new PushDialogResult(Remote, "main", "main", Track: false, PushAllTags: false, ForcePush: false));
+
+        await _main.Push.RunAsync(_tab, "main");
+
+        Assert.Equal("Push failed", _tab.Progress.Title);
+        Assert.Contains("[rejected]", _tab.Progress.Error);
+        Assert.Equal(1, Regex.Count(_tab.Progress.Log, @"\[rejected\]"));
+        Assert.Equal(1, Regex.Count(_tab.Progress.Log, "error: failed to push"));
     });
 
     [Fact]
