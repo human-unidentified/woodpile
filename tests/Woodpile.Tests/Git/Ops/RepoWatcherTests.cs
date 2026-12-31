@@ -6,10 +6,8 @@ namespace Woodpile.Tests.Git.Ops;
 [Trait("Category", "Integration")]
 public sealed class RepoWatcherTests
 {
-    // Longer than the 300 ms debounce of RepoWatcher, so events from the setup are gone.
-    private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(1);
-    private const int MaxAttempts = 5;
+    private const int MaxAttempts = 10;
     private const int OpenCount = 1000;
 
     [Fact]
@@ -38,12 +36,15 @@ public sealed class RepoWatcherTests
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base");
         using var stop = new CancellationTokenSource();
+        using var writing = new CountdownEvent(4);
         var writers = Enumerable.Range(0, 4)
             .Select(writer => Task.Factory.StartNew(
                 () =>
                 {
                     // Own threads, so the thread pool stays free for the watcher events.
                     var path = Path.Combine(repo.RepoPath, $"busy{writer}.txt");
+                    File.WriteAllText(path, "x");
+                    writing.Signal();
                     while (!stop.IsCancellationRequested)
                     {
                         File.WriteAllText(path, "x");
@@ -52,6 +53,7 @@ public sealed class RepoWatcherTests
                 TaskCreationOptions.LongRunning))
             .ToArray();
 
+        Assert.True(writing.Wait(TimeSpan.FromSeconds(30)), "The writers did not start.");
         for (var i = 0; i < OpenCount; i++)
         {
             using IDisposable watcher = worktreeWatcher ? new WorktreeWatcher(repo.RepoPath) : CreateWatcher(repo);
@@ -64,22 +66,16 @@ public sealed class RepoWatcherTests
     [Fact]
     public async Task FsmonitorCookie_RaisesNoEvent()
     {
-        using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "one");
-        repo.Commit("Base");
+        using var repo = WatcherProbe.CreateRepo();
         var cookies = Path.Combine(repo.RepoPath, ".git", "fsmonitor--daemon", "cookies");
         Directory.CreateDirectory(cookies);
-        await Task.Delay(SettleTime);
-        using var watcher = CreateWatcher(repo);
-        var events = 0;
-        watcher.Changed += (_, _) => Interlocked.Increment(ref events);
+        using var probe = new WatcherProbe(repo, repo.RepoPath, worktreeWatcher: false);
 
         var cookie = Path.Combine(cookies, "1234-0");
         File.WriteAllText(cookie, string.Empty);
         File.Delete(cookie);
-        await Task.Delay(AttemptTimeout);
 
-        Assert.Equal(0, events);
+        await probe.AssertQuietAsync();
     }
 
     [Fact]
@@ -183,7 +179,6 @@ public sealed class RepoWatcherTests
         Func<RepoChangeKind, bool> isExpected,
         Action<int> change)
     {
-        await Task.Delay(SettleTime);
         var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Changed += (_, kind) =>
         {

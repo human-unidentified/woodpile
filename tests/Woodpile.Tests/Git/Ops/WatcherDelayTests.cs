@@ -71,6 +71,27 @@ public sealed class WatcherDelayTests
     }
 
     [Fact]
+    public void ContinuousWorktreeChanges_RaiseWithinTwoSeconds()
+    {
+        var tree = MissingTree();
+        var time = new ManualTimeProvider();
+        using var watcher = new WorktreeWatcher(tree, null, WorkingTreeChanges.DefaultCheckLimit, time);
+        var events = RecordWorktreeEvents(watcher);
+
+        for (var index = 0; index < 19; index++)
+        {
+            watcher.HandleChange(Path.Combine(tree, "src", $"file{index}.txt"), WatcherChangeTypes.Changed);
+            time.Advance(TimeSpan.FromMilliseconds(100));
+        }
+
+        Assert.Empty(events);
+
+        watcher.HandleChange(Path.Combine(tree, "src", "last.txt"), WatcherChangeTypes.Changed);
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.Single(events);
+    }
+
+    [Fact]
     public void GitChanges_CoalesceKindsAndWaitForPause()
     {
         var tree = MissingTree();

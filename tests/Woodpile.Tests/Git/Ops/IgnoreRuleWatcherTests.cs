@@ -20,8 +20,12 @@ public sealed class IgnoreRuleWatcherTests
         await watch.AssertQuietAsync();
 
         File.WriteAllText(RuleFile(repo, tree, source), "# no rules\n");
-        // A linked worktree has no watcher on the common git folder here, so only the list is read again.
-        await Task.Delay(WatcherProbe.Settle);
+        await watch.SettleAsync();
+        // No watcher of a worktree sees a rule file in the git folder, so only the end of the reuse time helps.
+        if (worktreeWatcher && source is IgnoreSource.InfoExclude or IgnoreSource.ExcludesFile)
+        {
+            watch.ExpireAnswers();
+        }
 
         await watch.WaitForEventAsync(attempt => Write(tree, folder + "/x.dll", $"change {attempt}"));
     }
@@ -39,7 +43,12 @@ public sealed class IgnoreRuleWatcherTests
         await watch.AssertQuietAsync();
 
         repo.Run("config", "core.excludesFile", Path.Combine(repo.RepoPath, ".git", "other-ignore"));
-        await Task.Delay(WatcherProbe.Settle);
+        await watch.SettleAsync();
+        // No watcher of a worktree sees the config.
+        if (worktreeWatcher)
+        {
+            watch.ExpireAnswers();
+        }
 
         await watch.WaitForEventAsync(attempt => Write(repo.RepoPath, folder + "/x.dll", $"change {attempt}"));
     }
@@ -56,8 +65,7 @@ public sealed class IgnoreRuleWatcherTests
         await watch.WaitForCommandAsync("check-ignore");
         await watch.AssertQuietAsync();
 
-        repo.Run("add", "--force", "bin/x.txt");
-        await watch.SettleAsync();
+        await watch.ChangeAndSettleAsync(() => repo.Run("add", "--force", "bin/x.txt"));
 
         await watch.WaitForEventAsync(attempt => repo.WriteFile("bin/x.txt", $"change {attempt}"));
     }
