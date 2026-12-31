@@ -157,3 +157,27 @@ Use `git push --force-with-lease` only on your own branch and only before review
 ## Urgent fixes
 
 Use the same path: a `fix/…` branch, a pull request, and rebase or squash merge. Do not bypass protection.
+
+## Build on Linux
+
+The Linux build is not tested. Use it at your own risk.
+
+Native AOT cannot build for another OS. Run `./build-linux.sh` on Linux, or `build-linux.cmd` on Windows with WSL. The result is in `output/linux-x64`. Every pull request also builds a Linux package in CI.
+
+Setup, runtime packages and known limits: [linux/README.md](linux/README.md).
+
+## Source folders
+
+```text
+src/Woodpile.Platform/    Processes, settings, logging, OS shell (no git, no UI)
+src/Woodpile.Git/         Git runner, parsers, models, operations, search (no UI)
+src/Woodpile.App.ViewModels/ View models and command flows (no Avalonia)
+src/Woodpile.App/         Avalonia application (Woodpile.exe)
+tests/Woodpile.Tests/     xUnit tests
+tests/Woodpile.WindowTests/ Tests of the main window, no screen needed
+docs/                     Release process and notes
+```
+
+## How Woodpile talks to Git
+
+Woodpile starts `git` with an argument list (never a shell string), reads machine-readable output (`-z`, `--porcelain`, custom `--format`) as a stream, and logs every call. There is no `libgit2`.
