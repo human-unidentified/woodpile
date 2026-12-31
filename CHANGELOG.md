@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Image files (PNG, JPEG, GIF, BMP, ICO, WebP) show as pictures in Changes, commit details, comparisons, file history and Browse files: the old and the new version side by side, with their size in pixels and in bytes. A selection of several files shows the pictures of up to 1 MB; an image over 20 MB or 40 megapixels is not previewed.
+
 ### Changed
 - In a diff of several files each file starts with a full-width bar with its name. A long path is cut at its start, and the tooltip shows it whole. The bar text is not selectable.
 - While you scroll such a diff, the bar of the file at the top stays there until the bar of the next file pushes it out. Page Up and Page Down, the search and the arrow keys do not leave a line under it.
@@ -22,7 +25,6 @@ Woodpile 0.6.0 adds a command for all branches and more protection for your work
 
 ### Added
 - Commit checks the staged changes and warns about `.env` files, private keys, certificates, common access tokens, passwords in code and files over 10 MB; you can cancel, commit anyway, or turn off the warning for one item in that repository.
-- Image files (PNG, JPEG, GIF, BMP, ICO, WebP) show as pictures in Changes, commit details, comparisons, file history and Browse files: the old and the new version side by side, with their size in pixels and in bytes. A selection of several files shows the pictures of up to 1 MB; an image over 20 MB or 40 megapixels is not previewed.
 - A copy that a discard of a hunk or lines left after a crash or a failure shows in the status bar of the repository. You can compare it with the file, restore it without writing over anything, or delete it.
 - Discarding edits in tracked files keeps a backup in Actions > Backups that can be restored after confirmation.
 - Update all branches (Ctrl+Shift+U, the Pull arrow or the Local branches menu) fetches and moves every local branch to its upstream without switching branches, skips branches with own commits, and asks before it resets a branch to a rebased upstream.
