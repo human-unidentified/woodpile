@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.Git.Ops;
 using Woodpile.Platform.Shell;
 using Woodpile.Tests.Fixtures;
@@ -6,6 +7,7 @@ using Woodpile.Tests.Fixtures;
 namespace Woodpile.Tests.Git.Ops;
 
 [Trait("Category", "Integration")]
+[SuppressMessage("Design", "CA1001", Justification = "xUnit calls IAsyncLifetime.DisposeAsync, which disposes the repository.")]
 public sealed class HardResetOpsGitTests : IAsyncLifetime
 {
     private const string Mine = "mine\n";

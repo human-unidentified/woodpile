@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
@@ -540,6 +541,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     }
 
     /// <summary>The real loader, which ends a load only while the gate is open.</summary>
+    [SuppressMessage("Design", "CA1001", Justification = "A load that the test left behind can still use the semaphore, which has no wait handle to free.")]
     private sealed class GatedLoader : ISyntaxLoader
     {
         private readonly SyntaxLoader _loader = HighlightFixture.CreateLoader(_ => { });

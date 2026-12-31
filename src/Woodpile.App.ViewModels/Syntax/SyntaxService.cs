@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.App.Highlighting;
 using Woodpile.Git.Model;
 
@@ -8,6 +9,7 @@ namespace Woodpile.App.ViewModels.Syntax;
 /// background thread. The newest diff goes first: it cancels older work, which starts again while its
 /// diff is still wanted. Call it on the UI thread.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "It lives as long as the app, and a load that still runs releases the semaphore at its end.")]
 public sealed class SyntaxService(
     IUiDispatcher ui,
     ISyntaxLoader loader,

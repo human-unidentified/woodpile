@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.App.ViewModels;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
@@ -6,6 +7,7 @@ using Woodpile.Tests.Fixtures;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
+[SuppressMessage("Design", "CA1001", Justification = "xUnit calls IAsyncLifetime.DisposeAsync, which disposes the repository.")]
 public sealed class AmendDraftGitTests : IAsyncLifetime
 {
     private readonly TempRepo _repo = new();

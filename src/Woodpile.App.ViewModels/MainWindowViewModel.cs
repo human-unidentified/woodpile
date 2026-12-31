@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.ViewModels.Flows;
@@ -15,6 +16,7 @@ using Woodpile.Platform.Tools;
 
 namespace Woodpile.App.ViewModels;
 
+[SuppressMessage("Design", "CA1001", Justification = "It lives as long as the app, and a status read can release the semaphore after the window closed.")]
 public partial class MainWindowViewModel : ViewModelBase
 {
     private const string DefaultStatusMessage = "";

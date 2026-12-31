@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Woodpile.Git.Model;
@@ -8,6 +9,7 @@ namespace Woodpile.App.ViewModels;
 
 public sealed partial class RepoBrowserViewModel
 {
+    [SuppressMessage("Usage", "CA2213", Justification = "The load that gets the source disposes it when it ends. Dispose only cancels it.")]
     private CancellationTokenSource? _lastChangeCancellation;
     private bool _isShallowForLastChange;
     private bool _lastModifiedUnsupported;

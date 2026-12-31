@@ -1,9 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
 
 /// <summary>Finds the commits that "git submodule update" leaves with no ref.</summary>
+[SuppressMessage("Design", "CA1001", Justification = "The semaphore never creates a wait handle, so there is nothing to free.")]
 public sealed class SubmoduleLossReader
 {
     // Without them git looks for the folder of the submodule, which can be gone.
