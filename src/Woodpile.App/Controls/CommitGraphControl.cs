@@ -79,7 +79,7 @@ public sealed class CommitGraphControl : Control
             var top = new Point(LaneX(lane), 0);
             if (lane == commitLane)
             {
-                if (bottomContains(row, lane) is false)
+                if (BottomContains(row, lane) is false)
                 {
                     context.DrawLine(_lanePens[LaneColor(lane)], top, commitPoint);
                 }
@@ -156,7 +156,7 @@ public sealed class CommitGraphControl : Control
             ? brush
             : fallback;
 
-    private static bool bottomContains(GraphRow row, int lane) => Contains(row.BottomLanes, lane);
+    private static bool BottomContains(GraphRow row, int lane) => Contains(row.BottomLanes, lane);
 
     private bool IsVisibleLane(int lane)
     {

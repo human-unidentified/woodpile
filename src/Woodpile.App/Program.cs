@@ -8,7 +8,7 @@ using Woodpile.Platform.Storage;
 
 namespace Woodpile.App;
 
-sealed class Program
+internal sealed class Program
 {
     internal static Stopwatch StartupWatch { get; private set; } = new();
 
