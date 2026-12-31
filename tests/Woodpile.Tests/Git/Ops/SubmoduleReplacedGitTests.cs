@@ -178,7 +178,7 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
                 break;
             case "ignored in nested":
                 _repo.Run("-C", SubmodulePath, "submodule", "--quiet", "add", _child.RepoPath, "nested");
-                _repo.Run("-C", SubmodulePath, "commit", "--quiet", "-m", "Add nested");
+                _repo.Run("-C", SubmodulePath, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "Add nested");
                 IgnoreLogs(SubmodulePath + "/nested");
                 _repo.WriteFile(SubmodulePath + "/nested/own.log", Mine);
                 Assert.Empty(_repo.Run("-C", SubmodulePath, "status", "--porcelain", "--ignored").StandardOutput);
