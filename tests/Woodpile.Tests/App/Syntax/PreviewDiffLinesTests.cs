@@ -1,5 +1,6 @@
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
 
 namespace Woodpile.Tests.App.Syntax;
@@ -56,6 +57,8 @@ public sealed class PreviewDiffLinesTests
         var (lines, files, _) = PreviewDiffLines.Build([], "Nothing.", nameOneFile: true);
 
         Assert.Equal("Nothing.", Assert.Single(lines).Text);
+        // Side by side shows a context line in both halves.
+        Assert.Null(Assert.Single(SideBySideBuilder.Build(lines)).Right);
         Assert.Empty(files);
     }
 }
