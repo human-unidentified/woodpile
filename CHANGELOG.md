@@ -16,6 +16,7 @@
 - Blame is off for a submodule in Changes, commit details and file history, where git cannot annotate it.
 - Stash drop puts an entry back when another tool added a stash just before the drop and git removed that one.
 - Update all branches keeps a submodule with the `rebase` or `merge` update mode when its autostash would lose files.
+- In a repository with no commits, the Discard button is off until you select files in the Changes view.
 
 ## [0.6.0] - 2026-12-31
 
