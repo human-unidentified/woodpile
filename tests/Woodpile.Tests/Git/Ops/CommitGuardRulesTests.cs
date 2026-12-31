@@ -46,6 +46,7 @@ public sealed class CommitGuardRulesTests
         { $"id = {AwsKey}", CommitGuardRules.AwsAccessKey },
         { $"GH={GitHubToken}", CommitGuardRules.GitHubToken },
         { FineGrainedToken, CommitGuardRules.GitHubToken },
+        { $"token = \"{GitHubToken}\"", CommitGuardRules.GitHubToken },
         { $"hook: {SlackToken}", CommitGuardRules.SlackToken },
         { "var apiKey = \"q8Zr2LmX0vTnB7sKdW4y\";", CommitGuardRules.SecretAssignment },
         { "\"client_secret\": \"q8Zr2LmX0vTnB7sKdW4y\"", CommitGuardRules.SecretAssignment },

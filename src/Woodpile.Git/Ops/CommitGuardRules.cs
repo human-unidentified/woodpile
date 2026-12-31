@@ -87,6 +87,8 @@ public static class CommitGuardRules
         Func<CommitGuardMatch, bool>? isKnown = null,
         CancellationToken cancellationToken = default)
     {
+        // One value gets one finding, from the first rule that matches it.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var rule in SecretRules)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -95,7 +97,6 @@ public static class CommitGuardRules
                 continue;
             }
 
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             var line = 1;
             var counted = 0;
             var reported = 0;

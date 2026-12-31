@@ -125,6 +125,21 @@ public sealed class CommitFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task SecondCommitWhileTheDialogIsOpen_DoesNothing() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await StageAsync(".env", "A=1");
+        _dialogs.AnswerAsync(null, async () => Assert.False(await _main.Commits.RunAsync(_tab)));
+        // A second question would take this answer and commit.
+        _dialogs.Answer(new CommitGuardDialogResult(Allow: null));
+
+        await _main.Commits.RunAsync(_tab);
+
+        Assert.Single(_dialogs.Shown);
+        Assert.Equal("Add a file", Log(_repo.RepoPath, "HEAD"));
+    });
+
+    [Fact]
     public Task StagedChangeWhileTheDialogIsOpen_IsCheckedAgain() => UiThread.Run(async () =>
     {
         await OpenAsync();

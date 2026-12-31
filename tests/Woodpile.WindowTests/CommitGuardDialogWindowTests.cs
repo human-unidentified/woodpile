@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.Views;
@@ -79,6 +81,69 @@ public sealed class CommitGuardDialogWindowTests(HeadlessApp app)
                 }
             }
         });
+    }
+
+    [Theory]
+    [InlineData(false, PhysicalKey.Enter)]
+    [InlineData(false, PhysicalKey.Escape)]
+    [InlineData(true, PhysicalKey.Enter)]
+    [InlineData(true, PhysicalKey.Escape)]
+    public async Task QuestionOfACommit_KeepsTheFocus_AndTheKeyCancels(bool byShortcut, PhysicalKey key)
+    {
+        using var repo = HistoryRepo.Create(1);
+        // The fake key is built from parts, so no scanner reads it from this file.
+        repo.WriteFile("settings.json", "id = AKIA" + "Q7F3ZK9PLM2XWVTB");
+        repo.Run("add", "settings.json");
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            driver.Press(PhysicalKey.G, WindowDriver.PlatformModifier | RawInputModifiers.Shift);
+            tab.CommitMessage = "Change";
+            var box = driver.Find<TextBox>("CommitMessageBox");
+            var commit = driver.Window.GetVisualDescendants().OfType<Button>()
+                .Single(button => Equals(button.Content, tab.CommitButtonText));
+            await driver.WaitForAsync(() => tab.CanCommit && commit.IsEffectivelyEnabled && commit.Bounds.Width > 0);
+            var opened = 0;
+            using var openings = Window.WindowOpenedEvent.AddClassHandler<CommitGuardDialog>((_, _) => opened++);
+            // The headless platform gives the dialog its focus back later, and Windows does not. So watch the main window.
+            var stolen = new List<object?>();
+            driver.Window.AddHandler(InputElement.GotFocusEvent, OnFocus, handledEventsToo: true);
+
+            Control start = byShortcut ? box : commit;
+            if (byShortcut)
+            {
+                box.Focus();
+                driver.Press(PhysicalKey.Enter, WindowDriver.PlatformModifier);
+            }
+            else
+            {
+                WindowDriver.Click(commit);
+            }
+
+            var dialog = await driver.WaitForDialogAsync<CommitGuardDialog>();
+            // The closed progress sheet gives the focus back with a posted call.
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(stolen);
+            Assert.True(ButtonWithText(dialog, "Cancel").IsFocused);
+
+            WindowDriver.Press(dialog, key);
+
+            await driver.WaitForAsync(() => !dialog.IsVisible && start.IsFocused);
+            Assert.Equal(1, opened);
+            Assert.Equal("Change", tab.CommitMessage);
+            driver.Window.RemoveHandler(InputElement.GotFocusEvent, OnFocus);
+
+            void OnFocus(object? sender, RoutedEventArgs e)
+            {
+                if (driver.Window.OwnedWindows.Count > 0)
+                {
+                    stolen.Add(e.Source);
+                }
+            }
+        });
+
+        Assert.Equal("1", repo.Run("rev-list", "--count", "HEAD").StandardOutput.Trim());
     }
 
     private static Button ButtonWithText(Window dialog, string text) =>
