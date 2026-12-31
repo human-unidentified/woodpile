@@ -72,7 +72,7 @@ public sealed class TempRepo : IDisposable
 
     public TempRepo()
     {
-        Runner = new GitRunner(GitPath.Value);
+        Runner = new GitRunner(GitPath.Value) { CheckLimit = TimeSpan.FromMinutes(5) };
         RepoPath = Directory.CreateTempSubdirectory("woodpile-temprepo-").FullName;
         CopyDirectory(Template.Value, Path.Combine(RepoPath, ".git"));
     }

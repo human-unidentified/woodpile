@@ -1351,7 +1351,7 @@ internal sealed class OverwriteCheck
 
     private async Task<string> ReadBoundedGitAsync(string repoPath, string[] arguments, string? standardInput, CancellationToken cancellationToken)
     {
-        using var budget = new PatchReadBudget(maxOutputBytes: MaxCandidateBytes, maxLineBytes: MaxCandidateBytes);
+        using var budget = new PatchReadBudget(maxOutputBytes: MaxCandidateBytes, maxLineBytes: MaxCandidateBytes, timeout: _runner.CheckLimit);
         using var output = new PatchReadStream(budget);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.TimeoutToken);
         try

@@ -32,6 +32,10 @@ public sealed class GitRunner
     // For the window tests: git starts only after this task, so a test can change the window during a read.
     internal Task StartGate { get; set; } = Task.CompletedTask;
 
+    // For the tests: replaces the time limits of the safety checks. On a busy machine a check stops at the real
+    // limit and refuses the operation, or leaves files unchecked.
+    internal TimeSpan? CheckLimit { get; init; }
+
     /// <summary>"cat-file --batch-command" failed: this git is older than 2.36.</summary>
     internal bool LacksBatchCommand { get; set; }
 
