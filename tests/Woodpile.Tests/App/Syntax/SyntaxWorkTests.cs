@@ -61,8 +61,7 @@ public sealed class SyntaxWorkTests : IDisposable
         Commit("int before = 1;\n", "a.cs");
         var first = Commit("int first = 1;\n", "a.cs");
         var second = Commit("int second = 1;\n", "a.cs");
-        _tab = await OpenAsync();
-        await _tab.LoadHistoryAsync();
+        await OpenHistoryAsync();
 
         await SelectCommitAsync(first);
         await DelayEndsAsync();
@@ -76,7 +75,7 @@ public sealed class SyntaxWorkTests : IDisposable
 
         await SelectCommitAsync(first);
         await DelayEndsAsync();
-        await _tab.RefreshInfoAsync();
+        await _tab!.RefreshInfoAsync();
         await _ui.WaitForObservedAsync();
         Draw(_tab.CommitDetails.DiffLines);
         await DelayEndsAsync();
@@ -175,8 +174,7 @@ public sealed class SyntaxWorkTests : IDisposable
         Commit("int before = 1;\n", "a.cs");
         var first = Commit("int first = 1;\n", "a.cs");
         var second = Commit("int second = 1;\n", "a.cs");
-        _tab = await OpenAsync();
-        await _tab.LoadHistoryAsync();
+        await OpenHistoryAsync();
 
         await SelectCommitAsync(first);
         await DelayEndsAsync();
@@ -196,6 +194,16 @@ public sealed class SyntaxWorkTests : IDisposable
         _ui,
         _service = new SyntaxService(_ui, _counts, _ => { }),
         new GitRunner(_repo.Runner.ExecutablePath, _log));
+
+    // The history selects HEAD by itself and does not wait for its diff. A HEAD with no files has no diff,
+    // so that load cannot add to the counts of a test.
+    private async Task OpenHistoryAsync()
+    {
+        _repo.Run("commit", "--quiet", "--allow-empty", "-m", "Top");
+        _tab = await OpenAsync();
+        await _tab.LoadHistoryAsync();
+        await _ui.WaitForObservedAsync();
+    }
 
     private async Task OpenChangesAsync()
     {
