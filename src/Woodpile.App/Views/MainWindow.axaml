@@ -633,6 +633,13 @@
                             Click="OnFetchClick">
                         <TextBlock Text="Auto-fetch failed" Classes="caption warn" />
                     </Button>
+                    <Button Classes="flat status"
+                            x:Name="DiscardCopiesButton"
+                            IsVisible="{Binding ActiveTab.DiscardCopies.HasCopies, FallbackValue=False}"
+                            ToolTip.Tip="Files that stayed from a discard that did not finish. Select to restore or delete them."
+                            Click="OnDiscardCopiesClick">
+                        <TextBlock Text="{Binding ActiveTab.DiscardCopies.ButtonText}" Classes="caption warn" />
+                    </Button>
                     <!-- In the status bar, so that it covers and moves nothing. -->
                     <Button x:Name="SlowStatusButton"
                             Classes="flat status"

@@ -222,6 +222,7 @@ public partial class RepoTabViewModel
         WorktreeList.UpdateCurrentWorktreeStatus(status);
         UpdateRewriteState();
         _ui.Observe(Health.CheckOnceAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
+        _ui.Observe(DiscardCopies.RefreshAsync(), "Discard copies");
 
         bool IsOutdated() =>
             _disposed || generation < _shownStatusGeneration;

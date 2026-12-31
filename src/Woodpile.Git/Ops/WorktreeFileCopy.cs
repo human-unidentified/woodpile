@@ -6,13 +6,15 @@ namespace Woodpile.Git.Ops;
 /// <summary>
 /// The content of one file from before a git command that can lose it. "git apply" deletes the file first and then
 /// writes the new one. The copy is deleted only when the file is known to be good, so a crash also leaves it.
+/// <see cref="DiscardCopyOps"/> lists a copy that stayed, as soon as this object is disposed.
 /// </summary>
-internal sealed class WorktreeFileCopy
+internal sealed class WorktreeFileCopy : IDisposable
 {
     private readonly string _path;
     private readonly string? _folder;
     private readonly string? _linkTarget;
     private readonly bool _isFolderLink;
+    private FileStream? _note;
 
     private WorktreeFileCopy(string path, string? folder, string? linkTarget)
     {
@@ -41,10 +43,10 @@ internal sealed class WorktreeFileCopy
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.TrimEnd('\r', '\n');
         cancellationToken.ThrowIfCancellationRequested();
-        WorktreeFileCopy copy;
+        WorktreeFileCopy opened;
         try
         {
-            copy = Create(Path.Combine(repoPath, path.Replace('/', Path.DirectorySeparatorChar)), Path.GetFullPath(gitDir));
+            opened = Create(DiscardOps.ToFullPath(repoPath, path), Path.GetFullPath(gitDir), path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -52,6 +54,7 @@ internal sealed class WorktreeFileCopy
                 $"Nothing was discarded. '{path}' could not be copied to the git folder first.\n{exception.Message}", exception);
         }
 
+        using var copy = opened;
         try
         {
             await change().ConfigureAwait(false);
@@ -69,7 +72,8 @@ internal sealed class WorktreeFileCopy
     }
 
     /// <param name="gitDir">The git folder of this worktree. git never looks at the copy there.</param>
-    public static WorktreeFileCopy Create(string path, string gitDir)
+    /// <param name="relativePath">The path in the repository, for a copy that stays.</param>
+    public static WorktreeFileCopy Create(string path, string gitDir, string? relativePath = null)
     {
         var linkTarget = new FileInfo(path).LinkTarget;
         if (linkTarget is null && !File.Exists(path))
@@ -77,9 +81,12 @@ internal sealed class WorktreeFileCopy
             return new WorktreeFileCopy(path, folder: null, linkTarget: null);
         }
 
-        var copy = new WorktreeFileCopy(path, Path.Combine(gitDir, $"woodpile-discard-{Guid.NewGuid():N}"), linkTarget);
+        var copy = new WorktreeFileCopy(path, Path.Combine(gitDir, $"{DiscardCopyOps.FolderPrefix}{Guid.NewGuid():N}"), linkTarget);
         try
         {
+            copy._note = new FileStream(copy._folder + DiscardCopyOps.NoteSuffix, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            copy._note.Write(TextEncodings.Utf8NoBom.GetBytes($"{(linkTarget is null ? "file" : "link")}\n{relativePath}"));
+            copy._note.Flush();
             Directory.CreateDirectory(copy._folder!);
             if (linkTarget is null)
             {
@@ -95,6 +102,7 @@ internal sealed class WorktreeFileCopy
         catch
         {
             copy.Delete();
+            copy.Dispose();
             throw;
         }
     }
@@ -143,12 +151,24 @@ internal sealed class WorktreeFileCopy
                 File.Delete(CopyPath);
             }
 
-            Directory.Delete(_folder);
+            if (Directory.Exists(_folder))
+            {
+                Directory.Delete(_folder);
+            }
+
+            Dispose();
+            File.Delete(_folder + DiscardCopyOps.NoteSuffix);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The file itself is good. A copy that stays in the git folder does no harm.
         }
+    }
+
+    public void Dispose()
+    {
+        _note?.Dispose();
+        _note = null;
     }
 
     private bool IsAsBefore()
@@ -234,7 +254,7 @@ internal sealed class WorktreeFileCopy
         }
     }
 
-    private static bool HasSameBytes(string first, string second)
+    internal static bool HasSameBytes(string first, string second)
     {
         using var one = OpenShared(first);
         using var two = OpenShared(second);

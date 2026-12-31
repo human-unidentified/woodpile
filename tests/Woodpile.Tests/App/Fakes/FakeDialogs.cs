@@ -66,6 +66,9 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<RewriteBackupsDialogResult?> ShowRewriteBackupsAsync(RewriteBackupsDialogRequest request) =>
         (RewriteBackupsDialogResult?)await ShowAsync(request, answer => answer is null or RewriteBackupsDialogResult);
 
+    public async Task<DiscardCopiesDialogResult?> ShowDiscardCopiesAsync(DiscardCopiesDialogRequest request) =>
+        (DiscardCopiesDialogResult?)await ShowAsync(request, answer => answer is null or DiscardCopiesDialogResult);
+
     public async Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         (string?)await ShowAsync(request, answer => answer is null or string);
 

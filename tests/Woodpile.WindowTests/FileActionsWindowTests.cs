@@ -627,6 +627,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
         public Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) => throw new NotSupportedException();
 
         public Task<RewriteBackupsDialogResult?> ShowRewriteBackupsAsync(RewriteBackupsDialogRequest request) => throw new NotSupportedException();
+        public Task<DiscardCopiesDialogResult?> ShowDiscardCopiesAsync(DiscardCopiesDialogRequest request) => throw new NotSupportedException();
 
         public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) => throw new NotSupportedException();
 

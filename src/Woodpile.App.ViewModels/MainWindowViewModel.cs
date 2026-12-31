@@ -458,6 +458,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Tags = new TagFlow(this, Operations, dialogs);
         Stashes = new StashFlow(this, Operations, dialogs);
         Rewrite = new RewriteFlow(this, Operations, dialogs, LogCritical);
+        DiscardCopies = new DiscardCopyFlow(this, Operations, dialogs, platformShell);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         BranchCompare = new BranchCompareFlow(this, dialogs, LogCritical);
         Submodule = new SubmoduleFlow(Operations);
@@ -487,6 +488,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public StashFlow Stashes { get; }
 
     public RewriteFlow Rewrite { get; }
+
+    public DiscardCopyFlow DiscardCopies { get; }
 
     public WorktreeFlow Worktree { get; }
 
