@@ -77,6 +77,8 @@ internal sealed class HistoryView(WindowDriver driver)
         if (!_list.IsKeyboardFocusWithin)
         {
             Click(FullyVisibleRows[0]);
+            // A flaky failure: without this check it shows only later, as a PageDown that does nothing.
+            Assert.True(_list.IsKeyboardFocusWithin, $"The click gave the history list no keyboard focus. {driver.Diagnostics()}");
         }
 
         for (var page = 0; page < pages; page++)
