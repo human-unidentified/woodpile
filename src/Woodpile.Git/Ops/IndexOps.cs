@@ -83,7 +83,7 @@ public sealed class IndexOps
         var result = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--verify", "-q", "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }

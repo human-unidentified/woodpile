@@ -43,7 +43,7 @@ public sealed class OperationIdentityReader(GitRunner runner)
             var head = await runner.RunAsync(
                 repoPath,
                 ["rev-parse", "--verify", "--quiet", "HEAD"],
-                new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             parts.Add(head.StandardOutput.Trim());
         }

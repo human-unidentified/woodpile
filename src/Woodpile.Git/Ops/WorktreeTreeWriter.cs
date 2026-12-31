@@ -162,7 +162,7 @@ internal static class WorktreeTreeWriter
         var result = await runner.RunAsync(
             repoPath,
             ["config", "--bool", "--get", "core.filemode"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {

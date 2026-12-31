@@ -306,7 +306,7 @@ public sealed class MergeOps
         var staged = await _runner.RunAsync(
             repoPath,
             ["diff", "--cached", "--quiet"],
-            new GitOptions { ThrowOnError = false },
+            new GitOptions { ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (staged.ExitCode == 0)
         {

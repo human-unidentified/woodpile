@@ -26,7 +26,7 @@ public sealed class BranchOps
         var result = await _runner.RunAsync(
             repoPath,
             ["check-ref-format", "--branch", branchName],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 128 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }
@@ -80,7 +80,7 @@ public sealed class BranchOps
         var check = await _runner.RunAsync(
             repoPath,
             checkArguments,
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 128 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (check.ExitCode != 0)
         {
@@ -297,7 +297,7 @@ public sealed class BranchOps
         var result = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--verify", "--quiet", revision],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }

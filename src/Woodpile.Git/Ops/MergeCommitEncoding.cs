@@ -141,7 +141,7 @@ internal sealed class MergeCommitEncoding
     }
 
     private async Task<string> ReadCurrentBranchAsync(string repoPath, CancellationToken cancellationToken) =>
-        (await ReadAsync(repoPath, ["symbolic-ref", "--short", "-q", "HEAD"], cancellationToken).ConfigureAwait(false))
+        (await ReadSettingAsync(repoPath, ["symbolic-ref", "--short", "-q", "HEAD"], cancellationToken).ConfigureAwait(false))
             .StandardOutput.Trim();
 
     private async Task<string> ReadCommentStringAsync(string repoPath, CancellationToken cancellationToken)
@@ -159,7 +159,7 @@ internal sealed class MergeCommitEncoding
         return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }
 
-    // "git config" answers a key that is not set with exit code 1.
+    // "git config" answers a key that is not set with exit code 1, "symbolic-ref -q" a detached HEAD.
     private Task<GitResult> ReadSettingAsync(string repoPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
         _runner.RunAsync(
             repoPath,

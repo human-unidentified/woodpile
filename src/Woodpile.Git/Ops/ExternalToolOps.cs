@@ -10,7 +10,7 @@ public sealed class ExternalToolOps
 {
     private static readonly TimeSpan StaleTempAge = TimeSpan.FromDays(1);
     private static readonly TimeSpan ReturnedAtOnce = TimeSpan.FromSeconds(2);
-    private static readonly GitOptions ReadOptions = new() { BackgroundRead = true, ThrowOnError = false };
+    private static readonly GitOptions ReadOptions = new() { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 };
 
     private readonly GitRunner _runner;
     private readonly IExternalToolLauncher _launcher;
