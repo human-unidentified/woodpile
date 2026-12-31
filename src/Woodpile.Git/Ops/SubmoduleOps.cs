@@ -52,6 +52,29 @@ public sealed class SubmoduleOps
             && result.StandardOutput.TrimStart().StartsWith("160000 ", StringComparison.Ordinal);
     }
 
+    /// <summary>Also true when the commit removed the submodule at this path.</summary>
+    public async Task<bool> IsSubmoduleAtAsync(
+        string repoPath,
+        string sha,
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        foreach (var revision in new[] { sha, sha + "^" })
+        {
+            var result = await _runner.RunAsync(
+                repoPath,
+                ["ls-tree", revision, "--", path],
+                new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (result.StandardOutput.Length > 0)
+            {
+                return result.StandardOutput.StartsWith("160000 ", StringComparison.Ordinal);
+            }
+        }
+
+        return false;
+    }
+
     public async Task<SubmoduleChange> ReadChangeAsync(
         string repoPath,
         string path,

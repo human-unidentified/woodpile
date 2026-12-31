@@ -1,3 +1,4 @@
+using Woodpile.Git.Blame;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -9,6 +10,43 @@ public sealed partial class FileHistoryViewModel
 
     private BlamePin? _blamePin;
     private long _blamePinVersion;
+
+    public string BlameToolTip => CanBlame
+        ? "Show who changed each line of the selected version. Shortcut: Ctrl+Shift+A"
+        : "Blame is not available for a submodule.";
+
+    /// <summary>The blame of the selected version. Null without a selection and for a submodule.</summary>
+    public async Task<BlameTarget?> ReadBlameTargetAsync()
+    {
+        var entry = SelectedEntry;
+        if (entry is null || await IsSubmoduleAsync(entry) || !Equals(entry, SelectedEntry))
+        {
+            return null;
+        }
+
+        return new BlameTarget(entry.Path, entry.Sha);
+    }
+
+    partial void OnSelectedEntryChanged(FileHistoryEntry? value)
+    {
+        if (value is not null && _session is not null)
+        {
+            _ui.Observe(UpdateCanBlameAsync(value), "Check blame");
+        }
+    }
+
+    private async Task UpdateCanBlameAsync(FileHistoryEntry entry)
+    {
+        var isSubmodule = await IsSubmoduleAsync(entry);
+        if (!_disposed && Equals(entry, SelectedEntry))
+        {
+            CanBlame = !isSubmodule;
+        }
+    }
+
+    private async Task<bool> IsSubmoduleAsync(FileHistoryEntry entry) =>
+        _session is not null
+        && await new SubmoduleOps(_session.Runner).IsSubmoduleAtAsync(_session.RepoPath, entry.Sha, entry.Path);
 
     public bool IsBlamePinned => _blamePin is not null;
 
