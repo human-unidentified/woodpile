@@ -471,7 +471,7 @@
                                          IsEnabled="{Binding CanRunCommands}"
                                          Click="OnShowChangesClick"
                                          ToolTip.Tip="Show the changed files and write a commit. Shortcut: Ctrl+Shift+G" />
-                    <views:ToolbarButton Icon="{StaticResource IconPull}"
+                    <views:ToolbarButton x:Name="PullButton" Icon="{StaticResource IconPull}"
                                          Label="Pull"
                                          HasCount="{Binding HasBehindBadge}"
                                          Count="{Binding ActiveTab.Behind}"
@@ -485,7 +485,7 @@
                             AutomationProperties.Name="More pull actions">
                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}" Size="10" />
                         <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuFlyout>
                                 <MenuItem Header="Pull…" InputGesture="{Binding #PullMenuItem.InputGesture}" Click="OnPullClick" />
                                 <MenuItem Header="Update all branches"
                                           InputGesture="{Binding #UpdateAllMenuItem.InputGesture}"

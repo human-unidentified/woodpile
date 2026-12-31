@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _findShortcut = new FindShortcut(this, MainMenu);
+        SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
         _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = MinHeight;

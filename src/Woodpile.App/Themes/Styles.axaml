@@ -326,6 +326,16 @@
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- Both parts of a split button light up together. The gap between them stays. -->
+    <Style Selector="Button.tbig.splitActive /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+    </Style>
+    <Style Selector="Button.tbig.splitMain.splitActive /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="CornerRadius" Value="4,0,0,4" />
+    </Style>
+    <Style Selector="Button.tbig.splitArrow.splitActive /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="CornerRadius" Value="0,4,4,0" />
+    </Style>
     <Style Selector="Button.tbig:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
