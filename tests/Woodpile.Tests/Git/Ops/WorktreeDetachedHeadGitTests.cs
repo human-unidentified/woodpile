@@ -141,9 +141,9 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
     {
         var head = CommitInWorktree();
         await Assert.ThrowsAsync<InvalidOperationException>(() => _worktrees.RemoveAsync(
-            _repo.RepoPath, _path, force: true, beforeRemove: async _ =>
+            _repo.RepoPath, _path, force: true, beforeRemove: async token =>
             {
-                Assert.Equal(head, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath)).Sha);
+                Assert.Equal(head, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath, token)).Sha);
                 throw new InvalidOperationException("refused");
             }));
 

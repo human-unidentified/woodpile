@@ -26,9 +26,9 @@ public sealed class BranchCompareViewModelTests
         var vm = Create(
             ui,
             mergeBase: (_, _, _) => Task.FromResult<string?>(MergeBaseSha),
-            commits: (_, _, _) => Stream(
+            commits: (_, _, token) => Stream(
                 [Commit("aaaaaaa", "Main work", BranchCompareSide.Current, date: CommitDate),
-                 Commit("bbbbbbb", "Feature work", BranchCompareSide.Selected, isEquivalent: true, date: CommitDate)]),
+                 Commit("bbbbbbb", "Feature work", BranchCompareSide.Selected, isEquivalent: true, date: CommitDate)], token),
             fileChanges: (baseSha, selected, _) =>
             {
                 changedBase = baseSha;
@@ -84,9 +84,9 @@ public sealed class BranchCompareViewModelTests
         var vm = Create(
             ui,
             mergeBase: (_, _, _) => Task.FromResult<string?>(null),
-            commits: (_, _, _) => Stream(
+            commits: (_, _, token) => Stream(
                 [Commit("aaaaaaa", "Main root", BranchCompareSide.Current),
-                 Commit("bbbbbbb", "Orphan root", BranchCompareSide.Selected)]),
+                 Commit("bbbbbbb", "Orphan root", BranchCompareSide.Selected)], token),
             fileChanges: (_, _, _) =>
             {
                 filesRead = true;
@@ -117,7 +117,7 @@ public sealed class BranchCompareViewModelTests
         var vm = Create(
             ui,
             mergeBase: (_, _, _) => Task.FromResult<string?>(CurrentSha),
-            commits: (_, _, _) => Stream([]),
+            commits: (_, _, token) => Stream([], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([]));
 
         await vm.LoadAsync();
@@ -207,7 +207,7 @@ public sealed class BranchCompareViewModelTests
             };
             var vm = Create(
                 ui,
-                commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+                commits: (_, _, token) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)], token),
                 fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                     [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
                 fileDiff: (_, _, _, _, _, _, _) => Task.FromException<BoundedDiffResult>(failure),
@@ -262,7 +262,7 @@ public sealed class BranchCompareViewModelTests
         var modes = new List<DiffWhitespace>();
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+            commits: (_, _, token) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
             fileDiff: (_, _, _, _, mode, _, _) =>
@@ -306,7 +306,7 @@ public sealed class BranchCompareViewModelTests
         CancellationToken firstToken = default;
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+            commits: (_, _, token) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false),
                  new FileChange("b.txt", null, FileChangeStatus.Modified, false)]),
@@ -348,7 +348,7 @@ public sealed class BranchCompareViewModelTests
         var ui = new InlineUiDispatcher();
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+            commits: (_, _, token) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false),
                  new FileChange("dir/b.txt", null, FileChangeStatus.Modified, false),
@@ -394,7 +394,7 @@ public sealed class BranchCompareViewModelTests
         var ui = new InlineUiDispatcher();
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+            commits: (_, _, token) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("image.bin", null, FileChangeStatus.Modified, false),
                  new FileChange("новое имя.txt", "old name.txt", FileChangeStatus.Renamed, false)]),
@@ -424,7 +424,7 @@ public sealed class BranchCompareViewModelTests
         var ui = new InlineUiDispatcher();
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+            commits: (_, _, token) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
             fileDiff: (_, _, _, _, _, _, _) => Task.FromException<BoundedDiffResult>(
@@ -448,7 +448,7 @@ public sealed class BranchCompareViewModelTests
         var ui = new InlineUiDispatcher();
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([Commit("aaaaaaa", "Main", BranchCompareSide.Current)]),
+            commits: (_, _, token) => Stream([Commit("aaaaaaa", "Main", BranchCompareSide.Current)], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([]));
         await vm.LoadAsync();
         await ui.WaitForObservedAsync();
@@ -472,7 +472,7 @@ public sealed class BranchCompareViewModelTests
         var seed = Commit("bbbbbbb", "Feature two", BranchCompareSide.Selected);
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([Commit("aaaaaaa", "Main", BranchCompareSide.Current), seed]),
+            commits: (_, _, token) => Stream([Commit("aaaaaaa", "Main", BranchCompareSide.Current), seed], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("branch.txt", null, FileChangeStatus.Added, false)]),
             fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, "branch line", FileChangeStatus.Added)),
@@ -544,7 +544,7 @@ public sealed class BranchCompareViewModelTests
         var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([seed]),
+            commits: (_, _, token) => Stream([seed], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false),
                  new FileChange("b.txt", null, FileChangeStatus.Modified, false)]),
@@ -582,7 +582,7 @@ public sealed class BranchCompareViewModelTests
         var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([seed]),
+            commits: (_, _, token) => Stream([seed], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("dir/branch.txt", null, FileChangeStatus.Modified, false)]),
             fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, "branch line")),
@@ -621,7 +621,7 @@ public sealed class BranchCompareViewModelTests
         var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([seed]),
+            commits: (_, _, token) => Stream([seed], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("branch.txt", null, FileChangeStatus.Modified, false)]),
             fileDiff: (_, _, _, _, mode, _, _) =>
@@ -669,7 +669,7 @@ public sealed class BranchCompareViewModelTests
         var seed = Commit("bbbbbbb", "Empty commit", BranchCompareSide.Selected);
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([seed]),
+            commits: (_, _, token) => Stream([seed], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([]));
         await vm.LoadAsync();
         await ui.WaitForObservedAsync();
@@ -714,7 +714,7 @@ public sealed class BranchCompareViewModelTests
                     : null;
             var vm = Create(
                 ui,
-                commits: (_, _, _) => Stream([mainSeed, featureSeed]),
+                commits: (_, _, token) => Stream([mainSeed, featureSeed], token),
                 fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                     [new FileChange("branch.txt", null, FileChangeStatus.Modified, false)]),
                 fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, "branch line")),
@@ -762,7 +762,7 @@ public sealed class BranchCompareViewModelTests
         var secondSeed = Commit("ccccccc", "Second", BranchCompareSide.Selected);
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([firstSeed, secondSeed]),
+            commits: (_, _, token) => Stream([firstSeed, secondSeed], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("branch.txt", null, FileChangeStatus.Modified, false)]),
             commitFileChanges: (sha, token) =>
@@ -808,7 +808,7 @@ public sealed class BranchCompareViewModelTests
         var seed = Commit("bbbbbbb", "Feature", BranchCompareSide.Selected);
         var vm = Create(
             ui,
-            commits: (_, _, _) => Stream([seed]),
+            commits: (_, _, token) => Stream([seed], token),
             commitFileChanges: async (_, token) =>
             {
                 changesToken = token;
@@ -838,7 +838,7 @@ public sealed class BranchCompareViewModelTests
         CancellationToken diffToken = default;
         var diffVm = Create(
             ui,
-            commits: (_, _, _) => Stream([seed]),
+            commits: (_, _, token) => Stream([seed], token),
             commitFileChanges: (_, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
             commitFileDiff: async (_, _, _, _, _, token) =>
@@ -895,7 +895,7 @@ public sealed class BranchCompareViewModelTests
         var disposed = Create(
             ui,
             diff: diff,
-            commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+            commits: (_, _, token) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)], token),
             fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
             fileDiff: (_, _, _, _, _, _, _) =>
@@ -948,7 +948,7 @@ public sealed class BranchCompareViewModelTests
             SelectedSha,
             () => filesAsTree,
             mergeBase ?? ((_, _, _) => Task.FromResult<string?>(MergeBaseSha)),
-            commits ?? ((_, _, _) => Stream([])),
+            commits ?? ((_, _, token) => Stream([], token)),
             fileChanges ?? ((_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>([])),
             fileDiff ?? ((_, _, _, _, _, _, _) => Task.FromResult(new BoundedDiffResult(BoundedDiffStatus.Complete, []))),
             commitFileChanges ?? ((_, _) => Task.FromResult<IReadOnlyList<FileChange>>([])),

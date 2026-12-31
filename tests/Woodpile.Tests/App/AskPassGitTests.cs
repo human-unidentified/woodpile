@@ -152,10 +152,10 @@ public sealed class AskPassGitTests : IDisposable
     {
         var open = 0;
         var most = 0;
-        _answer = async (question, _) =>
+        _answer = async (question, token) =>
         {
             most = Math.Max(most, Interlocked.Increment(ref open));
-            await Task.Delay(200);
+            await Task.Delay(200, token);
             Interlocked.Decrement(ref open);
             return "x";
         };
