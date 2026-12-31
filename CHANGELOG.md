@@ -5,6 +5,7 @@
 ### Added
 - Discarding edits in tracked files keeps a backup in Actions > Backups that can be restored after confirmation.
 - Update all branches (Ctrl+Shift+U, the Pull arrow or the Local branches menu) fetches and moves every local branch to its upstream without switching branches, skips branches with own commits, and asks before it resets a branch to a rebased upstream.
+- Pull without rebase warns when the upstream of the current branch looks rewritten (after a force push). It offers a rebase with a backup ref and lists the commits that the rebase removes.
 
 ### Changed
 - Compare branches previews the selected commit in the same window on a single click; double-click, Enter or the context menu opens it in History, and the commit menu can copy the SHA or return to the branch changes.

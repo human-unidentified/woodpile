@@ -165,6 +165,95 @@ public sealed class PullFlowGitTests : IDisposable
         Assert.Equal(parents, _repo.Run("rev-list", "--parents", "-n", "1", "HEAD").StandardOutput.Trim().Split(' ').Length - 1);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task RewrittenUpstream_CancelChangesNothing(bool fromDialog) => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other);
+        await OpenAsync();
+        var settings = ReadSettings();
+        var refs = Refs();
+        if (fromDialog)
+        {
+            _dialogs.Answer(Choice(noFastForward: true));
+        }
+
+        _dialogs.Answer(false);
+
+        await PullAsync(fromDialog);
+
+        var question = Assert.IsType<ConfirmRequest>(_dialogs.Shown[^1]);
+        Assert.Equal(("Rebase", true), (question.ConfirmText, question.Dangerous));
+        Assert.Empty(question.Items!);
+        Assert.Equal(refs, Refs());
+        Assert.Equal(string.Empty, _repo.Run("status", "--porcelain").StandardOutput);
+        Assert.Equal(settings, ReadSettings());
+        Assert.False(_main.PullNoFastForward);
+        Assert.Equal(string.Empty, _tab.Progress.Title);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task RewrittenUpstream_RebaseRemovesOnlyTheListedCommitsAndKeepsABackup(bool fromDialog) => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other, dropSecond: true);
+        await OpenAsync();
+        var head = Head(_repo);
+        if (fromDialog)
+        {
+            _dialogs.Answer(Choice(noFastForward: true));
+        }
+
+        _dialogs.Answer(true);
+
+        await PullAsync(fromDialog);
+
+        var question = Assert.IsType<ConfirmRequest>(_dialogs.Shown[^1]);
+        Assert.EndsWith(" Add b", Assert.Single(question.Items!));
+        Assert.Equal(
+            ["Add c", RewrittenUpstream.Reworded, "Base commit"],
+            _repo.Run("log", "--format=%s").StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(head, _repo.Run("for-each-ref", "--format=%(objectname)", "refs/woodpile/backup").StandardOutput.Trim());
+        Assert.Equal(ProgressKind.Rewrite, _tab.Progress.Kind);
+        Assert.False(_store.Load().Pull.Rebase);
+        Assert.Equal(fromDialog, _store.Load().Pull.NoFastForward);
+    });
+
+    [Fact]
+    public Task RewrittenUpstream_WithRebaseChosen_AsksNothing() => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other);
+        await OpenAsync();
+        _dialogs.Answer(Choice(rebase: true));
+
+        await _main.Pull.RunAsync(_tab);
+
+        Assert.IsType<PullDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(ProgressKind.Rewrite, _tab.Progress.Kind);
+    });
+
+    [Fact]
+    public Task FailedRewriteCheck_DoesNotStopThePull() => UiThread.Run(async () =>
+    {
+        RewrittenUpstream.Create(_repo, _other);
+        _repo.Run("config", "diff.orderFile", "no-such-file");
+        await OpenAsync();
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.Empty(_dialogs.Shown);
+        Assert.Equal("Pull failed", _tab.Progress.Title);
+    });
+
+    private Task PullAsync(bool fromDialog) => fromDialog ? _main.Pull.RunAsync(_tab) : _main.Pull.RunUpstreamAsync(_tab);
+
+    private static PullDialogResult Choice(bool noFastForward = false, bool rebase = false) =>
+        new("origin", "main", CommitMerged: true, IncludeMessages: false, noFastForward, rebase, FastForwardOnly: false);
+
+    private string Refs() => _repo.Run("for-each-ref").StandardOutput + Head(_repo);
+
     private async Task OpenAsync()
     {
         _main = TestMainViewModel.Create(_store, _ui, _dialogs);

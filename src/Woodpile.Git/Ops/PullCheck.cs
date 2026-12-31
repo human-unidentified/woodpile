@@ -134,17 +134,26 @@ internal sealed class PullCheck
             return null;
         }
 
+        var tracking = await ReadTrackingRefAsync(repoPath, source, cancellationToken).ConfigureAwait(false);
+        return tracking is null
+            ? null
+            : await ReadAsync(repoPath, ["merge-base", "--fork-point", tracking, "HEAD"], cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <returns>The local ref that follows the source, or null without any.</returns>
+    internal Task<string?> ReadTrackingRefAsync(
+        string repoPath,
+        (string Remote, string Branch)? source,
+        CancellationToken cancellationToken)
+    {
         // git maps a remote branch to its local copy only for the upstream of a branch, so a branch is made up here.
         string[] settings = source is { } named
             ? ["-c", $"branch.{TemporaryBranch}.remote={named.Remote}", "-c", $"branch.{TemporaryBranch}.merge=refs/heads/{named.Branch}"]
             : [];
-        var tracking = await ReadAsync(
+        return ReadAsync(
             repoPath,
             [.. settings, "rev-parse", "--symbolic-full-name", "--verify", "--quiet", $"{(source is null ? "HEAD" : TemporaryBranch)}@{{upstream}}"],
-            cancellationToken).ConfigureAwait(false);
-        return tracking is null
-            ? null
-            : await ReadAsync(repoPath, ["merge-base", "--fork-point", tracking, "HEAD"], cancellationToken).ConfigureAwait(false);
+            cancellationToken);
     }
 
     /// <returns>The remote and the branches that "git pull" merges, or null when the current branch has no upstream.</returns>
