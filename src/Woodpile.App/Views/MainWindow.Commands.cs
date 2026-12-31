@@ -6,7 +6,7 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private async void OnFetchClick(object? sender, RoutedEventArgs e)
+    internal async void OnFetchClick(object? sender, RoutedEventArgs e)
     {
         await RunDialogCommandAsync(async () =>
         {

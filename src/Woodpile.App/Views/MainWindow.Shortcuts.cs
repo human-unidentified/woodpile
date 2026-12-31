@@ -146,7 +146,7 @@ public sealed partial class MainWindow
 
                     return;
                 case ShortcutCommand.SwitchBranch:
-                    ShowBranchPicker(BranchButton);
+                    ShowBranchPicker(StatusBarHost.BranchButton);
                     e.Handled = true;
                     return;
                 case ShortcutCommand.ToggleSidebar:

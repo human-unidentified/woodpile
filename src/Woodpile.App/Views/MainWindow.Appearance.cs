@@ -91,18 +91,6 @@ public sealed partial class MainWindow
         UpdateHeightLimits(Bounds.Height);
     }
 
-    private async void OnOptimizeRepositoryClick(object? sender, RoutedEventArgs e)
-    {
-        SlowStatusButton.Flyout?.Hide();
-        await RunUiAsync(async () =>
-        {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
-            {
-                await OptimizeRepositoryAsync(tab);
-            }
-        }, "Optimize repository");
-    }
-
     internal async Task OptimizeRepositoryFromBrowserAsync(RepoTabViewModel tab)
     {
         if (DataContext is not MainWindowViewModel viewModel || !viewModel.Tabs.Contains(tab))
@@ -124,7 +112,7 @@ public sealed partial class MainWindow
         await RunUiAsync(() => OptimizeRepositoryAsync(tab), "Optimize repository");
     }
 
-    private async Task OptimizeRepositoryAsync(RepoTabViewModel tab)
+    internal async Task OptimizeRepositoryAsync(RepoTabViewModel tab)
     {
         if (DataContext is not MainWindowViewModel viewModel || !viewModel.Tabs.Contains(tab))
         {
@@ -149,27 +137,6 @@ public sealed partial class MainWindow
         {
             tab.Health.HealthSuggestionDismissed = true;
             viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
-        }
-    }
-
-    private void OnDismissHealthSuggestionClick(object? sender, RoutedEventArgs e)
-    {
-        SlowStatusButton.Flyout?.Hide();
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
-        {
-            return;
-        }
-
-        tab.Health.DismissHealthSuggestion();
-        viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
-    }
-
-    private void OnCloseHealthBannerClick(object? sender, RoutedEventArgs e)
-    {
-        SlowStatusButton.Flyout?.Hide();
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
-        {
-            tab.Health.CloseHealthBanner();
         }
     }
 
