@@ -136,29 +136,35 @@
                                    Classes.strong="{Binding IsHead}"
                                    TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
-                        <ItemsControl Grid.Column="0"
-                                      ItemsSource="{Binding Labels}"
-                                      ItemTemplate="{StaticResource RefBadgeTemplate}"
-                                      VerticalAlignment="Center">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
+                        <!-- The badges get only the room that the date and the SHA leave. -->
+                        <DockPanel Grid.Column="0">
+                            <controls:FadingStackPanel DockPanel.Dock="Left"
+                                                       Orientation="Horizontal"
+                                                       VerticalAlignment="Center"
+                                                       ClipToBounds="True">
+                                <ItemsControl ItemsSource="{Binding Labels}"
+                                              ItemTemplate="{StaticResource RefBadgeTemplate}"
+                                              VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </controls:FadingStackPanel>
+                            <TextBlock Text="{Binding Author}"
+                                       Classes="meta muted"
+                                       Classes.strong="{Binding IsHead}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
                         <TextBlock Grid.Column="1"
-                                   Text="{Binding Author}"
-                                   Classes="meta muted"
-                                   Classes.strong="{Binding IsHead}"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="2"
                                    Text="{Binding Date}"
                                    Classes="meta muted"
                                    Classes.strong="{Binding IsHead}"
                                    VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="3"
+                        <TextBlock Grid.Column="2"
                                    Text="{Binding ShortSha}"
                                    Classes="mono meta muted"
                                    Classes.strong="{Binding IsHead}"
