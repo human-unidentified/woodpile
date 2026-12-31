@@ -77,6 +77,28 @@ public sealed class SubmoduleOps
             && result.StandardOutput.TrimStart().StartsWith("160000 ", StringComparison.Ordinal);
     }
 
+    /// <summary>The given paths that are submodules in the index.</summary>
+    public async Task<IReadOnlyList<string>> ReadSubmodulePathsAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-files", "-s", "-z", "--", .. paths],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var wanted = paths.ToHashSet(StringComparer.Ordinal);
+        return
+        [
+            .. result.StandardOutput
+                .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                .Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal))
+                .Select(entry => entry[(entry.IndexOf('\t') + 1)..])
+                .Where(wanted.Contains),
+        ];
+    }
+
     /// <summary>Also true when the commit removed the submodule at this path.</summary>
     public async Task<bool> IsSubmoduleAtAsync(
         string repoPath,
