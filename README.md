@@ -31,7 +31,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
 | **Commits** | Cherry-pick and revert from the history menu |
 | **Blame** | Author, date and age per group of lines; go to a line, find, blame the previous revision, back and forward |
-| **Files** | `Browse files` window at any branch, tag or commit: file tree, Contents, search, Blame and History |
+| **Files** | `Browse files` window at any branch, tag or commit: file tree, Contents with text selection, search, Blame and History |
 | **External tools** | External diff tool and merge tool (WinMerge, KDiff3, Beyond Compare and others), set in **Settings → External tools** |
 | **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |
 | **History editing** | Reword, fixup and drop local commits, with an automatic backup ref and undo |

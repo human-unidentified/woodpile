@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
@@ -1432,6 +1433,17 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin);
     }
 
+    private static async Task WaitForClipboardAsync(IClipboard clipboard, string expected)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (await clipboard.TryGetTextAsync() != expected && watch.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            await Task.Delay(2);
+        }
+
+        Assert.Equal(expected, await clipboard.TryGetTextAsync());
+    }
+
     private static string FindProportionalFontFamily()
     {
         var candidates = new List<string> { "Arial", "Segoe UI", "DejaVu Sans", "Liberation Sans" };
@@ -1469,6 +1481,91 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.True(control.IsCharacterVisible(1, index + length - 1));
             Assert.True(control.IsCharacterVisible(1, index + (length / 2)));
         }
+    }
+
+    [Fact]
+    public async Task ContentsSelection_MenuKeysEscapeAndBlameThisLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "alpha beta\ngamma\ndelta\n");
+        repo.WriteFile("b.txt", "other\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
+            var contents = browser.FindControl<RepoContentsView>("ContentsView")!;
+            var control = contents.FindControl<BlameViewControl>("ContentsControl")!;
+            var menu = control.ContextMenu!;
+            var clipboard = TopLevel.GetTopLevel(browser)!.Clipboard!;
+            await ClickTreeRowAsync(driver, browser, model, "a.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
+            control.Focus();
+            browser.UpdateLayout();
+            MenuItem Item(string header) => menu.Items.OfType<MenuItem>().Single(item => (string)item.Header! == header);
+            Point At(int line, int column) => control.TextSurfaceForTests
+                .TranslatePoint(control.PointOfCharacterForTests(line, column) + new Point(1, 0), browser)!.Value;
+            void RightClick(Point point)
+            {
+                browser.MouseDown(point, MouseButton.Right);
+                browser.MouseUp(point, MouseButton.Right);
+            }
+
+            RightClick(At(2, 1));
+            await driver.WaitForAsync(() => menu.IsOpen);
+            Assert.False(Item("Copy").IsEnabled);
+            Assert.True(Item("Copy line").IsEnabled);
+            Assert.True(Item("Blame this line").IsEnabled);
+            Item("Copy line").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await WaitForClipboardAsync(clipboard, "gamma");
+            menu.Close();
+
+            control.Focus();
+            WindowDriver.Press(browser, PhysicalKey.A, WindowDriver.PlatformModifier);
+            RightClick(At(1, 2));
+            await driver.WaitForAsync(() => menu.IsOpen);
+            Assert.Equal("alpha beta\ngamma\ndelta", control.SelectedText);
+            Assert.True(Item("Copy").IsEnabled);
+            menu.Close();
+            control.Focus();
+            WindowDriver.Press(browser, PhysicalKey.C, WindowDriver.PlatformModifier);
+            await WaitForClipboardAsync(clipboard, "alpha beta\ngamma\ndelta");
+
+            WindowDriver.Press(browser, PhysicalKey.ContextMenu);
+            await driver.WaitForAsync(() => menu.IsOpen);
+            menu.Close();
+            control.Focus();
+            WindowDriver.Press(browser, PhysicalKey.F10, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => menu.IsOpen);
+            menu.Close();
+            control.Focus();
+
+            WindowDriver.Press(browser, PhysicalKey.F, WindowDriver.PlatformModifier);
+            var findBox = contents.FindControl<TextBox>("FindBox")!;
+            await driver.WaitForAsync(() => findBox.IsFocused);
+            control.Focus();
+            WindowDriver.Press(browser, PhysicalKey.Escape);
+            Assert.False(control.HasSelection);
+            Assert.True(model.IsContentsFindVisible);
+            WindowDriver.Press(browser, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !model.IsContentsFindVisible);
+
+            control.Focus();
+            WindowDriver.Press(browser, PhysicalKey.A, WindowDriver.PlatformModifier);
+            await ClickTreeRowAsync(driver, browser, model, "b.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.ContentsLines is ["other"]);
+            Assert.False(control.HasSelection);
+
+            await ClickTreeRowAsync(driver, browser, model, "a.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.ContentsLines is { Count: 3 });
+            browser.UpdateLayout();
+            RightClick(At(3, 0));
+            await driver.WaitForAsync(() => menu.IsOpen);
+            Item("Blame this line").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Close();
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is not null);
+            var blame = model.Blame!;
+            await driver.WaitForAsync(() => blame.State == BlameState.Ready && blame.CurrentLine == 3);
+        });
     }
 
     [Fact]

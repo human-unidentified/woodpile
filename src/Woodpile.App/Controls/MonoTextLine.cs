@@ -157,6 +157,59 @@ internal sealed class MonoTextLine
         return builder.ToString();
     }
 
+    /// <summary>
+    /// The source index at a position in cells. With <paramref name="nearestEdge"/> it is the nearest cluster edge,
+    /// without it the start of the cluster under the position.
+    /// </summary>
+    public int CharacterAtCell(double position, bool nearestEdge)
+    {
+        LastExaminedClusters = 0;
+        if (position <= 0)
+        {
+            return 0;
+        }
+
+        if (position >= _cells)
+        {
+            return _text.Length;
+        }
+
+        if (_uniformCells)
+        {
+            return nearestEdge ? (int)Math.Round(position, MidpointRounding.AwayFromZero) : (int)position;
+        }
+
+        EnsureIndex();
+        var scanChar = 0;
+        var cell = 0;
+        if (_chunkCharStarts is not null && _chunkCellStarts is not null)
+        {
+            var chunk = FindChunk(_chunkCellStarts, (int)position);
+            scanChar = _chunkCharStarts[chunk];
+            cell = _chunkCellStarts[chunk];
+        }
+
+        for (var i = scanChar; i < _text.Length;)
+        {
+            var length = MonoTextGrid.NextClusterLength(_text, i);
+            LastExaminedClusters++;
+            var width = MonoTextGrid.ClusterCellWidth(_text, i, length, cell, out var visible);
+            if (visible)
+            {
+                if (position < cell + width)
+                {
+                    return nearestEdge && position - cell >= width / 2.0 ? i + length : i;
+                }
+
+                cell += width;
+            }
+
+            i += length;
+        }
+
+        return _text.Length;
+    }
+
     public int CellForCharacter(int characterIndex)
     {
         LastExaminedClusters = 0;

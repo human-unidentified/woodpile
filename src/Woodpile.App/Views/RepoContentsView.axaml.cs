@@ -10,11 +10,46 @@ namespace Woodpile.App.Views;
 
 public sealed partial class RepoContentsView : UserControl
 {
+    private readonly MenuItem _copyItem;
+    private readonly MenuItem _copyLineItem;
+    private readonly MenuItem _blameLineItem;
     private bool _keepFindFocusOnMatchClick;
 
     public RepoContentsView()
     {
         InitializeComponent();
+        var platform = Shortcuts.PlatformModifier;
+        _copyItem = CreateItem("Copy", new KeyGesture(Key.C, platform),
+            viewModel => ClipboardCopy.TrySetTextAsync(this, ContentsControl.SelectedText));
+        _copyLineItem = CreateItem("Copy line", null,
+            viewModel => ClipboardCopy.TrySetTextAsync(this, viewModel.CurrentContentsLineText));
+        var selectAll = CreateItem("Select all", new KeyGesture(Key.A, platform), _ =>
+        {
+            ContentsControl.SelectAll();
+            return Task.CompletedTask;
+        });
+        var find = CreateItem("Find…", new KeyGesture(Key.F, platform), _ =>
+        {
+            OpenFind();
+            return Task.CompletedTask;
+        });
+        _blameLineItem = CreateItem("Blame this line", null, _ =>
+        {
+            LineBlamer?.Invoke();
+            return Task.CompletedTask;
+        });
+        var menu = new ContextMenu
+        {
+            ItemsSource = new Control[] { _copyItem, _copyLineItem, selectAll, new Separator(), find, _blameLineItem },
+        };
+        menu.Opening += (_, _) =>
+        {
+            var hasLine = ViewModel?.CurrentContentsLineText is not null;
+            _copyItem.IsEnabled = ContentsControl.HasSelection;
+            _copyLineItem.IsEnabled = hasLine;
+            _blameLineItem.IsEnabled = hasLine && ViewModel is { CanBlame: true };
+        };
+        ContentsControl.ContextMenu = menu;
         FolderList.AddHandler(KeyDownEvent, OnFolderListKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         FindBox.KeyDown += OnFindBoxKeyDown;
         AddHandler(PointerPressedEvent, OnViewPointerPressed, RoutingStrategies.Tunnel);
@@ -24,6 +59,8 @@ public sealed partial class RepoContentsView : UserControl
     private RepoBrowserViewModel? ViewModel => DataContext as RepoBrowserViewModel;
 
     public Func<RepoTreeRow, Task>? EntryOpener { get; set; }
+
+    public Action? LineBlamer { get; set; }
 
     /// <summary>Shows the search box and moves the focus to it.</summary>
     public void OpenFind()
@@ -102,6 +139,7 @@ public sealed partial class RepoContentsView : UserControl
     public void Cleanup()
     {
         EntryOpener = null;
+        LineBlamer = null;
         ContentsControl.Lines = null;
         ContentsControl.Syntax = null;
         ContentsControl.Model = null;
@@ -154,7 +192,14 @@ public sealed partial class RepoContentsView : UserControl
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            CloseFind();
+            if (ContentsControl.HasSelection)
+            {
+                ContentsControl.ClearSelection();
+            }
+            else
+            {
+                CloseFind();
+            }
         }
         else if (e.Key == Key.Enter)
         {
@@ -179,7 +224,14 @@ public sealed partial class RepoContentsView : UserControl
             }
 
             var focused = owner.FocusManager?.GetFocusedElement();
-            if (e.Key == Key.F3 && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
+            // Avalonia opens the menu for the Menu key itself, but not for Shift+F10.
+            if (ReferenceEquals(focused, ContentsControl)
+                && e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)
+            {
+                e.Handled = true;
+                ContentsControl.RaiseEvent(new ContextRequestedEventArgs());
+            }
+            else if (e.Key == Key.F3 && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
             {
                 e.Handled = true;
                 viewModel.FindInContents(forward: e.KeyModifiers == KeyModifiers.None);
@@ -189,7 +241,8 @@ public sealed partial class RepoContentsView : UserControl
                      && e.Key == Key.C)
             {
                 e.Handled = true;
-                await CopyCurrentLineAsync(viewModel);
+                await ClipboardCopy.TrySetTextAsync(this,
+                    ContentsControl.HasSelection ? ContentsControl.SelectedText : viewModel.CurrentContentsLineText);
             }
         }, "Browse files");
     }
@@ -228,6 +281,16 @@ public sealed partial class RepoContentsView : UserControl
         }, "Browse files");
     }
 
-    private async Task CopyCurrentLineAsync(RepoBrowserViewModel viewModel) =>
-        await ClipboardCopy.TrySetTextAsync(this, viewModel.CurrentContentsLineText);
+    private MenuItem CreateItem(string header, KeyGesture? gesture, Func<RepoBrowserViewModel, Task> action)
+    {
+        var item = new MenuItem { Header = header, InputGesture = gesture };
+        item.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is Window owner && ViewModel is { } viewModel)
+            {
+                await UiErrorBoundary.RunUiAsync(owner, () => action(viewModel), "Browse files");
+            }
+        };
+        return item;
+    }
 }

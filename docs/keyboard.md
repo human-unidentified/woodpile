@@ -59,9 +59,12 @@ In the **Browse files** window:
 | `Up` / `Down`, `PgUp` / `PgDn`, `Home` / `End` | Move through the file tree, filter results or history list |
 | `Left` / `Right` | Collapse or expand a folder, or go to its parent or first child |
 | `Enter` | Expand or collapse a folder, or go to a file in the filter results |
-| `Ctrl+C` | Copy the current line in Contents or Blame |
-| `Menu` / `Shift+F10` | Open the file tree context menu |
-| `Esc` | Clear the file filter and return to the tree, close search, or return from Blame to Contents |
+| `Left` / `Right`, `Home` / `End` | Move the caret in Contents; `Ctrl` moves by word or to the start or end of the file |
+| `Shift` with a movement key | Select text in Contents |
+| `Ctrl+A` | Select all text in Contents |
+| `Ctrl+C` | Copy the selection or the current line in Contents; the current line in Blame |
+| `Menu` / `Shift+F10` | Open the context menu of the file tree or Contents |
+| `Esc` | Clear the file filter and return to the tree, clear the Contents selection, close search, or return from Blame to Contents |
 | `F5` | Refresh files and history in this Browse window |
 | `Ctrl+W` | Close the Browse window after confirmation |
 
