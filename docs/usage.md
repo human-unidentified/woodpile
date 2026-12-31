@@ -1,0 +1,25 @@
+# Usage
+
+## Open a repository from the command line
+
+Run `Woodpile.exe <folder>` to open a repository in a tab. Run `Woodpile.exe .` to open the repository of the current folder. The tabs of the last session open first. Then the named repository opens and becomes the active tab. A path inside a repository opens its top folder. If a tab has the repository already, that tab becomes active. A folder that is not a repository, a missing folder or a file shows the same status text as **Open repository**.
+
+One settings folder has one Woodpile window. Start Woodpile again and the open window comes to the front; a folder on the command line opens there as a tab, and the new process ends. Two windows never write the same `settings.json`, so open tabs and options cannot overwrite each other. A portable copy has its own settings folder (its `data` folder), so it runs beside the installed copy. Helper starts are not affected: `status` and the editor starts for a history edit work while the window is open.
+
+## Where data is stored
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Settings | `%APPDATA%\Woodpile\settings.json` | `~/.config/Woodpile` | `~/Library/Application Support/Woodpile` |
+| Logs | `%LOCALAPPDATA%\Woodpile\logs` | `~/.local/state/Woodpile/logs` | `~/Library/Logs/Woodpile` |
+| Cache | `%LOCALAPPDATA%\Woodpile\cache` | `~/.cache/Woodpile` | `~/Library/Caches/Woodpile` |
+
+Apart from the Git operations that you start, Woodpile writes only this into your repositories:
+
+- backup refs `refs/woodpile/backup/*` before a history edit and before a discard of tracked edits;
+- a `woodpile-discard-*` copy of the file in the Git folder during a discard of a hunk or lines; it stays only when the discard does not finish, and the status bar then shows it;
+- `woodpile.json` in the Git folder of a worktree, and the branch description in the Git config, for worktree labels;
+- a `/.worktrees/` line in `.git/info/exclude` when you create a worktree in the default location;
+- Git settings and a commit-graph when you accept a fix from the repository health checks.
+
+Woodpile runs your installed `git` for every operation. It has no network code of its own and sends no telemetry.
