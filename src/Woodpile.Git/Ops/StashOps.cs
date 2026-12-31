@@ -68,12 +68,13 @@ public sealed class StashOps
         string repoPath,
         string stashId,
         int? maxFileBytes = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default)
     {
         return await new DiffParser(_runner).ReadFilesAsync(
             repoPath,
-            ["stash", "show", "-p", .. DiffArgs.Patch, "--include-untracked", stashId],
-            DiffWhitespace.Exact,
+            ["stash", "show", "-p", .. DiffArgs.Patch, .. DiffArgs.Whitespace(whitespace), "--include-untracked", stashId],
+            whitespace,
             maxFileBytes,
             cancellationToken).ConfigureAwait(false);
     }

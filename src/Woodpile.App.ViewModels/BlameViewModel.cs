@@ -342,7 +342,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
                     oldPath,
                     maxFileBytes: showsAll ? null : DiffParser.MaxFileDiffBytes,
                     cancellationToken: cancellationToken);
-            var (lines, sources) = PreviewDiffLines.Build(files, "No changes for this file.", nameOneFile: false);
+            var (lines, sources, _) = PreviewDiffLines.Build(files, "No changes for this file.", nameOneFile: false);
             return _syntax.Attach(new SyntaxRepository(_session.RepoPath, _session.Runner), lines, sources);
         }
         catch (GitException)

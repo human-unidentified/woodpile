@@ -99,6 +99,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
         new DiffPreviewDialog(request.Title, request.Header, request.Lines, request.ShowAnyway).ShowDialog(Owner);
 
+    public Task ShowDiffWindowAsync(DiffWindowDialogRequest request) =>
+        new DiffPreviewDialog(request.Title, request.Header, request.Diff).ShowDialog(Owner);
+
     public Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request) =>
         new BranchCompareDialog(request).ShowDialog<string?>(Owner);
 
