@@ -215,6 +215,100 @@ public sealed class StashFolderLossGitTests
             repo, () => new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, head, AppExecutableLocator.Locate()), "a/new.txt");
     }
 
+    [Theory]
+    [InlineData("merge", false)]
+    [InlineData("rebase", false)]
+    [InlineData("history edit", false)]
+    [InlineData("merge", true)]
+    [InlineData("rebase", true)]
+    [InlineData("history edit", true)]
+    public async Task Autostash_OfAStagedNewPath_ThatWouldLoseAnIgnoredFile_IsRefused(string operation, bool fileInPlaceOfFolder)
+    {
+        using var repo = CreateRepo(operation == "merge" ? "merge" : "rebase");
+        // A history edit always uses "--autostash".
+        if (operation != "history edit")
+        {
+            repo.Run("config", operation + ".autostash", "true");
+        }
+
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        var lost = ReplaceStagedPath(repo, fileInPlaceOfFolder);
+
+        await AssertRefusedAsync(
+            repo,
+            () => operation == "history edit"
+                ? new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, head, AppExecutableLocator.Locate())
+                : RunAsync(repo, operation),
+            lost);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Stash_OfAStagedNewPath_KeepsTheIgnoredFile(bool includeUntracked, bool fileInPlaceOfFolder)
+    {
+        using var repo = CreateRepo();
+        var kept = ReplaceStagedPath(repo, fileInPlaceOfFolder);
+
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, includeUntracked: includeUntracked);
+
+        Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
+        Assert.Equal("mine\n", File.ReadAllText(FullPath(repo, kept)));
+    }
+
+    [Fact]
+    public async Task Stash_OfALinkToARepositoryInPlaceOfAFile_IsNotRefused()
+    {
+        using var repo = CreateRepo();
+        repo.Run("config", "core.symlinks", "true");
+        var target = Directory.CreateTempSubdirectory("woodpile-link-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(target, ".git"));
+            File.Delete(FullPath(repo, "a"));
+            try
+            {
+                Directory.CreateSymbolicLink(FullPath(repo, "a"), target);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // This machine cannot create symbolic links.
+                return;
+            }
+
+            await new StashOps(repo.Runner).CreateAsync(repo.RepoPath);
+
+            Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
+            Assert.True(Directory.Exists(Path.Combine(target, ".git")));
+        }
+        finally
+        {
+            TestDirectory.Delete(target);
+        }
+    }
+
+    /// <summary>A path that only the index has changes places with an ignored file.</summary>
+    /// <returns>The ignored file.</returns>
+    private static string ReplaceStagedPath(TempRepo repo, bool fileInPlaceOfFolder)
+    {
+        if (fileInPlaceOfFolder)
+        {
+            repo.WriteFile("out.ign/f", "staged\n");
+            repo.Run("add", "--force", "--", "out.ign/f");
+            Directory.Delete(FullPath(repo, "out.ign"), recursive: true);
+            repo.WriteFile("out.ign", "mine\n");
+            return "out.ign";
+        }
+
+        repo.WriteFile("n", "staged\n");
+        repo.Run("add", "--", "n");
+        File.Delete(FullPath(repo, "n"));
+        repo.WriteFile("n/x.ign", "mine\n");
+        return "n/x.ign";
+    }
+
     private static Task RunAsync(TempRepo repo, string operation) => operation switch
     {
         "merge" or "merge up to date" => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side"),

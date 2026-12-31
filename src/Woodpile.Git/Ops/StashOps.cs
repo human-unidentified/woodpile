@@ -47,7 +47,7 @@ public sealed class StashOps
             arguments.Add(message.Trim());
         }
 
-        await new StashLossCheck(_runner).ForStashAsync(repoPath, includeUntracked, cancellationToken).ConfigureAwait(false);
+        await new StashLossCheck(_runner).ForStashAsync(repoPath, includeUntracked, autostash: false, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
             arguments,
