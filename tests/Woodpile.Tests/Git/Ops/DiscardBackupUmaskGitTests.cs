@@ -43,7 +43,7 @@ public sealed class DiscardBackupUmaskGitTests
         }
         finally
         {
-            umask(previous);
+            _ = umask(previous);
         }
 
         Assert.Equal("edited\n", File.ReadAllText(plain));
@@ -80,7 +80,7 @@ public sealed class DiscardBackupUmaskGitTests
         }
         finally
         {
-            umask(previous);
+            _ = umask(previous);
         }
 
         Assert.Equal("edited\n", File.ReadAllText(plain));
@@ -118,7 +118,7 @@ public sealed class DiscardBackupUmaskGitTests
         }
         finally
         {
-            umask(previous);
+            _ = umask(previous);
         }
 
         Assert.False(File.Exists(plain));
@@ -158,7 +158,7 @@ public sealed class DiscardBackupUmaskGitTests
         }
         finally
         {
-            umask(previous);
+            _ = umask(previous);
         }
 
         Assert.Equal("current\n", File.ReadAllText(plain));
