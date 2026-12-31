@@ -25,6 +25,7 @@
     <Compile Include="..\Woodpile.Tests\App\Fakes\InlineUiDispatcher.cs" Link="Fixtures\InlineUiDispatcher.cs" />
     <Compile Include="..\Woodpile.Tests\App\Fakes\InlineUiTimer.cs" Link="Fixtures\InlineUiTimer.cs" />
     <Compile Include="..\Woodpile.Tests\App\Syntax\SyntaxCounts.cs" Link="Fixtures\SyntaxCounts.cs" />
+    <Compile Include="..\Woodpile.Tests\App\Highlighting\HighlightFixture.cs" Link="Fixtures\HighlightFixture.cs" />
   </ItemGroup>
 
   <ItemGroup>

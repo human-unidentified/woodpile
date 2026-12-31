@@ -8,6 +8,7 @@ using Woodpile.App.ViewModels.Syntax;
 using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -92,7 +93,7 @@ public sealed class RepoBrowserLastChangeWindowTests(HeadlessApp app)
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var ui = new AvaloniaUiDispatcher();
-        var syntax = new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { });
+        var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var dependencies = new RepoBrowserDependencies(ui, syntax, new DiffDisplayViewModel(), SupportsLastModified: supported);
         var model = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "test", "main", dependencies: dependencies);
         model.LastChangeSource = (_, _, _) => fail
