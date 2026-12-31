@@ -66,6 +66,7 @@ public sealed class DiscardSafetyTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
             () => DiscardAsync(repo, new Bin(), path => path is "d/a" or "d/z"));
 
+        Assert.Contains("'d/a' is now a folder", error.Message);
         Assert.Contains($"'{inTheWay}'", error.Message);
         Assert.Equal("new work", Read(repo, inTheWay));
         Assert.Equal("changed", Read(repo, "d/z"));
