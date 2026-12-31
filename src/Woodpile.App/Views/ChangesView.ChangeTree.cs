@@ -9,31 +9,21 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public sealed partial class MainWindow
+public sealed partial class ChangesView
 {
     private sealed record ChangeListView(ListBox List, Vector Offset, (string Key, bool IsFolder)? Focused);
 
     private List<ChangeListView>? _changeListViews;
+    private bool _syncingChangeSelection;
 
-    // Clicks and key presses in this window.
-    private int _userInputCount;
-
-    // A modifier alone does nothing, so it does not count.
-    private void OnAnyKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl
-            or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
-        {
-            _userInputCount++;
-        }
-    }
+    internal void ForgetListViews() => _changeListViews = null;
 
     private ListBox ChangesList(bool isStaged) => isStaged ? StagedChangesList : UnstagedChangesList;
 
-    private TreeList? ChangeTree(RepoTabViewModel tab, bool isStaged) =>
+    internal MainWindow.TreeList? ChangeTree(RepoTabViewModel tab, bool isStaged) =>
         (isStaged ? tab.StagedRows : tab.UnstagedRows) is not { } rows
             ? null
-            : new TreeList(
+            : new MainWindow.TreeList(
                 ChangesList(isStaged),
                 rows,
                 tab.SetChangeFolderExpanded,
@@ -55,7 +45,7 @@ public sealed partial class MainWindow
             || tab.IsChangingChangeRows
             // A tab switch changes the items of the list before the window moves to the new tab.
             // The selection events of that moment belong to neither tab.
-            || !ReferenceEquals(tab, _historySelectionTab))
+            || !ReferenceEquals(tab, Owner.SyncedTab))
         {
             return;
         }
@@ -79,7 +69,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Shows the selection of the tab in the two lists. An action must never use a row that does not look selected.</summary>
-    private void ApplyChangeSelection(RepoTabViewModel tab)
+    internal void ApplyChangeSelection(RepoTabViewModel tab)
     {
         if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
         {
@@ -122,20 +112,20 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnChangeRowsChanging()
+    internal void OnChangeRowsChanging()
     {
-        var focused = GetFocusedControl();
+        var focused = Owner.GetFocusedControl();
         _changeListViews = [.. new[] { StagedChangesList, UnstagedChangesList }.Select(list => new ChangeListView(
             list,
             list.Scroll?.Offset ?? default,
-            focused is not null && IsWithin(focused, list) && FocusedChangeRow() is { } row
+            focused is not null && MainWindow.IsWithin(focused, list) && FocusedChangeRow() is { } row
                 ? (row.Key, row is FileFolderRow)
                 : null))];
     }
 
-    private void OnChangeRowsChanged()
+    internal void OnChangeRowsChanged()
     {
-        if (_historySelectionTab is not { } tab)
+        if (Owner.SyncedTab is not { } tab)
         {
             return;
         }
@@ -153,7 +143,7 @@ public sealed partial class MainWindow
     }
 
     // A status refresh keeps the scroll offset and the focus of each list.
-    private void RestoreChangeListViews()
+    internal void RestoreChangeListViews()
     {
         if (_changeListViews is not { } views)
         {
@@ -189,10 +179,10 @@ public sealed partial class MainWindow
     private async Task<bool> AskKeepingRowFocusAsync(RepoTabViewModel tab, ConfirmDialog dialog)
     {
         var list = new[] { StagedChangesList, UnstagedChangesList }
-            .FirstOrDefault(candidate => GetFocusedControl() is { } focused && IsWithin(focused, candidate));
+            .FirstOrDefault(candidate => Owner.GetFocusedControl() is { } focused && MainWindow.IsWithin(focused, candidate));
         var key = list is null ? null : FocusedChangeRow()?.Key;
         var rows = list?.ItemsSource;
-        var confirm = await ShowTabDialogAsync<bool>(tab, dialog);
+        var confirm = await Owner.ShowTabDialogAsync<bool>(tab, dialog);
         if (!confirm && list is not null && !ReferenceEquals(rows, list.ItemsSource))
         {
             // Posted: the closed dialog gives the focus back first.
@@ -220,14 +210,14 @@ public sealed partial class MainWindow
 
     // The focus moved to another control while git ran: leave it there.
     private bool CanTakeFocus(ListBox list) =>
-        GetFocusedControl() is not { } current
+        Owner.GetFocusedControl() is not { } current
         || current is TopLevel
         || !current.IsAttachedToVisualTree()
-        || IsWithin(current, list);
+        || MainWindow.IsWithin(current, list);
 
     private ITreeRow? FocusedChangeRow()
     {
-        for (Visual? visual = GetFocusedControl(); visual is not null; visual = visual.GetVisualParent())
+        for (Visual? visual = Owner.GetFocusedControl(); visual is not null; visual = visual.GetVisualParent())
         {
             if (visual is ListBoxItem { DataContext: ITreeRow row })
             {
@@ -243,7 +233,7 @@ public sealed partial class MainWindow
     /// files from this method. A folder gives all its files in its list.
     /// </summary>
     /// <param name="orFocused">With no selection, use the row with the keyboard focus.</param>
-    private (IReadOnlyList<FileChangeItem> Files, bool HasFolder) ActionFiles(RepoTabViewModel tab, bool orFocused = false)
+    internal (IReadOnlyList<FileChangeItem> Files, bool HasFolder) ActionFiles(RepoTabViewModel tab, bool orFocused = false)
     {
         if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
         {
@@ -273,9 +263,9 @@ public sealed partial class MainWindow
         _ => null,
     };
 
-    private async void OnChangeToggleStageClick(object? sender, RoutedEventArgs e)
+    internal async void OnChangeToggleStageClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel { ActiveTab: { } tab }
                 || sender is not CheckBox { DataContext: ITreeRow row } box
@@ -304,7 +294,7 @@ public sealed partial class MainWindow
         }
 
         var isStaged = ReferenceEquals(list, StagedChangesList);
-        var row = FindContextItem(e.Source, tab.IsStagedSelected == isStaged ? tab.SelectedChangeRows.FirstOrDefault() : null);
+        var row = MainWindow.FindContextItem(e.Source, tab.IsStagedSelected == isStaged ? tab.SelectedChangeRows.FirstOrDefault() : null);
         if (row is null)
         {
             return;
@@ -318,12 +308,12 @@ public sealed partial class MainWindow
 
         if (tab.SelectedChangeRows is [ChangeFileRow { File: var file }])
         {
-            ShowFileContextMenu(list, tab, file.Path, viewModel, file);
+            Owner.ShowFileContextMenu(list, tab, file.Path, viewModel, file);
         }
         else
         {
             var folder = tab.SelectedChangeRows is [FileFolderRow only] ? only : null;
-            ShowMultiChangeContextMenu(list, tab, tab.SelectedChanges, folder);
+            Owner.ShowMultiChangeContextMenu(list, tab, tab.SelectedChanges, folder);
         }
     }
 }

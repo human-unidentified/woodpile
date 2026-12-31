@@ -4,7 +4,7 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public sealed partial class MainWindow
+public sealed partial class ChangesView
 {
     private const int ComfortableListRows = 3;
     private const int ComfortableMessageLines = 4;
@@ -12,6 +12,12 @@ public sealed partial class MainWindow
     private const int MaxMessageLines = 10;
 
     private double _changesRowHeight = 32;
+
+    internal void Fit()
+    {
+        FitChangesColumn();
+        FitChangesDiffHeader();
+    }
 
     // A low window: the message box gives its space first, then the panel gets smaller paddings,
     // and at last the column scrolls. The Commit button stays outside the scroll area.

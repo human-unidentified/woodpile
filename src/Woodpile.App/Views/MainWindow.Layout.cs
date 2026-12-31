@@ -16,10 +16,9 @@ public sealed partial class MainWindow
 
     private void ApplyChangesLayout(MainWindowViewModel? viewModel)
     {
-        if (viewModel is not null && ChangesGrid.ColumnDefinitions.Count >= 3)
+        if (viewModel is not null)
         {
-            ChangesGrid.ColumnDefinitions[0].Width = new GridLength(
-                Math.Max(LayoutLimits.ChangesListMinWidth, viewModel.ChangesListWidth));
+            ChangesOverlay.ApplyListWidth(viewModel.ChangesListWidth);
         }
     }
 
@@ -451,7 +450,7 @@ public sealed partial class MainWindow
             ClampWorkspaceColumns();
             ClampMainContent();
             ClampDetails();
-            ClampChanges();
+            ChangesOverlay.ClampColumns();
             FileHistoryOverlay.ClampColumns();
         }
         finally
@@ -643,39 +642,6 @@ public sealed partial class MainWindow
             {
                 columns[0].Width = new GridLength(clamped);
             }
-        }
-    }
-
-    private void ClampChanges()
-    {
-        if (ChangesGrid.ColumnDefinitions.Count < 3)
-        {
-            return;
-        }
-
-        var columns = ChangesGrid.ColumnDefinitions;
-        columns[0].MinWidth = LayoutLimits.ChangesListMinWidth;
-        columns[2].MinWidth = LayoutLimits.ChangesDiffMinWidth;
-        if (!columns[0].Width.IsAbsolute)
-        {
-            return;
-        }
-
-        var available = ChangesGrid.Bounds.Width;
-        if (available <= 0)
-        {
-            return;
-        }
-
-        var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
-        var maxList = Math.Max(
-            LayoutLimits.ChangesListMinWidth,
-            available - LayoutLimits.ChangesDiffMinWidth - splitter);
-        var current = columns[0].Width.Value;
-        var clamped = Math.Clamp(current, LayoutLimits.ChangesListMinWidth, maxList);
-        if (Math.Abs(current - clamped) > 0.5)
-        {
-            columns[0].Width = new GridLength(clamped);
         }
     }
 }

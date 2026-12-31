@@ -11,7 +11,7 @@ namespace Woodpile.App.Views;
 public sealed partial class MainWindow
 {
     /// <summary>One list with a file tree: the commit files or a list of Changes.</summary>
-    private sealed record TreeList(
+    internal sealed record TreeList(
         ListBox List,
         TreeRowsSource<ITreeRow> Rows,
         Action<FileFolderRow, bool, bool> SetExpanded,
@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         Action<ITreeRow> SelectOnly);
 
     private TreeList? TreeOf(RepoTabViewModel tab, FileFolderRow folder) =>
-        folder.IsStaged is { } isStaged ? ChangeTree(tab, isStaged) : CommitTree(tab);
+        folder.IsStaged is { } isStaged ? ChangesOverlay.ChangeTree(tab, isStaged) : CommitTree(tab);
 
     private TreeList? CommitTree(RepoTabViewModel tab) =>
         tab.CommitDetails.IsCommitFilesStale || tab.CommitDetails.CommitFileRows is not { } rows
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Left, Right and Enter on a row of the tree. They act on the row with the focus.</summary>
-    private bool HandleTreeKey(TreeList tree, object? source, Key key)
+    internal bool HandleTreeKey(TreeList tree, object? source, Key key)
     {
         if ((source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not ITreeRow row)
         {

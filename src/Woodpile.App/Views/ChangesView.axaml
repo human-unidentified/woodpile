@@ -1,0 +1,407 @@
+<Grid xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:Woodpile.App.ViewModels"
+      xmlns:controls="using:Woodpile.App.Controls"
+      xmlns:views="using:Woodpile.App.Views"
+      x:Class="Woodpile.App.Views.ChangesView"
+      x:DataType="vm:MainWindowViewModel"
+      Background="{DynamicResource WpCardBrush}">
+    <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0"
+            Classes="paneBar">
+        <Border Classes="seg"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                <ToggleButton Classes="seg"
+                              Content="Changes"
+                              IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
+                              Click="OnShowChangesClick"
+                              ToolTip.Tip="Show the working copy changes. Shortcut: Ctrl+Shift+G" />
+                <ToggleButton Classes="seg"
+                              Content="History"
+                              IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
+                              Click="OnShowHistoryClick"
+                              ToolTip.Tip="Show the commit history. Shortcut: Ctrl+Shift+H" />
+            </StackPanel>
+        </Border>
+    </Border>
+    <Grid x:Name="ChangesGrid"
+          Grid.Row="1"
+          IsVisible="{Binding ActiveTab.ShowChangesLists}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="380" MinWidth="280" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" MinWidth="280" />
+        </Grid.ColumnDefinitions>
+        <Grid x:Name="ChangesColumn" Grid.Column="0" RowDefinitions="*,Auto">
+            <!-- The content fills the viewport. It scrolls only when the window is too low for it. -->
+            <ScrollViewer x:Name="ChangesColumnScroller"
+                          HorizontalScrollBarVisibility="Disabled">
+                <Grid x:Name="ChangesColumnContent" RowDefinitions="Auto,*,Auto,*,Auto">
+                    <Border x:Name="StagedChangesHeader"
+                            Grid.Row="0"
+                            Classes="paneHeader"
+                            Background="Transparent">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ActiveTab.StagedHeader}"
+                                       Classes="sh"
+                                       VerticalAlignment="Center" />
+                            <ToggleButton Grid.Column="1"
+                                          Classes="icon"
+                                          IsChecked="{Binding FilesAsTree, Mode=TwoWay}"
+                                          ToolTip.Tip="{Binding FilesAsTreeToggleTip}"
+                                          AutomationProperties.Name="Show changed files as folders">
+                                <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
+                            </ToggleButton>
+                            <Button Grid.Column="2"
+                                    Classes="flat compact"
+                                    Content="Unstage all"
+                                    Click="OnUnstageAllClick"
+                                    IsEnabled="{Binding ActiveTab.HasStagedChanges}"
+                                    Padding="2,8"
+                                    ToolTip.Tip="Unstage all staged changes" />
+                        </Grid>
+                    </Border>
+                    <ListBox x:Name="StagedChangesList"
+                             Grid.Row="1"
+                             Classes="flat"
+                             ItemsSource="{Binding ActiveTab.StagedRows}"
+                             Padding="{DynamicResource WpScrollBarGutter}"
+                             SelectionMode="Multiple"
+                             SelectionChanged="OnChangesListSelectionChanged"
+                             ContextRequested="OnChangeFileContextRequested"
+                             DoubleTapped="OnFileRowDoubleTapped"
+                             AutoScrollToSelectedItem="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Background="Transparent">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                    <TextBlock Grid.Row="1"
+                               Text="No staged files. Select files below and press Space or Stage all."
+                               Classes="emptyHint"
+                               Margin="16,0"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               IsVisible="{Binding !ActiveTab.HasStagedChanges}" />
+                    <Grid x:Name="UnstagedChangesHeader" Grid.Row="2" ColumnDefinitions="*,Auto" Classes="subHeader">
+                        <TextBlock Text="{Binding ActiveTab.UnstagedHeader}"
+                                   Classes="sh"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Classes="flat compact"
+                                Content="Stage all"
+                                x:Name="StageAllButton"
+                                Click="OnStageAllClick"
+                                IsEnabled="{Binding ActiveTab.HasUnstagedChanges}"
+                                Padding="2,8" />
+                    </Grid>
+                    <ListBox x:Name="UnstagedChangesList"
+                             Grid.Row="3"
+                             Classes="flat"
+                             ItemsSource="{Binding ActiveTab.UnstagedRows}"
+                             Padding="{DynamicResource WpScrollBarGutter}"
+                             SelectionMode="Multiple"
+                             SelectionChanged="OnChangesListSelectionChanged"
+                             ContextRequested="OnChangeFileContextRequested"
+                             DoubleTapped="OnFileRowDoubleTapped"
+                             AutoScrollToSelectedItem="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Background="Transparent">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                    <TextBlock Grid.Row="3"
+                               Text="No unstaged changes."
+                               Classes="emptyHint"
+                               Margin="16,0"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               IsVisible="{Binding !ActiveTab.HasUnstagedChanges}" />
+                    <Border x:Name="CommitMessagePanel"
+                            Grid.Row="4"
+                            Classes="lineTop commitTop">
+                        <StackPanel Classes="commit">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                                <TextBlock Text="{Binding ActiveTab.CommitAsText}"
+                                           Classes="caption muted"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding !ActiveTab.IsIdentityMissing}" />
+                                <TextBlock Text="Git user name or email is not set. Set user.name and user.email in git config."
+                                           Classes="caption warn"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding ActiveTab.IsIdentityMissing}" />
+                                <Button Grid.Column="1"
+                                        Classes="flat compact"
+                                        ToolTip.Tip="Set options for the next commit or reuse a recent message.">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
+                                        <TextBlock Text="Options" VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnCommitOptionsOpening">
+                                            <MenuItem Header="Bypass commit hooks"
+                                                      ToggleType="CheckBox"
+                                                      IsChecked="{Binding ActiveTab.BypassHooks, Mode=TwoWay}"
+                                                      ToolTip.Tip="Skips the pre-commit and commit-msg hooks (--no-verify)." />
+                                            <MenuItem Header="Sign off"
+                                                      ToggleType="CheckBox"
+                                                      IsChecked="{Binding ActiveTab.SignOff, Mode=TwoWay}"
+                                                      ToolTip.Tip="Adds a Signed-off-by line to the message (--signoff)." />
+                                            <Separator />
+                                            <MenuItem Header="Recent commit messages" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+                            <Grid>
+                                <TextBox x:Name="CommitMessageBox"
+                                         Classes="compact message"
+                                         FontFamily="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Family}}"
+                                         FontSize="{Binding Diff.Font.Size}"
+                                         Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         MinLines="4"
+                                         MaxLines="10"
+                                         PlaceholderText="Subject: ..." />
+                                <controls:ColumnGuideLine Target="{Binding #CommitMessageBox}"
+                                                          Column="{Binding CommitGuideColumn}"
+                                                          Brush="{DynamicResource WpGuideBrush}"
+                                                          IsVisible="{Binding ShowCommitGuide}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+            <Border Grid.Row="1"
+                    Classes="commitBottom">
+                <StackPanel Classes="commit">
+                    <TextBlock Text="{Binding ActiveTab.AmendWarning}"
+                               Classes="caption warn"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding ActiveTab.AmendWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Text="{Binding ActiveTab.CommitBlockedReason}"
+                               Classes="caption warn"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding ActiveTab.CommitBlockedReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
+                        <WrapPanel ItemSpacing="{StaticResource Space12}"
+                                   LineSpacing="{StaticResource Space4}"
+                                   VerticalAlignment="Center">
+                            <CheckBox Classes="compact"
+                                      Content="Amend"
+                                      IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
+                                      IsEnabled="{Binding ActiveTab.CanAmendLastCommit, FallbackValue=False}"
+                                      ToolTip.ShowOnDisabled="True"
+                                      ToolTip.Tip="{Binding ActiveTab.AmendBlockedReason, TargetNullValue='Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first. Clear the box to leave without changes.'}" />
+                            <CheckBox Classes="compact"
+                                      Content="{Binding ActiveTab.PushAfterCommitText}"
+                                      IsChecked="{Binding PushAfterCommit, Mode=TwoWay}"
+                                      IsVisible="{Binding ActiveTab.HasUpstream}"
+                                      IsEnabled="{Binding ActiveTab.CanPushAfterCommit, FallbackValue=False}"
+                                      ToolTip.ShowOnDisabled="True"
+                                      ToolTip.Tip="{Binding ActiveTab.PushAfterCommitTip}" />
+                        </WrapPanel>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource Space8}"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ActiveTab.SubjectLengthText}"
+                                       Classes="meta muted"
+                                       Classes.danger="{Binding ActiveTab.IsSubjectTooLong}"
+                                       VerticalAlignment="Center" />
+                            <Button Classes="primary"
+                                    Content="{Binding ActiveTab.CommitButtonText}"
+                                    IsEnabled="{Binding ActiveTab.CanCommit}"
+                                    Click="OnCommitClick"
+                                    ToolTip.ShowOnDisabled="True">
+                                <ToolTip.Tip>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding ActiveTab.CommitDisabledReason}"
+                                                   TextWrapping="Wrap"
+                                                   IsVisible="{Binding !ActiveTab.CanCommit}" />
+                                        <TextBlock x:Name="CommitTipHint"
+                                                   TextWrapping="Wrap"
+                                                   IsVisible="{Binding ActiveTab.CanCommit}" />
+                                    </StackPanel>
+                                </ToolTip.Tip>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Border Grid.Column="0"
+                Classes="lineRight"
+                IsHitTestVisible="False" />
+        <GridSplitter Focusable="False" Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent" />
+        <Grid Grid.Column="2">
+            <Grid RowDefinitions="Auto,Auto,*"
+                  IsVisible="{Binding ActiveTab.HasSelectedChange}">
+                <Border x:Name="ChangesDiffHeader"
+                        Grid.Row="0"
+                        Classes="paneHeader">
+                    <Grid x:Name="ChangesDiffHeaderGrid" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space8}" VerticalAlignment="Center">
+                        <TextBlock x:Name="ChangesDiffTitle"
+                                   Grid.Column="0"
+                                   Text="{Binding ActiveTab.ChangesDiffHeader}"
+                                   ToolTip.Tip="{Binding ActiveTab.ChangesDiffHeader}"
+                                   Classes="mono muted"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="PrefixCharacterEllipsis" />
+                        <WrapPanel x:Name="ChangesDiffActions"
+                                   Grid.Column="1"
+                                   Classes="diffActions">
+                            <Button Classes="outline"
+                                    Content="Blame"
+                                    Click="OnBlameClick"
+                                    IsEnabled="{Binding ActiveTab.CanBlameSelectedChange, FallbackValue=False}"
+                                    ToolTip.Tip="{Binding ActiveTab.ChangeBlameToolTip}"
+                                    ToolTip.ShowOnDisabled="True" />
+                            <Button Classes="outline"
+                                    Content="{Binding ActiveTab.PartialStagingActionLabel}"
+                                    Click="OnApplySelectedLinesClick"
+                                    IsEnabled="{Binding ActiveTab.CanApplySelectedLines}"
+                                    IsVisible="{Binding ActiveTab.HasSelectedLines}"
+                                    ToolTip.Tip="{Binding ActiveTab.PartialStagingToolTip}"
+                                    ToolTip.ShowOnDisabled="True" />
+                            <Button Classes="outline"
+                                    Content="{Binding ActiveTab.DiscardSelectedLinesLabel}"
+                                    Click="OnDiscardSelectedLinesClick"
+                                    IsEnabled="{Binding ActiveTab.CanDiscardSelectedLines}"
+                                    IsVisible="{Binding ActiveTab.ShowDiscardSelectedLines}"
+                                    ToolTip.Tip="{Binding ActiveTab.DiscardSelectedLinesToolTip}"
+                                    ToolTip.ShowOnDisabled="True" />
+                            <Button Classes="outline"
+                                    Content="{Binding ActiveTab.SelectedChangeActionLabel}"
+                                    Click="OnStageSelectedChangeClick"
+                                    IsEnabled="{Binding ActiveTab.HasSelectedChange}"
+                                    IsVisible="{Binding ActiveTab.CanShowWorkingDiffActions}" />
+                            <Button Classes="outline"
+                                    Content="{Binding ActiveTab.SelectedDiscardActionLabel}"
+                                    Click="OnDiscardChangeClick"
+                                    IsEnabled="{Binding ActiveTab.CanDiscardSelectedChange}"
+                                    ToolTip.Tip="{Binding ActiveTab.SelectedDiscardBlockedReason}"
+                                    ToolTip.ShowOnDisabled="True"
+                                    IsVisible="{Binding ActiveTab.CanShowWorkingDiffActions}" />
+                            <Button x:Name="ChangesSubmodulesButton"
+                                    Classes="outline"
+                                    Content="Update submodules"
+                                    Click="OnUpdateSubmodulesClick"
+                                    IsVisible="{Binding ActiveTab.WorktreeList.HasSubmoduleChanges}" />
+                        </WrapPanel>
+                        <views:DiffToolbar x:Name="ChangesDiffToolbar"
+                                           Grid.Column="2"
+                                           Target="{Binding #ChangesDiffView}"
+                                           DataContext="{Binding Diff}" />
+                        <Canvas>
+                            <views:ChangesActionsRuler x:Name="ChangesDiffRuler" />
+                        </Canvas>
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Row="1">
+                    <views:HiddenChangesNotice Text="{Binding ActiveTab.ChangesDiffHiddenNotice}"
+                                               Display="{Binding Diff}" />
+                    <views:LargeDiffNotice DataContext="{Binding ActiveTab.LargeChangesDiff}" />
+                </StackPanel>
+                <controls:DiffViewControl x:Name="ChangesDiffView"
+                                           Grid.Row="2"
+                                           Lines="{Binding ActiveTab.ChangesDiffLines}"
+                                           Images="{Binding ActiveTab.ChangesDiffImages}"
+                                           IsCovered="{Binding IsChangesDiffCovered}"
+                                           Hunks="{Binding ActiveTab.WorkingDiffHunks}"
+                                           ShowHunkButtons="True"
+                                           HunkActionsBlockedReason="{Binding ActiveTab.PartialActionsBlockedReason}"
+                                           DiscardHunkBlockedReason="{Binding ActiveTab.PartialDiscardBlockedReason}"
+                                           SelectsLines="True"
+                                           SelectionChanged="OnWorkingDiffSelectionChanged"
+                                           StageHunkRequested="OnStageHunkRequested"
+                                           DiscardHunkRequested="OnDiscardHunkRequested"
+                                           StageSelectedLinesRequested="OnStageSelectedLinesRequested"
+                                           CompactLineHeight="{Binding Diff.CompactLineHeight}"
+                                           ImageMode="{Binding Diff.ImageMode}"
+                                           DiffTypeface="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
+                                           DiffFontSize="{Binding Diff.Font.Size}" />
+            </Grid>
+            <TextBlock Text="Select a file to see its changes"
+                       Classes="emptyHint"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding !ActiveTab.HasSelectedChange}" />
+        </Grid>
+    </Grid>
+    <StackPanel Grid.Row="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="{StaticResource Space12}"
+                IsVisible="{Binding ActiveTab.ShowChangesPlaceholder}">
+        <Border Width="44"
+                Height="44"
+                CornerRadius="22"
+                Background="{DynamicResource WpAddBgBrush}"
+                HorizontalAlignment="Center">
+            <controls:StrokeIcon Data="{StaticResource IconCheck}"
+                                 Size="20"
+                                 StrokeThickness="1.8"
+                                 Foreground="{DynamicResource WpOkBrush}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+        </Border>
+        <TextBlock Text="Nothing to commit"
+                   Classes="subtitle"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding ActiveTab.CleanPlaceholderSubtitle}"
+                   Classes="caption muted"
+                   HorizontalAlignment="Center" />
+        <Button Classes="primary"
+                Content="Push"
+                HorizontalAlignment="Center"
+                Click="OnPushClick"
+                IsVisible="{Binding ActiveTab.HasAhead}" />
+        <UniformGrid x:Name="ChangesEmptyActions"
+                     Columns="2"
+                     ColumnSpacing="{StaticResource Space8}"
+                     RowSpacing="{StaticResource Space8}"
+                     HorizontalAlignment="Center">
+            <Button Classes="outline"
+                    Content="{Binding OpenInFolderLabel}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Click="OnOpenExplorerClick" />
+            <Button Classes="outline"
+                    Content="Terminal"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    IsEnabled="{Binding CanRunCommands}"
+                    Click="OnOpenTerminalClick" />
+            <Button Classes="outline"
+                    Content="Show history"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Click="OnShowHistoryClick" />
+            <Button Classes="outline"
+                    Content="Amend last commit…"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    IsEnabled="{Binding ActiveTab.CanAmendLastCommit, FallbackValue=False}"
+                    ToolTip.Tip="{Binding ActiveTab.AmendBlockedReason}"
+                    ToolTip.ShowOnDisabled="True"
+                    Click="OnAmendLastCommitClick" />
+        </UniformGrid>
+    </StackPanel>
+    </Grid>
+</Grid>

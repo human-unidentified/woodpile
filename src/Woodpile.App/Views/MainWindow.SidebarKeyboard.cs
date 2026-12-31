@@ -223,7 +223,7 @@ public sealed partial class MainWindow
                 currentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, currentButton));
                 if (!wasChangesView && tab.IsChangesView)
                 {
-                    UiTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
+                    UiTimer.RunOnce(ChangesOverlay.FocusChangesList, TimeSpan.FromMilliseconds(100));
                 }
 
                 return;
@@ -359,7 +359,7 @@ public sealed partial class MainWindow
             .ThenBy(entry => entry.Position!.Value.X)
             .Select(entry => entry.Control);
 
-    private Control? GetFocusedControl() =>
+    internal Control? GetFocusedControl() =>
         TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
 
     private bool IsFocusInside(Control control) =>
@@ -451,7 +451,7 @@ public sealed partial class MainWindow
         (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
         || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
 
-    private static bool IsWithin(Control? control, Control ancestor)
+    internal static bool IsWithin(Control? control, Control ancestor)
     {
         Visual? current = control;
         while (current is not null)

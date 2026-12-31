@@ -73,7 +73,6 @@ public sealed partial class MainWindow : Window
     private Vector _sidebarRowsOffset;
     private readonly List<(ListBox List, string? Selected, string? Focused)> _sidebarRowKeys = [];
     private bool _syncingHistorySelection;
-    private bool _syncingChangeSelection;
     private bool _historyGraphDragMoved;
     private readonly ReusedRowTemplate _historyRowTemplate;
     private readonly ReusedRowTemplate _historyCompactRowTemplate;
@@ -95,6 +94,7 @@ public sealed partial class MainWindow : Window
         StatusBarHost.Owner = this;
         EmptyStateHost.Owner = this;
         FileHistoryOverlay.Owner = this;
+        ChangesOverlay.Owner = this;
         _findShortcut = new FindShortcut(this, MainMenu);
         SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
@@ -114,23 +114,18 @@ public sealed partial class MainWindow : Window
         ProgressLogBox.LayoutUpdated += (_, _) => ScrollProgressLogToEndOnLayout();
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(InputElement.PointerPressedEvent, (_, _) => _userInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(InputElement.PointerPressedEvent, (_, _) => UserInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
         SidebarBorder.AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
         HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
-        StagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
-        UnstagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.SizeChanged += OnCommitFilesSizeChanged;
-        CommitMessageBox.AddHandler(InputElement.KeyDownEvent, OnCommitMessageKeyDown, RoutingStrategies.Tunnel);
         if (Shortcuts.IsMacOS)
         {
             ApplyPlatformMenuGestures(MainMenu.Items);
         }
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
-        CommitTipHint.Text = Shortcuts.Format("Create the commit from the staged changes. Shortcut: Ctrl+Enter in the commit message box");
         ToolTip.SetTip(CommitMenuItem, Shortcuts.Format("Show Changes. Ctrl+Enter commits from the commit message box."));
-        ToolTip.SetTip(StageAllButton, "Stage all unstaged changes. Shortcut: Ctrl+Shift+S");
         ToolTip.SetTip(SidebarPinButton, "Toggle sidebar pin. Shortcut: Ctrl+B");
         if (Shortcuts.IsMacOS)
         {
@@ -140,7 +135,7 @@ public sealed partial class MainWindow : Window
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
-        ChangesGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        ChangesOverlay.ChangesGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
         // The diff splitter of the Right layout changes this height only. A font change changes the label row.
         FilesBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
@@ -156,12 +151,8 @@ public sealed partial class MainWindow : Window
         WorkspaceGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
-        ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
-        ChangesGrid.LayoutUpdated += (_, _) =>
-        {
-            FitChangesColumn();
-            FitChangesDiffHeader();
-        };
+        ChangesOverlay.ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        ChangesOverlay.ChangesGrid.LayoutUpdated += (_, _) => ChangesOverlay.Fit();
         FileHistoryOverlay.FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         BlameHost.OptimizeRequested += (_, _) => StatusBarHost.OnOptimizeRepositoryClick(this, new RoutedEventArgs());
         SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
@@ -275,13 +266,13 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.CommitDetails.CommitSelectionChanged -= OnCommitSelectionChanged;
             _historySelectionTab.CommitDetails.CommitRowsShown -= ShowCommitRows;
             _historySelectionTab.CommitDetails.CommitRowsClearing -= OnCommitRowsClearing;
-            _historySelectionTab.ChangeRowsChanging -= OnChangeRowsChanging;
-            _historySelectionTab.ChangeRowsChanged -= OnChangeRowsChanged;
+            _historySelectionTab.ChangeRowsChanging -= ChangesOverlay.OnChangeRowsChanging;
+            _historySelectionTab.ChangeRowsChanged -= ChangesOverlay.OnChangeRowsChanged;
         }
 
         _historySelectionTab = tab;
         _placedTab = null;
-        _changeListViews = null;
+        ChangesOverlay.ForgetListViews();
         if (tab is not null)
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
@@ -301,8 +292,8 @@ public sealed partial class MainWindow : Window
             tab.CommitDetails.CommitSelectionChanged += OnCommitSelectionChanged;
             tab.CommitDetails.CommitRowsShown += ShowCommitRows;
             tab.CommitDetails.CommitRowsClearing += OnCommitRowsClearing;
-            tab.ChangeRowsChanging += OnChangeRowsChanging;
-            tab.ChangeRowsChanged += OnChangeRowsChanged;
+            tab.ChangeRowsChanging += ChangesOverlay.OnChangeRowsChanging;
+            tab.ChangeRowsChanged += ChangesOverlay.OnChangeRowsChanged;
             ApplyGraphColumnWidth(tab);
         }
 
@@ -311,7 +302,7 @@ public sealed partial class MainWindow : Window
         {
             Dispatcher.UIThread.Post(() => ShowTabPlace(tab));
             // Posted: the file lists must have the items of the new tab first.
-            Dispatcher.UIThread.Post(() => ApplyChangeSelection(tab));
+            Dispatcher.UIThread.Post(() => ChangesOverlay.ApplyChangeSelection(tab));
             Dispatcher.UIThread.Post(() =>
             {
                 ApplyCommitSelection();
@@ -319,6 +310,9 @@ public sealed partial class MainWindow : Window
             });
         }
     }
+
+    // The tab that the lists of the window follow. It changes a moment after ActiveTab.
+    internal RepoTabViewModel? SyncedTab => _historySelectionTab;
 
     private void SaveTabPlace()
     {
@@ -361,8 +355,8 @@ public sealed partial class MainWindow : Window
     {
         if (_historySelectionTab is { } tab)
         {
-            ApplyChangeSelection(tab);
-            RestoreChangeListViews();
+            ChangesOverlay.ApplyChangeSelection(tab);
+            ChangesOverlay.RestoreChangeListViews();
         }
     }
 
@@ -567,7 +561,7 @@ public sealed partial class MainWindow : Window
         }, "Open log folder");
     }
 
-    private async void OnOpenTerminalClick(object? sender, RoutedEventArgs e)
+    internal async void OnOpenTerminalClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -580,7 +574,7 @@ public sealed partial class MainWindow : Window
         }, "Open terminal");
     }
 
-    private async void OnOpenExplorerClick(object? sender, RoutedEventArgs e)
+    internal async void OnOpenExplorerClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -801,7 +795,7 @@ public sealed partial class MainWindow : Window
     internal Task RunUiAsync(Func<Task> action, string what) =>
         UiErrorBoundary.RunUiAsync(this, action, what);
 
-    private async Task RunDialogCommandAsync(Func<Task> action, string what)
+    internal async Task RunDialogCommandAsync(Func<Task> action, string what)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
@@ -824,11 +818,11 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Opens a dialog after a read. It opens nothing when the user left the tab during the read.</summary>
-    private Task<T> ShowTabDialogAsync<T>(RepoTabViewModel tab, Window dialog)
+    internal Task<T> ShowTabDialogAsync<T>(RepoTabViewModel tab, Window dialog)
     {
         ((MainWindowViewModel)DataContext!).BeginDialog(tab);
         return dialog.ShowDialog<T>(this);
     }
 
-    private Task ShowTabDialogAsync(RepoTabViewModel tab, Window dialog) => ShowTabDialogAsync<object?>(tab, dialog);
+    internal Task ShowTabDialogAsync(RepoTabViewModel tab, Window dialog) => ShowTabDialogAsync<object?>(tab, dialog);
 }
