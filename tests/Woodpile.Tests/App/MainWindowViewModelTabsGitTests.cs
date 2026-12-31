@@ -323,7 +323,7 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
     }
 
     [Fact]
-    public async Task LeaveTab_WhileItsLoadingTextShows_RemovesItAndRestoresTheCoveredResult()
+    public async Task LeaveTab_WhileItsLoadingTextShows_RemovesIt()
     {
         var (viewModel, first, second) = await OpenTwoTabsAsync();
         viewModel.StatusMessage = "Stash kept";
@@ -332,21 +332,33 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
 
         viewModel.ActiveTab = second;
 
-        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
         await CloseAllTabsAsync(viewModel);
     }
 
     [Fact]
-    public async Task LeaveTab_WhileAnotherMessageShows_KeepsThatMessage()
+    public async Task LeaveTab_ClearsTheMessageOfTheLeftTab()
     {
         var (viewModel, first, second) = await OpenTwoTabsAsync();
-        RaiseSearchStatus(first, "Loading the file list...");
-        Assert.Equal("Loading the file list...", viewModel.StatusMessage);
-        viewModel.StatusMessage = "Stash kept";
+        viewModel.StatusMessage = "Restored branch feature/a.";
+
+        viewModel.ActiveTab = second;
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
+
+        viewModel.ActiveTab = first;
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task LeaveTab_WhileWoodpileWaitsToClose_KeepsThatMessage()
+    {
+        var (viewModel, _, second) = await OpenTwoTabsAsync();
+        viewModel.StatusMessage = ProgressStopText.WaitingForClose;
 
         viewModel.ActiveTab = second;
 
-        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        Assert.Equal(ProgressStopText.WaitingForClose, viewModel.StatusMessage);
         await CloseAllTabsAsync(viewModel);
     }
 
@@ -367,7 +379,7 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
     }
 
     [Fact]
-    public async Task CloseActiveTab_WhileItsLoadingTextShows_RemovesItAndRestoresTheCoveredResult()
+    public async Task CloseActiveTab_WhileItsLoadingTextShows_RemovesIt()
     {
         var (viewModel, first, second) = await OpenTwoTabsAsync();
         viewModel.StatusMessage = "Stash kept";
@@ -377,7 +389,7 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
         viewModel.CloseTab(first);
 
         Assert.Same(second, viewModel.ActiveTab);
-        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
         await CloseAllTabsAsync(viewModel);
     }
 
@@ -391,13 +403,13 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
 
         viewModel.ActiveTab = second;
         viewModel.ActiveTab = first;
-        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
 
         RaiseSearchStatus(first, "Building the file list: 40%");
         Assert.Equal("Building the file list: 40%", viewModel.StatusMessage);
 
         RaiseSearchStatus(first, null);
-        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
         await CloseAllTabsAsync(viewModel);
     }
 

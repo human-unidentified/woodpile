@@ -1489,6 +1489,12 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             StatusMessage = transientStatus.Apply(StatusMessage, null);
         }
+
+        // A message is about the tab that is left. A read-only settings warning and the close state are not.
+        if (oldValue is not null && !_settingsStore.IsReadOnly && StatusMessage != ProgressStopText.WaitingForClose)
+        {
+            StatusMessage = DefaultStatusMessage;
+        }
     }
 
     partial void OnActiveTabChanged(RepoTabViewModel? value)
