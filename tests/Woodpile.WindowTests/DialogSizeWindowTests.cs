@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Tests.Fixtures;
@@ -26,6 +28,8 @@ public sealed class DialogSizeWindowTests(HeadlessApp app)
                 var flow = driver.ViewModel.BranchCompare.CompareLocalBranchAsync(tab, "feature");
                 var dialog = await driver.WaitForDialogAsync<BranchCompareDialog>();
                 await use(dialog);
+                Dispatcher.UIThread.RunJobs();
+                Dispatcher.UIThread.RunJobs();
                 dialog.Close();
                 await flow;
             }
@@ -62,6 +66,57 @@ public sealed class DialogSizeWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task Maximize_DoesNotReplaceTheNormalSize()
+    {
+        await app.RunAsync(async driver =>
+        {
+            var dialog = new KeyboardShortcutsDialog();
+            var shown = dialog.ShowDialog(driver.Window);
+            await driver.WaitForDialogAsync<KeyboardShortcutsDialog>();
+            dialog.Width = 900;
+            await driver.WaitForAsync(() => dialog.ClientSize.Width == 900);
+            Dispatcher.UIThread.RunJobs();
+
+            // Windows reports the new size before the new state.
+            dialog.Resized += (_, _) =>
+                Dispatcher.UIThread.Post(() => dialog.WindowState = WindowState.Maximized, DispatcherPriority.Send);
+            dialog.Width = 1900;
+            await driver.WaitForAsync(() => dialog.WindowState == WindowState.Maximized && dialog.ClientSize.Width == 1900);
+            await driver.WaitForIdleAsync();
+            Dispatcher.UIThread.RunJobs();
+            dialog.Close();
+            await shown;
+
+            var saved = driver.ViewModel.DialogSize(nameof(KeyboardShortcutsDialog))!;
+            Assert.Equal(900, saved.Width);
+            Assert.True(saved.Maximized);
+        });
+    }
+
+    [Fact]
+    public async Task TooLargeSavedSize_OpensOnTheScreen()
+    {
+        await app.RunAsync(async driver =>
+        {
+            driver.ViewModel.SaveDialogSize(nameof(KeyboardShortcutsDialog), 9999, 9999, maximized: false);
+            var dialog = new KeyboardShortcutsDialog();
+            var shown = dialog.ShowDialog(driver.Window);
+            // Centered on its owner, a large window can start off the screen.
+            dialog.Position = new PixelPoint(-720, -272);
+            await driver.WaitForDialogAsync<KeyboardShortcutsDialog>();
+            var screen = driver.Window.Screens.Primary!;
+            await driver.WaitForAsync(
+                () => screen.WorkingArea.Contains(dialog.Position),
+                () => $"{dialog.Position} {dialog.ClientSize}");
+            Dispatcher.UIThread.RunJobs();
+            dialog.Close();
+            await shown;
+
+            Assert.Equal(9999, driver.ViewModel.DialogSize(nameof(KeyboardShortcutsDialog))!.Width);
+        });
+    }
+
+    [Fact]
     public async Task ContentHeightDialog_KeepsTheSize_AndItsContentMinimum()
     {
         await app.RunAsync(async driver =>
@@ -82,6 +137,7 @@ public sealed class DialogSizeWindowTests(HeadlessApp app)
                     await driver.WaitForAsync(() => dialog.ClientSize == new Size(dialog.Width, dialog.Height));
                 }
 
+                Dispatcher.UIThread.RunJobs();
                 dialog.Close();
                 await shown;
                 return result;

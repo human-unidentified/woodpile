@@ -35,7 +35,7 @@ public abstract class DialogBase : Window
     private bool _selectAllOnFocus;
     private bool _fitHeightOnOpen;
     private readonly bool _remembersSize;
-    private double? _savedHeight;
+    private Size? _savedSize;
     private Size _openSize;
     private Size _normalSize;
 
@@ -189,16 +189,13 @@ public abstract class DialogBase : Window
         }
 
         var size = WindowPlacement.FitSize(this, new Size(width, height), new Size(MinWidth, MinHeight));
+        _savedSize = size;
         Width = size.Width;
         // With no minimum height, the content height at the first layout is the minimum. It must come first.
         if (MinHeight > 0)
         {
             SizeToContent = SizeToContent.Manual;
             Height = size.Height;
-        }
-        else
-        {
-            _savedHeight = size.Height;
         }
 
         if (saved.Maximized)
@@ -210,10 +207,14 @@ public abstract class DialogBase : Window
     protected override void OnResized(WindowResizedEventArgs e)
     {
         base.OnResized(e);
-        if (WindowState == WindowState.Normal)
+        // A maximize reports the new size before the new state, so read both later.
+        Dispatcher.UIThread.Post(() =>
         {
-            _normalSize = e.ClientSize;
-        }
+            if (IsVisible && WindowState == WindowState.Normal)
+            {
+                _normalSize = ClientSize;
+            }
+        });
     }
 
     protected override void OnClosed(EventArgs e)
@@ -243,15 +244,13 @@ public abstract class DialogBase : Window
             }
         }
 
-        var openHeight = double.IsNaN(Height) ? ClientSize.Height : Height;
-        if (_savedHeight is { } savedHeight)
+        _openSize = _normalSize = new Size(ClientSize.Width, double.IsNaN(Height) ? ClientSize.Height : Height);
+        if (_savedSize is { } savedSize)
         {
-            openHeight = Math.Max(MinHeight, savedHeight);
+            _openSize = _normalSize = new Size(savedSize.Width, Math.Max(MinHeight, savedSize.Height));
             // A second change of the height during Show is lost, so it waits.
-            Dispatcher.UIThread.Post(() => Height = openHeight, DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(FitSavedSizeOnScreen, DispatcherPriority.Loaded);
         }
-
-        _openSize = _normalSize = new Size(ClientSize.Width, openHeight);
 
         if (_initialFocus is { } target)
         {
@@ -279,6 +278,19 @@ public abstract class DialogBase : Window
         var fallback = _buttonRow.Children.OfType<Button>().FirstOrDefault(button => button.IsDefault);
         // A question starts on "Cancel". Only a focus from the keyboard shows its frame.
         fallback?.Focus(fallback.IsCancel ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+    }
+
+    private void FitSavedSizeOnScreen()
+    {
+        if (WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        Height = _openSize.Height;
+        // Only an open window knows the size of its frame.
+        WindowPlacement.KeepOnScreen(this);
+        _openSize = _normalSize = new Size(Width, Height);
     }
 
     protected void SetInitialFocus(Control control, bool selectAll = false)

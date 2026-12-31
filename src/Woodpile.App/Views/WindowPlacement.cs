@@ -32,6 +32,25 @@ internal static class WindowPlacement
             Math.Max(minimum.Height, Math.Min(size.Height, max.Height)));
     }
 
+    // Unlike EnsureVisible, the whole window with its title bar goes into the working area.
+    public static void KeepOnScreen(Window window)
+    {
+        if ((window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary) is not { } screen)
+        {
+            return;
+        }
+
+        var frame = window.FrameSize is { } outer ? outer - window.ClientSize : default;
+        var area = screen.WorkingArea;
+        var available = area.Size.ToSize(screen.Scaling);
+        window.Width = Math.Max(window.MinWidth, Math.Min(window.Width, available.Width - frame.Width));
+        window.Height = Math.Max(window.MinHeight, Math.Min(window.Height, available.Height - frame.Height));
+        var pixels = PixelSize.FromSize(new Size(window.Width, window.Height) + frame, screen.Scaling);
+        window.Position = new PixelPoint(
+            Math.Clamp(window.Position.X, area.X, Math.Max(area.X, area.Right - pixels.Width)),
+            Math.Clamp(window.Position.Y, area.Y, Math.Max(area.Y, area.Bottom - pixels.Height)));
+    }
+
     public static PixelPoint EnsureVisible(Window window, PixelPoint position, double width, double height)
     {
         var screens = window.Screens;
