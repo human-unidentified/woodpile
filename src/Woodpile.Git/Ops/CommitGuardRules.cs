@@ -28,6 +28,10 @@ public static class CommitGuardRules
     private static readonly string[] KeyExtensions = [".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"];
     private static readonly string[] Placeholders = ["example", "changeme", "placeholder", "dummy", "your", "xxxx", "****", "://", "${", "{{"];
 
+    // Lowercase or camelCase words split by "/", "." or "-" name a route or a setting, for example "auth/refreshToken/v2".
+    private static readonly Regex WordPath = new(
+        @"^[a-z]+(?:[A-Z][a-z]+)*[0-9]{0,2}(?:[/.-][a-z]+(?:[A-Z][a-z]+)*[0-9]{0,2})+$", Options);
+
     // A hint is a plain string that each match holds. Without one, the regex does not run.
     private static readonly Rule[] SecretRules =
     [
@@ -77,7 +81,11 @@ public static class CommitGuardRules
     public static bool IsPublicPem(string text) =>
         text.Contains("-----BEGIN ", StringComparison.Ordinal) && !text.Contains("PRIVATE KEY", StringComparison.Ordinal);
 
-    public static IEnumerable<CommitGuardMatch> FindSecrets(string text, CancellationToken cancellationToken = default)
+    /// <param name="isKnown">A match that needs no warning. It does not count against the limit of one rule.</param>
+    public static IEnumerable<CommitGuardMatch> FindSecrets(
+        string text,
+        Func<CommitGuardMatch, bool>? isKnown = null,
+        CancellationToken cancellationToken = default)
     {
         foreach (var rule in SecretRules)
         {
@@ -90,8 +98,10 @@ public static class CommitGuardRules
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var line = 1;
             var counted = 0;
-            for (var match = rule.Pattern.Match(text); match.Success && seen.Count < MaxMatchesPerRule; match = match.NextMatch())
+            var reported = 0;
+            for (var match = rule.Pattern.Match(text); match.Success && reported < MaxMatchesPerRule; match = match.NextMatch())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 string value;
                 if (rule.Id is PrivateKey or Certificate)
                 {
@@ -102,17 +112,24 @@ public static class CommitGuardRules
                 else
                 {
                     value = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
-                    if (IsPlaceholder(value) || (rule.Id == SecretAssignment && !IsRandomLooking(value)))
+                    if (IsPlaceholder(value) || (rule.Id == SecretAssignment && IsOrdinaryValue(text, match.Index, value)))
                     {
                         continue;
                     }
                 }
 
-                if (seen.Add(value))
+                if (!seen.Add(value))
                 {
-                    line += text.AsSpan(counted, match.Index - counted).Count('\n');
-                    counted = match.Index;
-                    yield return new CommitGuardMatch(rule.Id, value, line);
+                    continue;
+                }
+
+                line += text.AsSpan(counted, match.Index - counted).Count('\n');
+                counted = match.Index;
+                var found = new CommitGuardMatch(rule.Id, value, line);
+                if (isKnown?.Invoke(found) != true)
+                {
+                    reported++;
+                    yield return found;
                 }
             }
         }
@@ -129,7 +146,12 @@ public static class CommitGuardRules
         value[0] is '$' or '<' or '{' or '%'
         || Placeholders.Any(part => value.Contains(part, StringComparison.OrdinalIgnoreCase));
 
-    private static bool IsRandomLooking(string value) => value.Any(char.IsAsciiLetter) && value.Any(char.IsAsciiDigit);
+    private static bool IsOrdinaryValue(string text, int matchStart, string value) =>
+        !value.Any(char.IsAsciiLetter)
+        || !value.Any(char.IsAsciiDigit)
+        || WordPath.IsMatch(value)
+        // "publicKeyToken" of a .NET assembly name is public.
+        || text.AsSpan(0, matchStart).EndsWith("publicKey", StringComparison.OrdinalIgnoreCase);
 
     private static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
 
