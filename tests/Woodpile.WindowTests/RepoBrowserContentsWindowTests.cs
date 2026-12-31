@@ -1182,7 +1182,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
 
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
             await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History);
-            await FocusTreeRowAsync(driver, browser, tree, model.SelectedRow!);
+            await FocusTreeRowAsync(driver, tree, model.SelectedRow!);
             WindowDriver.Press(browser, PhysicalKey.Enter);
             await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading &&
                                           model.HasContentsLines && control.IsFocused);
@@ -1191,7 +1191,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is { State: BlameState.Ready });
             var blameControl = browser.FindControl<BlameView>("BlameHost")!.FindControl<BlameViewControl>("BlameControl")!;
             await driver.WaitForAsync(() => blameControl.IsFocused);
-            await FocusTreeRowAsync(driver, browser, tree, model.SelectedRow!);
+            await FocusTreeRowAsync(driver, tree, model.SelectedRow!);
             WindowDriver.Press(browser, PhysicalKey.Enter);
             await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading &&
                                           model.HasContentsLines && control.IsFocused);
@@ -1422,7 +1422,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
     }
 
     private static async Task FocusTreeRowAsync(
-        WindowDriver driver, RepoBrowserWindow browser, ListBox tree, RepoTreeRow row)
+        WindowDriver driver, ListBox tree, RepoTreeRow row)
     {
         tree.ScrollIntoView(row);
         tree.UpdateLayout();

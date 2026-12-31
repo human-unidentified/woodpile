@@ -516,7 +516,7 @@ public sealed partial class FileHistoryViewModel
         }
     }
 
-    private void OnLoadCompleteSelection(LoadRun run)
+    private void OnLoadCompleteSelection()
     {
         OnPropertyChanged(nameof(CanSelectFirst));
         if (TryHandlePinOnComplete())
@@ -557,7 +557,7 @@ public sealed partial class FileHistoryViewModel
         RequestScrollRestore(anchor, anchorIntent);
     }
 
-    private void OnLoadErrorSelection(LoadRun run)
+    private void OnLoadErrorSelection()
     {
         OnPropertyChanged(nameof(CanSelectFirst));
         if (TryHandlePinOnError())

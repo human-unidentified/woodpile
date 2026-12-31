@@ -644,7 +644,7 @@ public sealed class FileHistoryBlamePinTests
 
     private static string Sha(int index) => index.ToString("D40", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static Commit CommitFor(int index, string subject, string path = "a.txt") =>
+    private static Commit CommitFor(int index, string subject) =>
         new(
             Sha(index),
             [],
@@ -654,7 +654,7 @@ public sealed class FileHistoryBlamePinTests
             subject);
 
     private static FileHistoryCommit HistoryCommit(int index, string path = "a.txt", string? oldPath = null) =>
-        new(CommitFor(index, $"Commit {index}", path), path, oldPath);
+        new(CommitFor(index, $"Commit {index}"), path, oldPath);
 
     private static FileHistoryCommit HistoryCommit(string sha, string path = "a.txt", string? oldPath = null) =>
         new(

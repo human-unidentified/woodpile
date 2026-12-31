@@ -1182,7 +1182,6 @@ public sealed class RewriteOps
     public async Task<int> RestoreDiscardBackupAsync(
         string repoPath,
         string backupRef,
-        Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
         if (await ReadRestoreBlockedReasonAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } blocked)

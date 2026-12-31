@@ -174,7 +174,7 @@ public partial class RepoTabViewModel
     public Task<string?> RestoreRefBackupAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).RestoreRefBackupAsync(RepoPath, backupRef, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> DeleteRewriteBackupAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> DeleteRewriteBackupAsync(string backupRef, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).DeleteBackupAsync(RepoPath, backupRef, token), cancellationToken);
 
     public Task<string?> DeleteRewriteBackupsAsync(IReadOnlyList<string> backupRefs, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>

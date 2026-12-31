@@ -54,7 +54,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
             var references = new List<WeakReference>();
             for (var i = 0; i < 5; i++)
             {
-                references.AddRange(await RunCloseDuringReadingCycleAsync(driver, repo, headSha, baseSha));
+                references.AddRange(await RunCloseDuringReadingCycleAsync(driver, repo, headSha));
             }
 
             await driver.WaitForReleaseAsync(references);
@@ -189,7 +189,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static async Task<WeakReference[]> RunCloseDuringReadingCycleAsync(
-        WindowDriver driver, TempRepo repo, string headSha, string oldSha)
+        WindowDriver driver, TempRepo repo, string headSha)
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         async IAsyncEnumerable<FileHistoryCommit> Source(

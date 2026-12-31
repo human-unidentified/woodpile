@@ -675,7 +675,7 @@ public sealed partial class MainWindow
             await RunProgressCommandAsync(
                 tab,
                 ProgressTitle.For("Checkout detached"),
-                (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
+                (_, token) => tab.CheckoutDetachedAsync(commit.Sha, token));
         }, isEnabled: !commit.IsHead);
         menu.Item("Merge into current…",
             () => viewModel.Merge.ConfirmAndMergeAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"),
@@ -776,8 +776,8 @@ public sealed partial class MainWindow
         await RunProgressCommandAsync(
             tab,
             ProgressTitle.For(label),
-            (output, token) => scan is null
-                ? tab.ResetAsync(targetRev, mode, output, token)
+            (_, token) => scan is null
+                ? tab.ResetAsync(targetRev, mode, token)
                 : tab.ResetHardAsync(targetRev, scan.Files, token));
     }
 }
