@@ -384,7 +384,7 @@ public sealed partial class MainWindow
             var blocked = DisabledActionRules.FileHistoryAtCommitBlockedReason(comparison, snapshotSha is not null);
             AddAction(
                 "File history at this commit in Browse files",
-                () => BrowserFlow.OpenFileHistoryAtCommitAsync(tab, snapshotSha ?? string.Empty, path),
+                () => BrowserFlow.OpenFileHistoryAtCommitAsync(tab, snapshotSha ?? string.Empty, path, commitFile.Kind),
                 isEnabled: blocked is null);
             SetDisabledHint(flyout, blocked);
         }

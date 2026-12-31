@@ -28,6 +28,9 @@
 - A failed operation, such as a rejected push, shows the text of git once in the progress sheet.
 - A git command that only asks a question no longer shows as an error in the command log and the log file.
 
+### Fixed
+- Browse files calls the history of a submodule a submodule history, not a file history.
+
 ## [0.6.0] - 2026-12-31
 
 Woodpile 0.6.0 adds a command for all branches and more protection for your work.

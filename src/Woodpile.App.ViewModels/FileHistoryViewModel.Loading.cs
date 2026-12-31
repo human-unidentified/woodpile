@@ -167,8 +167,11 @@ public sealed partial class FileHistoryViewModel
         }
 
         var path = DisplayText.EscapeForDisplay(query.Path);
-        return query.IsFolder ? $"History: {path} (folder)" : $"History: {path} (file)";
+        return $"History: {path} ({NodeNoun(query)})";
     }
+
+    private static string NodeNoun(PathHistoryQuery query) =>
+        query.IsFolder ? "folder" : query.IsSubmodule ? "submodule" : "file";
 
     private IAsyncEnumerable<FileHistoryCommit> ReadHistoryAsync(PathHistoryQuery query, CancellationToken token) =>
         _historySource is not null

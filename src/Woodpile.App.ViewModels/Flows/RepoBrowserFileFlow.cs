@@ -26,7 +26,11 @@ public sealed class RepoBrowserFileFlow
         return Task.CompletedTask;
     }
 
-    public Task OpenFileHistoryAtCommitAsync(RepoTabViewModel tab, string commitSha, string path)
+    public Task OpenFileHistoryAtCommitAsync(
+        RepoTabViewModel tab,
+        string commitSha,
+        string path,
+        TreeEntryKind kind = TreeEntryKind.Blob)
     {
         if (tab.IsClosed || commitSha.Length == 0 || path.Length == 0)
         {
@@ -37,7 +41,7 @@ public sealed class RepoBrowserFileFlow
         _open(
             tab,
             new BrowserOpenRequest(
-                BrowserReference.Snapshot(commitSha), path, TreeEntryKind.Blob, BrowserDetailMode.History),
+                BrowserReference.Snapshot(commitSha), path, kind, BrowserDetailMode.History),
             version);
         return Task.CompletedTask;
     }
