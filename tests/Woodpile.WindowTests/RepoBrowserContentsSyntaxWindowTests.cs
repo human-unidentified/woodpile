@@ -362,18 +362,7 @@ public sealed class RepoBrowserContentsSyntaxWindowTests(HeadlessApp app)
                 references.AddRange(await RunBrowserCycleAsync(driver));
             }
 
-            await driver.WaitForAsync(
-                () =>
-                {
-                    for (var attempt = 0; attempt < 3; attempt++)
-                    {
-                        GC.Collect();
-                        GC.WaitForPendingFinalizers();
-                    }
-
-                    return references.All(reference => !reference.IsAlive);
-                },
-                () => $"Still alive: {references.Count(reference => reference.IsAlive)} of {references.Count}");
+            await driver.WaitForReleaseAsync(references);
         });
     }
 

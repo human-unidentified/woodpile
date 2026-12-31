@@ -35,18 +35,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
                 references.AddRange(await RunHistoryCycleAsync(driver, fixture.SideSha, returnToHistory: i % 2 == 0));
             }
 
-            await driver.WaitForAsync(
-                () =>
-                {
-                    for (var attempt = 0; attempt < 3; attempt++)
-                    {
-                        GC.Collect();
-                        GC.WaitForPendingFinalizers();
-                    }
-
-                    return references.All(reference => !reference.IsAlive);
-                },
-                () => $"Still alive: {references.Count(reference => reference.IsAlive)} of {references.Count}");
+            await driver.WaitForReleaseAsync(references);
         });
     }
 
@@ -70,18 +59,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
                 references.AddRange(await RunCloseDuringReadingCycleAsync(driver, repo, headSha, baseSha));
             }
 
-            await driver.WaitForAsync(
-                () =>
-                {
-                    for (var attempt = 0; attempt < 3; attempt++)
-                    {
-                        GC.Collect();
-                        GC.WaitForPendingFinalizers();
-                    }
-
-                    return references.All(reference => !reference.IsAlive);
-                },
-                () => $"Still alive: {references.Count(reference => reference.IsAlive)} of {references.Count}");
+            await driver.WaitForReleaseAsync(references);
         });
     }
 
