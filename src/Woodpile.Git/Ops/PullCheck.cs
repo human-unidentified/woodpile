@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
@@ -19,11 +20,14 @@ internal sealed class PullCheck
 
     /// <param name="source">The remote and its branch, or null for the upstream of the current branch.</param>
     /// <param name="expectedUpstream">A commit that the fetched upstream must contain, or null.</param>
+    /// <param name="confirmedLosses">The commits that a rebase may lose.</param>
+    /// <exception cref="RebaseLossException">A rebase would lose other commits.</exception>
     public async Task RunAsync(
         string repoPath,
         bool rebase,
         (string Remote, string Branch)? source,
         string? expectedUpstream,
+        IReadOnlyList<string>? confirmedLosses,
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
@@ -48,7 +52,13 @@ internal sealed class PullCheck
             return;
         }
 
-        var forkPoint = rebase ? await ReadForkPointAsync(repoPath, source, cancellationToken).ConfigureAwait(false) : null;
+        // git pull reads the fork point before its fetch, so it is read before this fetch too.
+        var tracking = rebase && await ReadAsync(repoPath, ["symbolic-ref", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false) is not null
+            ? await ReadTrackingRefAsync(repoPath, source, cancellationToken).ConfigureAwait(false)
+            : null;
+        var forkPoint = tracking is null
+            ? null
+            : await ReadAsync(repoPath, ["merge-base", "--fork-point", tracking, "HEAD"], cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -83,6 +93,16 @@ internal sealed class PullCheck
             && await ReadAsync(repoPath, ["merge-base", "--octopus", head, fetched[0], forkPoint], cancellationToken).ConfigureAwait(false) == forkPoint)
         {
             forkPoint = null;
+        }
+
+        if (rebase && fetched.Count == 1)
+        {
+            var lost = await new UpstreamRewriteOps(_runner).ReadLostAsync(repoPath, fetched[0], forkPoint, tracking, cancellationToken).ConfigureAwait(false);
+            if (lost.Any(commit => confirmedLosses?.Contains(commit.Sha) != true))
+            {
+                var name = UpstreamRewriteOps.ShortName(tracking ?? $"{refspecs[0]}/{refspecs[1]}");
+                throw new RebaseLossException(new RebaseLoss(name, fetched[0], lost));
+            }
         }
 
         var check = new OverwriteCheck(_runner);
@@ -130,22 +150,6 @@ internal sealed class PullCheck
             .Where(fields => fields is [_, "", ..])
             .Select(fields => fields[0])
             .ToList();
-    }
-
-    private async Task<string?> ReadForkPointAsync(
-        string repoPath,
-        (string Remote, string Branch)? source,
-        CancellationToken cancellationToken)
-    {
-        if (await ReadAsync(repoPath, ["symbolic-ref", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false) is null)
-        {
-            return null;
-        }
-
-        var tracking = await ReadTrackingRefAsync(repoPath, source, cancellationToken).ConfigureAwait(false);
-        return tracking is null
-            ? null
-            : await ReadAsync(repoPath, ["merge-base", "--fork-point", tracking, "HEAD"], cancellationToken).ConfigureAwait(false);
     }
 
     /// <returns>The local ref that follows the source, or null without any.</returns>

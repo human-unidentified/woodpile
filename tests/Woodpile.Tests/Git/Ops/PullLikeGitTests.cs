@@ -80,7 +80,9 @@ public sealed class PullLikeGitTests : IDisposable
         Commit(_other, "new.txt", "new");
         _other.Run("push", "--quiet", "--force", "origin", "main");
 
-        await PullAsync("--rebase", upstream);
+        // The rebase removes "dropped.txt", so the pull asks first.
+        var asked = await Assert.ThrowsAsync<RebaseLossException>(() => PullAsync("--rebase", upstream));
+        await PullAsync("--rebase", upstream, confirmed: asked.Loss.Commits.Select(commit => commit.Sha).ToList());
 
         Assert.Equal(
             ["Change local.txt", "Change new.txt", "Base commit"],
@@ -180,17 +182,16 @@ public sealed class PullLikeGitTests : IDisposable
         Assert.Equal("base", File.ReadAllText(Path.Combine(empty.RepoPath, "file.txt")));
     }
 
-    private Task PullAsync(string strategy, bool upstream, GitRunner? runner = null, string? path = null)
+    private Task PullAsync(string strategy, bool upstream, GitRunner? runner = null, string? path = null, IReadOnlyList<string>? confirmed = null)
     {
         var remotes = new RemoteOps(runner ?? _repo.Runner);
         path ??= _repo.RepoPath;
         var rebase = strategy == "--rebase";
         var fastForwardOnly = strategy == "--ff-only";
-        return remotes.PullWithOptionsAsync(
-            path,
-            upstream
-                ? new PullOptions(Rebase: rebase, FastForwardOnly: fastForwardOnly)
-                : new PullOptions("origin", "main", Rebase: rebase, FastForwardOnly: fastForwardOnly));
+        var options = upstream
+            ? new PullOptions(Rebase: rebase, FastForwardOnly: fastForwardOnly)
+            : new PullOptions("origin", "main", Rebase: rebase, FastForwardOnly: fastForwardOnly);
+        return remotes.PullWithOptionsAsync(path, options with { ConfirmedLosses = confirmed });
     }
 
     private static string Describe(TempRepo repo) =>

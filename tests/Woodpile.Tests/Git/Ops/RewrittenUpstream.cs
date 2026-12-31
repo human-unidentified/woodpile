@@ -12,7 +12,8 @@ internal static class RewrittenUpstream
     /// and force pushes. Then the current branch gets "Add c" and fetches.
     /// </summary>
     /// <param name="repo">A repository of <see cref="RemoteTestHelpers.SeedRemote"/>.</param>
-    public static void Create(TempRepo repo, TempRepo other, bool dropSecond = false)
+    /// <param name="fetch">False leaves the force push for the pull to fetch.</param>
+    public static void Create(TempRepo repo, TempRepo other, bool dropSecond = false, bool fetch = true)
     {
         Commit(repo, "a");
         var first = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
@@ -27,7 +28,10 @@ internal static class RewrittenUpstream
         other.Run("commit", "--quiet", "--amend", "-m", Reworded);
         other.Run("push", "--quiet", "--force", "origin", "main");
         Commit(repo, "c");
-        repo.Run("fetch", "--quiet");
+        if (fetch)
+        {
+            repo.Run("fetch", "--quiet");
+        }
     }
 
     public static void Commit(TempRepo repo, string name)
