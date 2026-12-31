@@ -968,8 +968,16 @@ public sealed class FileHistorySelectionTests
             commitChanges: async (_, token) =>
             {
                 started.TrySetResult();
-                using var registration = token.Register(() => canceled.TrySetResult());
-                await Task.Delay(Timeout.Infinite, token);
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, token);
+                }
+                catch (OperationCanceledException)
+                {
+                    canceled.TrySetResult();
+                    throw;
+                }
+
                 return [];
             },
             createBudget: () => created = new PatchReadBudget(timeout: TimeSpan.FromMilliseconds(100)));
