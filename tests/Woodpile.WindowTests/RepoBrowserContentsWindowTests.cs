@@ -673,7 +673,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.Equal(BlameState.Ready, focusedAtState);
             Assert.True(blameHost.IsEffectivelyVisible);
             Assert.True(blameControl.ShowAuthorColumn);
-            Assert.Equal(ScrollBarVisibility.Disabled, blameControl.ScrollViewerForTests.HorizontalScrollBarVisibility);
+            Assert.Equal(ScrollBarVisibility.Auto, blameControl.ScrollViewerForTests.HorizontalScrollBarVisibility);
             Assert.Equal(4, blame.Lines?.Count);
             Assert.True(blame.ShowCommitEnabled);
             Assert.Same(blame, model.Blame);
@@ -1481,6 +1481,44 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.True(control.IsCharacterVisible(1, index + length - 1));
             Assert.True(control.IsCharacterVisible(1, index + (length / 2)));
         }
+    }
+
+    [Fact]
+    public async Task BlameSelection_MenuCopyAndEscape()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "alpha beta\ngamma\ndelta\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
+            var blameHost = browser.FindControl<BlameView>("BlameHost")!;
+            var control = blameHost.FindControl<BlameViewControl>("BlameControl")!;
+            var clipboard = TopLevel.GetTopLevel(browser)!.Clipboard!;
+            await ClickTreeRowAsync(driver, browser, model, "a.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
+            WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.Blame is { State: BlameState.Ready } && control.IsFocused);
+
+            var menu = Assert.IsType<MenuFlyout>(control.ContextFlyout);
+            MenuItem Item(string header) => menu.Items.OfType<MenuItem>().Single(item => (string)item.Header! == header);
+            WindowDriver.Press(browser, PhysicalKey.F10, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => menu.IsOpen);
+            Assert.False(Item("Copy").IsEnabled);
+            Item("Select all").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            Assert.Equal("alpha beta\ngamma\ndelta", control.SelectedText);
+
+            control.Focus();
+            WindowDriver.Press(browser, PhysicalKey.C, WindowDriver.PlatformModifier);
+            await WaitForClipboardAsync(clipboard, "alpha beta\ngamma\ndelta");
+
+            WindowDriver.Press(browser, PhysicalKey.Escape);
+            Assert.False(control.HasSelection);
+            Assert.Equal(BrowserDetailMode.Blame, model.DetailMode);
+            WindowDriver.Press(browser, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents);
+        });
     }
 
     [Fact]

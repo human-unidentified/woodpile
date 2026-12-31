@@ -38,8 +38,14 @@ In the blame view:
 | `Ctrl+F` | Find in the file |
 | `F3` / `Shift+F3` | Next / previous match |
 | `Enter` / `Shift+Enter` | Next / previous match in the search box |
-| `Ctrl+C` | Copy the current line |
+| `Ctrl+C` | Copy the selection or the current line |
 | `Up` / `Down`, `PgUp` / `PgDn`, `Home` / `End` | Move through the file |
+| `Left` / `Right` | Move the caret; `Ctrl` moves by word |
+| `Ctrl+Home` / `Ctrl+End` | Go to the start / end of the file |
+| `Shift` with a movement key | Select text; `Home` / `End` select to the start / end of the line |
+| `Ctrl+A` | Select all text |
+| `Menu` / `Shift+F10` | Open the context menu |
+| `Esc` | Clear the selection, close the search, then close Blame |
 | `Alt+Up` / `Alt+Down` | Previous / next commit group |
 | `Enter` | Open the current line's commit |
 | `[` | Blame the previous revision of the current line |
@@ -62,9 +68,9 @@ In the **Browse files** window:
 | `Left` / `Right`, `Home` / `End` | Move the caret in Contents; `Ctrl` moves by word or to the start or end of the file |
 | `Shift` with a movement key | Select text in Contents |
 | `Ctrl+A` | Select all text in Contents |
-| `Ctrl+C` | Copy the selection or the current line in Contents; the current line in Blame |
-| `Menu` / `Shift+F10` | Open the context menu of the file tree or Contents |
-| `Esc` | Clear the file filter and return to the tree, clear the Contents selection, close search, or return from Blame to Contents |
+| `Ctrl+C` | Copy the selection or the current line in Contents or Blame |
+| `Menu` / `Shift+F10` | Open the context menu of the file tree, Contents or Blame |
+| `Esc` | Clear the file filter and return to the tree, clear the text selection, close search, or return from Blame to Contents |
 | `F5` | Refresh files and history in this Browse window |
 | `Ctrl+W` | Close the Browse window after confirmation |
 

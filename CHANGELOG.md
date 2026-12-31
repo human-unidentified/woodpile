@@ -5,6 +5,7 @@
 ### Added
 - Image files (PNG, JPEG, GIF, BMP, ICO, WebP) show as pictures in Changes, commit details, comparisons, file history and Browse files: the old and the new version side by side, with their size in pixels and in bytes. A selection of several files shows the pictures of up to 1 MB; an image over 20 MB or 40 megapixels is not previewed.
 - Text selection in the Contents view of Browse files: drag, double and triple click, Shift+click and the keyboard, `Ctrl+A` and `Ctrl+C`, and a context menu with Copy, Copy line, Select all, Find and Blame this line.
+- Text selection in the Blame view with the same mouse actions and keys, `Ctrl+A` and `Ctrl+C`, and Copy and Select all in its context menu. Long lines now scroll sideways; the author column and the line numbers stay in place.
 - A changed image that is shown alone also has Swipe and Onion skin modes: a slider moves a line between the two versions or fades the new one over the old one. The chosen mode is saved.
 - The diff headers of commit details and Changes have a `Blame` button. Blame shows the files of the commit or of Changes in a list next to the lines, so you can move between them without closing it. In Changes, Blame of a deleted file shows the version from HEAD.
 
