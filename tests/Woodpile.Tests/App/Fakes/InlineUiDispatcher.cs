@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.Tests.App.Fakes;
@@ -5,8 +6,9 @@ namespace Woodpile.Tests.App.Fakes;
 /// <summary>Runs the UI work on the calling thread. A test ticks the timers itself.</summary>
 internal sealed class InlineUiDispatcher : IUiDispatcher
 {
-    private readonly Queue<Action> _queued = new();
-    private readonly Queue<Action> _background = new();
+    // A file watcher posts from its own thread.
+    private readonly ConcurrentQueue<Action> _queued = new();
+    private readonly ConcurrentQueue<Action> _background = new();
     private int _resultInvokes;
 
     /// <summary>True keeps posted work until the test calls <see cref="RunPosted"/>.</summary>
