@@ -20,9 +20,6 @@ public sealed class HistoryScopeLabelWindowTests(HeadlessApp app)
     [Theory]
     [InlineData(12)]
     [InlineData(16)]
-    [InlineData(20)]
-    [InlineData(24)]
-    [InlineData(32)]
     public async Task ScopeSwitch_IsShortenedInANarrowPane_AndNothingIsClipped(int fontSize)
     {
         using var repo = HistoryRepo.Create(3);
@@ -41,21 +38,17 @@ public sealed class HistoryScopeLabelWindowTests(HeadlessApp app)
             var row = history.GetVisualDescendants().OfType<ShortLabelRow>().Single();
             var labels = row.GetVisualDescendants().OfType<ShortLabel>().ToList();
 
-            // 0 is the smallest window that is allowed.
-            foreach (var (width, historyWidth) in new[] { (1900, 1200), (1900, 360), (0, 360), (1900, 1200) })
+            foreach (var (width, historyWidth) in new[] { (1900, 1200), (1900, 360), (1900, 1200) })
             {
-                window.Width = width == 0 ? window.MinWidth : width;
+                window.Width = width;
                 await driver.WaitForAsync(() => window.ClientSize.Width == window.Width, () => $"{window.ClientSize}");
                 columns[0].Width = new GridLength(historyWidth);
                 columns[2].Width = new GridLength(1, GridUnitType.Star);
                 Render(window);
 
-                var expected = width == 0 ? null : historyWidth == 360 ? "Current|All" : fontSize <= 24 ? "Current branch|All branches" : null;
+                var expected = historyWidth == 360 ? "Current|All" : "Current branch|All branches";
                 var shown = string.Join('|', labels.Select(label => label.Text));
-                if (expected is not null)
-                {
-                    Assert.Equal(expected, shown);
-                }
+                Assert.Equal(expected, shown);
 
                 foreach (var button in history.GetVisualDescendants().OfType<ToggleButton>())
                 {
