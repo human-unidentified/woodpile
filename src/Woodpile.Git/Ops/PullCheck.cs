@@ -97,11 +97,12 @@ internal sealed class PullCheck
 
         if (rebase && fetched.Count == 1)
         {
-            var lost = await new UpstreamRewriteOps(_runner).ReadLostAsync(repoPath, fetched[0], forkPoint, tracking, cancellationToken).ConfigureAwait(false);
+            var lost = await new UpstreamRewriteOps(_runner).ReadLostAsync(repoPath, fetched[0], forkPoint, cancellationToken).ConfigureAwait(false);
             if (lost.Any(commit => confirmedLosses?.Contains(commit.Sha) != true))
             {
                 var name = UpstreamRewriteOps.ShortName(tracking ?? $"{refspecs[0]}/{refspecs[1]}");
-                throw new RebaseLossException(new RebaseLoss(name, fetched[0], lost));
+                var updateRefs = await ReadAsync(repoPath, ["config", "--type=bool", "--get", "rebase.updateRefs"], cancellationToken).ConfigureAwait(false) == "true";
+                throw new RebaseLossException(new RebaseLoss(name, fetched[0], lost, updateRefs));
             }
         }
 

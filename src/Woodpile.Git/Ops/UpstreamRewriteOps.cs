@@ -90,17 +90,16 @@ public sealed class UpstreamRewriteOps
     }
 
     /// <summary>
-    /// The commits of the current branch whose changes "git pull --rebase" loses: the commits below the fork point that no
-    /// other ref has and whose patch the upstream does not have, and the merge commits with changes of their own.
+    /// The commits of the current branch whose changes "git pull --rebase" loses: the commits below the fork point whose
+    /// patch the upstream does not have, and the merge commits with changes of their own. Another ref with such a commit
+    /// does not count, because the rebase or the fetch of the pull can move it.
     /// </summary>
     /// <param name="upstreamSha">The fetched upstream commit.</param>
     /// <param name="forkPoint">The fork point that the pull uses, or null when it replays all commits.</param>
-    /// <param name="tracking">The ref that follows the upstream, or null.</param>
     internal async Task<IReadOnlyList<Commit>> ReadLostAsync(
         string repoPath,
         string upstreamSha,
         string? forkPoint,
-        string? tracking,
         CancellationToken cancellationToken)
     {
         var dropped = forkPoint is null
@@ -119,29 +118,23 @@ public sealed class UpstreamRewriteOps
             }
         }
 
+        var remerged = GitVersionRequirement.SupportsMergeTree(_runner.Version)
+            ? await ReadRemergedAsync(repoPath, upstreamSha, cancellationToken).ConfigureAwait(false)
+            : null;
         var lost = new List<Commit>();
         foreach (var (marker, commit) in await ReadLocalAsync(repoPath, upstreamSha, cancellationToken).ConfigureAwait(false))
         {
             // A rebase makes no merge again as it was, so a merge counts also above the fork point.
             if (marker != BranchCompareMarker.Equivalent
                 && (commit.Parents.Count > 1
-                    ? await HasOwnChangesAsync(repoPath, commit, cancellationToken).ConfigureAwait(false)
+                    ? await LosesChangesAsync(repoPath, commit, dropped.Contains(commit.Sha), remerged, cancellationToken).ConfigureAwait(false)
                     : dropped.Contains(commit.Sha)))
             {
                 lost.Add(commit);
             }
         }
 
-        if (!lost.Any(commit => dropped.Contains(commit.Sha)))
-        {
-            return lost;
-        }
-
-        var notHeld = await ReadShasAsync(
-            repoPath,
-            [$"{upstreamSha}..{forkPoint}", "--not", .. await ReadOtherRefsAsync(repoPath, tracking, cancellationToken).ConfigureAwait(false)],
-            cancellationToken).ConfigureAwait(false);
-        return lost.Where(commit => !dropped.Contains(commit.Sha) || notHeld.Contains(commit.Sha)).ToList();
+        return lost;
     }
 
     internal static string ShortName(string refName)
@@ -157,22 +150,45 @@ public sealed class UpstreamRewriteOps
         return refName;
     }
 
-    /// <returns>The rev-list arguments for all branches and tags that the pull does not move.</returns>
-    private async Task<string[]> ReadOtherRefsAsync(string repoPath, string? tracking, CancellationToken cancellationToken)
+    private async Task<bool> LosesChangesAsync(
+        string repoPath,
+        Commit merge,
+        bool dropped,
+        HashSet<string>? remerged,
+        CancellationToken cancellationToken)
     {
-        var head = await ReadLineAsync(repoPath, ["symbolic-ref", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
-        string[] Exclude(string prefix) => new[] { head, tracking }
-            .Where(name => name?.StartsWith(prefix, StringComparison.Ordinal) == true)
-            .Select(name => $"--exclude={name![prefix.Length..]}")
-            .ToArray();
+        if (remerged is not null && merge.Parents.Count == 2)
+        {
+            // Nothing replays a dropped merge, so its conflict resolutions are lost too.
+            return remerged.Contains(merge.Sha)
+                && (dropped || await HasOwnChangesAsync(repoPath, merge, cancellationToken).ConfigureAwait(false));
+        }
 
-        // "origin/HEAD" is another name of a remote branch, maybe of the upstream.
-        return
+        // Without that list no resolution of a dropped merge shows for sure, so the merge counts.
+        return dropped || await HasOwnChangesAsync(repoPath, merge, cancellationToken).ConfigureAwait(false);
+    }
+
+    // One command for all merges, so a merge that git makes by itself needs no more commands.
+    /// <returns>The merge commits that differ from the automatic merge or had a conflict.</returns>
+    private async Task<HashSet<string>> ReadRemergedAsync(string repoPath, string upstreamSha, CancellationToken cancellationToken)
+    {
+        var remerged = new HashSet<string>(StringComparer.Ordinal);
+        string[] log =
         [
-            .. Exclude("refs/heads/"), "--branches",
-            .. Exclude("refs/remotes/"), "--exclude=*/HEAD", "--remotes",
-            "--tags",
+            "log", "--no-show-signature", "--merges", "--remerge-diff", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv",
+            "--format=%x00%H", $"{upstreamSha}..HEAD", "--",
         ];
+        await foreach (var record in _runner.StreamAsync(repoPath, log, '\0', new GitOptions { BackgroundRead = true }, cancellationToken).ConfigureAwait(false))
+        {
+            // The id and then the diff.
+            var end = record.IndexOf('\n');
+            if (end > 0 && !record.AsSpan(end).IsWhiteSpace())
+            {
+                remerged.Add(record[..end]);
+            }
+        }
+
+        return remerged;
     }
 
     // A rebase does not keep what a merge commit has on top of the automatic merge, for example a manual edit.
@@ -180,13 +196,13 @@ public sealed class UpstreamRewriteOps
     {
         if (merge.Parents.Count != 2 || !GitVersionRequirement.SupportsMergeTree(_runner.Version))
         {
-            var combined = await ReadAsync(repoPath, ["diff-tree", "--cc", "--no-commit-id", merge.Sha, "--"], cancellationToken).ConfigureAwait(false);
+            var combined = await ReadAsync(repoPath, ["diff-tree", "--cc", "--no-commit-id", "--ignore-submodules=none", merge.Sha, "--"], cancellationToken).ConfigureAwait(false);
             return combined.Trim().Length > 0;
         }
 
         var result = await _runner.RunAsync(
             repoPath,
-            ["merge-tree", "--write-tree", "--name-only", "-z", merge.Parents[0], merge.Parents[1]],
+            ["merge-tree", "--write-tree", "--allow-unrelated-histories", "--name-only", "-z", merge.Parents[0], merge.Parents[1]],
             new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode is not (0 or 1))
@@ -200,7 +216,7 @@ public sealed class UpstreamRewriteOps
         var conflicts = fields.Skip(1).TakeWhile(field => field.Length > 0).ToHashSet(StringComparer.Ordinal);
         var changed = await ReadAsync(
             repoPath,
-            ["diff-tree", "-r", "-z", "--name-only", "--no-renames", fields[0], merge.Sha, "--"],
+            ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", fields[0], merge.Sha, "--"],
             cancellationToken).ConfigureAwait(false);
         return changed.Split('\0', StringSplitOptions.RemoveEmptyEntries).Any(path => !conflicts.Contains(path));
     }
