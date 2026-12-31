@@ -158,22 +158,28 @@ public sealed class RepoBrowserFilterWindowTests(HeadlessApp app)
         using var repo = new TempRepo();
         repo.WriteFile("old.txt", "old");
         repo.Commit("First");
+        var ui = new HeldTimersDispatcher();
         await app.RunAsync(async driver =>
         {
-            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
-            var filterBox = browser.FindControl<TextBox>("FilterBox")!;
-            var filterList = browser.FindControl<ListBox>("FilterList")!;
-            WindowDriver.Press(browser, PhysicalKey.P, WindowDriver.PlatformModifier);
+            await using var browser = await OpenControlledBrowserAsync(driver, repo, ui: ui);
+            var window = browser.Window;
+            var model = browser.Model;
+            var filterBox = window.FindControl<TextBox>("FilterBox")!;
+            var filterList = window.FindControl<ListBox>("FilterList")!;
+            WindowDriver.Press(window, PhysicalKey.P, WindowDriver.PlatformModifier);
             await driver.WaitForAsync(() => filterBox.IsFocused);
-            browser.KeyTextInput("old");
+            window.KeyTextInput("old");
             await driver.WaitForAsync(() => model.FilterResults.Count == 1 && !model.IsFilterLoading);
             var old = await RowContainerAsync(driver, filterList, model.FilterResults[0]);
 
+            // The new results must not replace the old row before the key and the click.
+            ui.HoldTimers = true;
             filterBox.Text = "missing";
-            WindowDriver.Press(browser, PhysicalKey.Enter);
+            WindowDriver.Press(window, PhysicalKey.Enter);
             WindowDriver.Click(old);
             Assert.Equal("missing", model.FilterText);
             Assert.True(model.IsRootSelected);
+            ui.HoldTimers = false;
             await driver.WaitForAsync(() => model.HasNoFilterMatches);
         });
     }
@@ -517,7 +523,8 @@ public sealed class RepoBrowserFilterWindowTests(HeadlessApp app)
         Func<string, CancellationToken, Task<string>>? resolveTree = null,
         Func<string, CancellationToken, IAsyncEnumerable<string>>? listAllPaths = null,
         Func<string, CancellationToken, Task<IReadOnlyList<TreeEntry>>>? list = null,
-        Func<string, CancellationToken, Task<string>>? resolve = null)
+        Func<string, CancellationToken, Task<string>>? resolve = null,
+        IUiDispatcher? ui = null)
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var ops = new RepoTreeOps(repo.Runner);
@@ -525,7 +532,7 @@ public sealed class RepoBrowserFilterWindowTests(HeadlessApp app)
         var observed = new List<Task>();
         var dispatcher = new AvaloniaUiDispatcher();
         var syntax = new SyntaxService(dispatcher, HighlightFixture.CreateLoader(_ => { }), _ => { });
-        var dependencies = new RepoBrowserDependencies(dispatcher, syntax, new DiffDisplayViewModel());
+        var dependencies = new RepoBrowserDependencies(ui ?? dispatcher, syntax, new DiffDisplayViewModel());
         var model = new RepoBrowserViewModel(
             session, new RepoTreeCache(), host, "harbor", BrowserReference.Named("refs/heads/main"),
             _ => true,
@@ -549,6 +556,36 @@ public sealed class RepoBrowserFilterWindowTests(HeadlessApp app)
         await model.InitializeAsync();
         await driver.WaitForAsync(() => model.CommitSha.Length > 0 && model.Rows.Count > 0 && !model.IsContentsLoading);
         return new ControlledBrowser(driver, window, model, host, observed);
+    }
+
+    private sealed class HeldTimersDispatcher : IUiDispatcher
+    {
+        private readonly IUiDispatcher _inner = new AvaloniaUiDispatcher();
+
+        public bool HoldTimers { get; set; }
+
+        public bool CheckAccess() => _inner.CheckAccess();
+
+        public void Post(Action action) => _inner.Post(action);
+
+        public void PostInBackground(Action action) => _inner.PostInBackground(action);
+
+        public Task InvokeAsync(Action action) => _inner.InvokeAsync(action);
+
+        public Task InvokeAsync(Func<Task> action) => _inner.InvokeAsync(action);
+
+        public Task<T> InvokeAsync<T>(Func<T> action) => _inner.InvokeAsync(action);
+
+        // A held tick does not stop the timer, so it ticks again after the release.
+        public IUiTimer CreateTimer(TimeSpan interval, Action tick) => _inner.CreateTimer(interval, () =>
+        {
+            if (!HoldTimers)
+            {
+                tick();
+            }
+        });
+
+        public void Observe(Task task, string context) => _inner.Observe(task, context);
     }
 
     private sealed class ControlledHost : IRepoBrowserHost
