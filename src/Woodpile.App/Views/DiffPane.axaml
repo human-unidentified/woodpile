@@ -6,41 +6,43 @@
       x:Class="Woodpile.App.Views.DiffPane"
       x:DataType="vm:DiffDisplayViewModel"
       RowDefinitions="Auto,Auto,*">
-    <Border Grid.Row="0" Classes="paneHeader" DataContext="{Binding $parent[views:DiffPane].Display}">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
-            <TextBlock Text="{Binding $parent[views:DiffPane].Title}"
+    <Border Grid.Row="0" x:Name="Header" Classes="paneHeader" DataContext="{Binding $parent[views:DiffPane].Display}">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space8}" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleText"
+                       Text="{Binding $parent[views:DiffPane].Title}"
                        Classes="mono muted"
                        VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis"
+                       TextTrimming="PrefixCharacterEllipsis"
                        ToolTip.Tip="{Binding $parent[views:DiffPane].Title}" />
-            <Button Grid.Column="1"
-                    x:Name="BlameButton"
-                    Classes="outline"
-                    Content="Blame"
-                    Click="OnBlameButtonClick"
-                    IsVisible="{Binding $parent[views:DiffPane].ShowsBlame}"
-                    IsEnabled="{Binding $parent[views:DiffPane].CanBlame}"
-                    ToolTip.Tip="{Binding $parent[views:DiffPane].BlameToolTip}"
-                    ToolTip.ShowOnDisabled="True"
-                    VerticalAlignment="Center" />
-            <views:DiffToolbar Grid.Column="2"
-                               Target="{Binding #DiffView}" />
-            <Border Grid.Column="3"
-                    Classes="seg"
-                    VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                    <ToggleButton Classes="seg"
-                                  Content="Inline"
-                                  IsChecked="{Binding IsInline, Mode=OneWay}"
-                                  Click="OnDiffModeInlineClick"
-                                  ToolTip.Tip="Show changes in a single pane" />
-                    <ToggleButton Classes="seg"
-                                  Content="Side by side"
-                                  IsChecked="{Binding IsSideBySide, Mode=OneWay}"
-                                  Click="OnDiffModeSideBySideClick"
-                                  ToolTip.Tip="Show old and new versions side by side" />
-                </StackPanel>
-            </Border>
+            <WrapPanel x:Name="Actions"
+                       Grid.Column="1"
+                       Classes="diffActions">
+                <Button x:Name="BlameButton"
+                        Classes="outline"
+                        Content="Blame"
+                        Click="OnBlameButtonClick"
+                        IsVisible="{Binding $parent[views:DiffPane].ShowsBlame}"
+                        IsEnabled="{Binding $parent[views:DiffPane].CanBlame}"
+                        ToolTip.Tip="{Binding $parent[views:DiffPane].BlameToolTip}"
+                        ToolTip.ShowOnDisabled="True"
+                        VerticalAlignment="Center" />
+                <views:DiffToolbar Target="{Binding #DiffView}" />
+                <Border Classes="seg"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                        <ToggleButton Classes="seg"
+                                      Content="Inline"
+                                      IsChecked="{Binding IsInline, Mode=OneWay}"
+                                      Click="OnDiffModeInlineClick"
+                                      ToolTip.Tip="Show changes in a single pane" />
+                        <ToggleButton Classes="seg"
+                                      Content="Side by side"
+                                      IsChecked="{Binding IsSideBySide, Mode=OneWay}"
+                                      Click="OnDiffModeSideBySideClick"
+                                      ToolTip.Tip="Show old and new versions side by side" />
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
         </Grid>
     </Border>
     <StackPanel Grid.Row="1">
