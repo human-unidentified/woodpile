@@ -7,7 +7,7 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private async void OnBlameClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    internal async void OnBlameClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {

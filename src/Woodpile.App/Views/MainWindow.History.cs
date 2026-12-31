@@ -401,47 +401,6 @@ public sealed partial class MainWindow
         }, "History scope");
     }
 
-    private void OnCloseFileHistoryClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-        {
-            tab.FileHistory.Close();
-        }
-    }
-
-    private async void OnOpenFileHistoryInBrowserClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
-        {
-            await RunUiAsync(() => BrowserFlow.OpenFileHistoryFromOverlayAsync(tab), "Open in browser");
-        }
-    }
-
-    private async void OnFileHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is not ListBox list || DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
-            {
-                return;
-            }
-
-            var selected = new List<FileHistoryEntry>();
-            if (list.SelectedItems is not null)
-            {
-                foreach (var item in list.SelectedItems)
-                {
-                    if (item is FileHistoryEntry entry)
-                    {
-                        selected.Add(entry);
-                    }
-                }
-            }
-
-            await tab.FileHistory.ShowSelectionAsync(selected);
-        }, "File history");
-    }
-
     private async void OnParentClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>

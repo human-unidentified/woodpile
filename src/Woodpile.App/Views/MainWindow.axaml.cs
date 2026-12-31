@@ -94,6 +94,7 @@ public sealed partial class MainWindow : Window
         CommandLogHost.Owner = this;
         StatusBarHost.Owner = this;
         EmptyStateHost.Owner = this;
+        FileHistoryOverlay.Owner = this;
         _findShortcut = new FindShortcut(this, MainMenu);
         SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
@@ -151,7 +152,7 @@ public sealed partial class MainWindow : Window
                 CommitBodyScrollViewer.Offset = default;
             }
         };
-        FileHistoryGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        FileHistoryOverlay.FileHistoryGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         WorkspaceGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
@@ -161,7 +162,7 @@ public sealed partial class MainWindow : Window
             FitChangesColumn();
             FitChangesDiffHeader();
         };
-        FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        FileHistoryOverlay.FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         BlameHost.OptimizeRequested += (_, _) => StatusBarHost.OnOptimizeRepositoryClick(this, new RoutedEventArgs());
         SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
         Opened += OnWindowOpened;
@@ -756,7 +757,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private RepoBrowserFileFlow BrowserFlow => _browserFlow ??= new(ReserveBrowserRequest, OpenBrowserRequest);
+    internal RepoBrowserFileFlow BrowserFlow => _browserFlow ??= new(ReserveBrowserRequest, OpenBrowserRequest);
 
     private void OpenBrowserWindow(RepoTabViewModel tab, string? reference = null)
     {
