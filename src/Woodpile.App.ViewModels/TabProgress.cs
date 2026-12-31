@@ -208,6 +208,21 @@ public sealed partial class TabProgress : ObservableObject
         _logDirty = true;
     }
 
+    // The output of git is often in the log already. The error can add a hint after an empty line.
+    private string NotShownPart(string error)
+    {
+        // The text as Append keeps it: a carriage return starts the line again.
+        var text = string.Join('\n', error.Split('\n').Select(line => line.TrimEnd('\r')).Select(line => line[(line.LastIndexOf('\r') + 1)..]));
+        var log = "\n" + _buffer;
+        if (log.Contains($"\n{text}\n", StringComparison.Ordinal))
+        {
+            return string.Empty;
+        }
+
+        var hint = text.LastIndexOf("\n\n", StringComparison.Ordinal);
+        return hint > 0 && log.Contains($"\n{text[..hint]}\n", StringComparison.Ordinal) ? text[(hint + 2)..] : error;
+    }
+
     private void RemoveCurrentLine()
     {
         var index = _buffer.Length - 1;
@@ -246,7 +261,15 @@ public sealed partial class TabProgress : ObservableObject
             ShowOutput = true;
         }
 
-        Append(Succeeded ? "\nCompleted successfully.\n" : $"\n{error}\n");
+        if (Succeeded)
+        {
+            Append("\nCompleted successfully.\n");
+        }
+        else if (NotShownPart(error!) is { Length: > 0 } rest)
+        {
+            Append($"\n{rest}\n");
+        }
+
         FlushLog();
         _idle.TrySetResult();
     }

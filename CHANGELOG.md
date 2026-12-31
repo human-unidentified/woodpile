@@ -25,6 +25,7 @@
 
 ### Fixed
 - The question to skip a step, and the question to abort after a stop, do not open together with the dialog of another command.
+- A failed operation, such as a rejected push, shows the text of git once in the progress sheet.
 
 ## [0.6.0] - 2026-12-31
 

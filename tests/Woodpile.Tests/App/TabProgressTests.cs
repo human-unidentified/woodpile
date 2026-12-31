@@ -32,6 +32,22 @@ public sealed class TabProgressTests
         Assert.True(progress.WhenIdleAsync().IsCompletedSuccessfully);
     }
 
+    [Theory]
+    [InlineData("To remote\r\nrejected", "90%\nTo remote\nrejected\n")]
+    [InlineData("To remote\r\nrejected\n\nA hint.", "90%\nTo remote\nrejected\n\nA hint.\n")]
+    public void Complete_DoesNotRepeatTheTextThatGitWrote(string error, string log)
+    {
+        var progress = new TabProgress(_ui);
+        progress.Begin("Pushing", "main to origin");
+        // Git writes CRLF from a hook on Windows, and CR for a progress line.
+        progress.Append("10%\r90%\nTo remote\r\nrejected\n");
+
+        progress.Complete(error);
+
+        Assert.Equal(log, progress.Log);
+        Assert.Equal(error, progress.Error);
+    }
+
     [Fact]
     public void Append_OffTheUiThread_OnlyPosts()
     {
