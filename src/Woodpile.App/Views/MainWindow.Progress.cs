@@ -89,13 +89,13 @@ public sealed partial class MainWindow
                 _focusBeforeProgress = focused;
             }
 
-            Dispatcher.UIThread.Post(() =>
+            Dispatcher.UIThread.Post(() => FocusWhenNoDialog(() =>
             {
                 if (ProgressOverlay.IsVisible)
                 {
                     (ProgressCancelButton.IsVisible ? ProgressCancelButton : ProgressCloseButton).Focus();
                 }
-            });
+            }));
             return;
         }
 
@@ -106,13 +106,30 @@ public sealed partial class MainWindow
             return;
         }
 
-        Dispatcher.UIThread.Post(() =>
+        Dispatcher.UIThread.Post(() => FocusWhenNoDialog(() =>
         {
-            if (target.IsEffectivelyEnabled && target.IsEffectivelyVisible)
+            // The sheet of the next command can be open already. It gives the focus back when it closes.
+            if (ProgressOverlay.IsVisible)
+            {
+                _focusBeforeProgress ??= target;
+            }
+            else if (target.IsEffectivelyEnabled && target.IsEffectivelyVisible)
             {
                 target.Focus();
             }
-        });
+        }));
+    }
+
+    private void FocusWhenNoDialog(Action focus)
+    {
+        // The modal dialog has the keyboard. A focus call in this window takes it away.
+        if (OwnedWindows.FirstOrDefault() is { } dialog)
+        {
+            dialog.Closed += (_, _) => Dispatcher.UIThread.Post(() => FocusWhenNoDialog(focus));
+            return;
+        }
+
+        focus();
     }
 
     private void OnProgressCancelButtonPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -122,13 +139,13 @@ public sealed partial class MainWindow
             return;
         }
 
-        Dispatcher.UIThread.Post(() =>
+        Dispatcher.UIThread.Post(() => FocusWhenNoDialog(() =>
         {
             if (ProgressOverlay.IsVisible)
             {
                 ProgressCloseButton.Focus();
             }
-        });
+        }));
     }
 
     private void ScrollProgressLogToEndOnLayout()

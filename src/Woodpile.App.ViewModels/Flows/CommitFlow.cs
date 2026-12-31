@@ -8,16 +8,26 @@ namespace Woodpile.App.ViewModels.Flows;
 // No ConfigureAwait(false) here: the dialogs and the bound properties need the UI thread.
 public sealed class CommitFlow(MainWindowViewModel main, OperationRunner operations, IDialogs dialogs)
 {
+    private readonly HashSet<RepoTabViewModel> _committing = [];
+
     /// <returns>True when the commit is done and the user wants a push now.</returns>
     public async Task<bool> RunAsync(RepoTabViewModel tab)
     {
-        if (!tab.CanCommit)
+        // The dialog of the check can be open for this tab already.
+        if (!tab.CanCommit || !_committing.Add(tab))
         {
             return false;
         }
 
-        var pushAfter = main.PushAfterCommit && tab.CanPushAfterCommit;
-        return await CommitCheckedAsync(tab) && pushAfter;
+        try
+        {
+            var pushAfter = main.PushAfterCommit && tab.CanPushAfterCommit;
+            return await CommitCheckedAsync(tab) && pushAfter;
+        }
+        finally
+        {
+            _committing.Remove(tab);
+        }
     }
 
     /// <returns>True after a commit with no request to stop.</returns>
