@@ -321,7 +321,8 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
 
         if (tab.CanAbortOperation)
         {
-            await ConfirmAndAbortAsync(tab);
+            // It asks nothing while another command reads for its dialog. The banner keeps the Abort button.
+            await tab.DialogCommands.RunAsync(() => ConfirmAndAbortAsync(tab));
         }
         else if (kind == ProgressKind.Rewrite && !stoppedBeforeStart)
         {

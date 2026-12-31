@@ -244,6 +244,20 @@ public sealed class ConflictFlowGitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Skip_TakesTheDialogQueueOfTheTab()
+    {
+        await StartConflictAsync("b.txt", "cherry-pick", "one");
+        var read = new TaskCompletionSource();
+        var reading = _tab.DialogCommands.RunAsync(() => read.Task);
+
+        await _main.Conflicts.SkipAsync(_tab);
+
+        Assert.Empty(_dialogs.Shown);
+        read.SetResult();
+        await reading;
+    }
+
+    [Fact]
     public async Task Abort_Rebase_WarnsThatTrackedChangesAreLost()
     {
         await StartConflictAsync("a.txt", "rebase", "one");

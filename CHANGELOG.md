@@ -23,6 +23,9 @@
 - A status bar message no longer stays after you switch to another tab.
 - At the minimum window size the conflict banner shows two files, so the commit details stay visible. With a large UI font the minimum window height grows, up to the height of the screen.
 
+### Fixed
+- The question to skip a step, and the question to abort after a stop, do not open together with the dialog of another command.
+
 ## [0.6.0] - 2026-12-31
 
 Woodpile 0.6.0 adds a command for all branches and more protection for your work.
