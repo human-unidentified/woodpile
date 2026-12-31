@@ -38,7 +38,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private Task? _pathIndexTask;
     private bool _pathIndexBuildRequested;
     private bool _pathIndexDisposed;
-    private readonly List<BranchItem> _allBranches = [];    private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
+    private readonly List<BranchItem> _allBranches = [];
+    private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
     private readonly HashSet<SidebarFolderKey> _collapsedWhileFiltering = new();
     private string _collapsedFilter = string.Empty;

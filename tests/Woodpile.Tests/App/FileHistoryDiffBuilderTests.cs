@@ -37,7 +37,7 @@ public sealed class FileHistoryDiffBuilderTests
         var rename = TextFile("new.txt", "old.txt", oldBlob: "r1", newBlob: "r2");
         var empty = new DiffFile("empty.txt", "empty.txt", false, false, false, false, []);
         var z = TextFile("z.txt", oldBlob: "z1", newBlob: "z2", lines: [Added("last")]);
-        var visible = new[] { a,binary,gitlink,mode,rename,empty,z };
+        var visible = new[] { a, binary, gitlink, mode, rename, empty, z };
 
         var result = FileHistoryDiffBuilder.Build(visible);
 

@@ -208,8 +208,11 @@ public sealed class RepoBrowserFilterGitTests
         repo.Commit("First");
         var blob = repo.Run("rev-parse", "HEAD:source.txt").StandardOutput.Trim();
         var tree = await repo.Runner.RunAsync(repo.RepoPath, ["mktree", "-z"],
-            new GitOptions { StandardInput = $"100644 blob {blob}\tline\nfile.txt\0" +
-                $"100644 blob {blob}\ttab\tfile.txt\0" });
+            new GitOptions
+            {
+                StandardInput = $"100644 blob {blob}\tline\nfile.txt\0" +
+                $"100644 blob {blob}\ttab\tfile.txt\0"
+            });
         var commit = repo.Run("commit-tree", tree.StandardOutput.Trim(), "-m", "Add paths").StandardOutput.Trim();
         repo.Run("update-ref", "refs/heads/main", commit);
 

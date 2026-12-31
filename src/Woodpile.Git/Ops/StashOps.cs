@@ -69,7 +69,7 @@ public sealed class StashOps
     {
         return await new DiffParser(_runner).ReadFilesAsync(
             repoPath,
-            ["stash", "show", "-p", ..DiffArgs.Patch, "--include-untracked", stashId],
+            ["stash", "show", "-p", .. DiffArgs.Patch, "--include-untracked", stashId],
             DiffWhitespace.Exact,
             maxFileBytes,
             cancellationToken).ConfigureAwait(false);

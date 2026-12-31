@@ -7,10 +7,10 @@ internal static class SidebarSectionRows
         TreeRowsSource<ITreeRow> branches,
         TreeRowsSource<ITreeRow> remoteBranches,
         TreeRowsSource<ITreeRow> tags) => section switch
-    {
-        RefTreeSection.Heads => (branches, section),
-        RefTreeSection.Remotes => (remoteBranches, section),
-        RefTreeSection.Tags => (tags, section),
-        _ => throw new ArgumentOutOfRangeException(nameof(section), section, "Unknown sidebar folder section."),
-    };
+        {
+            RefTreeSection.Heads => (branches, section),
+            RefTreeSection.Remotes => (remoteBranches, section),
+            RefTreeSection.Tags => (tags, section),
+            _ => throw new ArgumentOutOfRangeException(nameof(section), section, "Unknown sidebar folder section."),
+        };
 }

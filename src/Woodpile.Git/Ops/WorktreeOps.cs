@@ -429,7 +429,7 @@ public sealed class WorktreeOps
     {
         return await new DiffParser(_runner).ReadFilesAsync(
             repoPath,
-            ["diff", ..DiffArgs.Patch, "-M", $"{baseBranch}...{branchName}"],
+            ["diff", .. DiffArgs.Patch, "-M", $"{baseBranch}...{branchName}"],
             DiffWhitespace.Exact,
             maxFileBytes,
             cancellationToken).ConfigureAwait(false);
