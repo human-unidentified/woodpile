@@ -19,6 +19,7 @@ internal sealed class ShownChanges
     private readonly Dictionary<FileChangeItem, string?> _versions;
     private readonly Dictionary<FileChangeItem, Entry> _entries = [];
     private readonly Dictionary<FileChangeItem, Entry> _older;
+    private readonly Dictionary<FileChangeItem, ChangeStamp> _stampsAhead = [];
 
     /// <param name="readStamp"><see cref="ChangeStamp.Read"/>, or a test that holds it back.</param>
     /// <param name="older">What the pane shows now. A file that is still the same gives its lines again.</param>
@@ -38,9 +39,34 @@ internal sealed class ShownChanges
     /// <summary>Call it before the read of the change.</summary>
     public async Task StampAsync(FileChangeItem change, CancellationToken cancellationToken)
     {
-        var stamp = await Task.Run(() => ReadStamp(change, _versions), cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
+        if (!_stampsAhead.Remove(change, out var stamp))
+        {
+            stamp = await Task.Run(() => ReadStamp(change, _versions), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
         _entries[change] = new Entry(stamp);
+    }
+
+    /// <summary>
+    /// Call it before one read of several changes. A stamp counts only when <see cref="StampAsync"/> takes it,
+    /// so a file that the pane does not show gets no entry.
+    /// </summary>
+    /// <returns>The changes that need a read: the pane has no lines for their state.</returns>
+    public async Task<List<FileChangeItem>> StampAheadAsync(IReadOnlyList<FileChangeItem> changes, CancellationToken cancellationToken)
+    {
+        var stamps = await Task.Run(() => changes.Select(change => (change, ReadStamp(change, _versions))).ToList(), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var (change, stamp) in stamps)
+        {
+            _stampsAhead[change] = stamp;
+        }
+
+        return
+        [
+            .. changes.Where(change =>
+                !_older.TryGetValue(change, out var older) || older.Lines is null || !older.Stamp.IsSameAs(_stampsAhead[change])),
+        ];
     }
 
     /// <summary>The next check reads every file again.</summary>
