@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Woodpile.App.Highlighting;
@@ -304,6 +305,109 @@ internal sealed class ContentsLineLayout
             startPixel = BoundaryPixel(startBoundary);
             endPixel = startPixel;
         }
+    }
+
+    /// <summary>
+    /// The source index at a pixel position. With <paramref name="nearestEdge"/> it is the nearest cluster edge,
+    /// without it the start of the cluster under the position.
+    /// </summary>
+    public int CharacterAtPixel(double x, bool nearestEdge)
+    {
+        if (_chunkCount == 0 || x <= 0)
+        {
+            return 0;
+        }
+
+        if (x >= _width)
+        {
+            return _text.Length;
+        }
+
+        var chunk = FirstVisibleChunk(x);
+        GetChunkBounds(chunk, out _, out _, out var pixelStart, out _);
+        var display = BuildMappedChunk(chunk, out var edges);
+        using var layout = new TextLayout(display, _measurer.Typeface, _measurer.EmSize, Brushes.Black);
+        var hit = layout.HitTestPoint(new Point(x - pixelStart, layout.Height / 2));
+        var position = nearestEdge ? hit.TextPosition : hit.CharacterHit.FirstCharacterIndex;
+        var after = 1;
+        while (after < edges.Count - 1 && edges[after].Display <= position)
+        {
+            after++;
+        }
+
+        var (start, end) = (edges[after - 1], edges[after]);
+        if (!nearestEdge)
+        {
+            return start.Source;
+        }
+
+        return position - start.Display < end.Display - position ? start.Source : end.Source;
+    }
+
+    /// <summary>
+    /// Adds the pixel ranges of the source range [start, end), in order and with no overlap. Right-to-left text
+    /// can give more than one range.
+    /// </summary>
+    public void GetSelectionRects(int start, int end, List<(double Left, double Right)> ranges)
+    {
+        ranges.Clear();
+        if (_chunkCount == 0 || end <= start)
+        {
+            return;
+        }
+
+        var lastChunk = FindChunkForSource(end - 1);
+        for (var chunk = FindChunkForSource(start); chunk <= lastChunk; chunk++)
+        {
+            GetChunkBounds(chunk, out var chunkStart, out var chunkEnd, out var pixelStart, out var pixelWidth);
+            if (start <= chunkStart && end >= chunkEnd)
+            {
+                ranges.Add((pixelStart, pixelStart + pixelWidth));
+                continue;
+            }
+
+            var display = BuildMappedChunk(chunk, out var edges);
+            var displayStart = edges.FindLast(edge => edge.Source <= start || edge.Source == chunkStart).Display;
+            var displayEnd = end >= chunkEnd ? display.Length : edges.Find(edge => edge.Source >= end).Display;
+            if (displayEnd <= displayStart)
+            {
+                continue;
+            }
+
+            using var layout = new TextLayout(display, _measurer.Typeface, _measurer.EmSize, Brushes.Black);
+            foreach (var rect in layout.HitTestTextRange(displayStart, displayEnd - displayStart))
+            {
+                ranges.Add((pixelStart + Math.Min(rect.X, rect.Right), pixelStart + Math.Max(rect.X, rect.Right)));
+            }
+        }
+
+        ranges.Sort();
+        for (var i = ranges.Count - 1; i > 0; i--)
+        {
+            if (ranges[i].Left <= ranges[i - 1].Right)
+            {
+                ranges[i - 1] = (ranges[i - 1].Left, Math.Max(ranges[i - 1].Right, ranges[i].Right));
+                ranges.RemoveAt(i);
+            }
+        }
+    }
+
+    // Tabs and control characters are drawn longer than in the source.
+    private string BuildMappedChunk(int chunkIndex, out List<(int Source, int Display)> edges)
+    {
+        GetChunkBounds(chunkIndex, out var sourceStart, out var sourceEnd, out _, out _);
+        var column = _chunkColumns is { } columns ? columns[chunkIndex] : 0;
+        var display = new StringBuilder(sourceEnd - sourceStart);
+        edges = [(sourceStart, 0)];
+        for (var i = sourceStart; i < sourceEnd;)
+        {
+            var length = Math.Min(MonoTextGrid.NextClusterLength(_text, i), sourceEnd - i);
+            AppendCluster(_text, i, length, ref column, display);
+            i += length;
+            edges.Add((i, display.Length));
+        }
+
+        return display.ToString();
     }
 
     private void BuildAscii()

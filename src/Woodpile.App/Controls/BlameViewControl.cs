@@ -22,7 +22,7 @@ namespace Woodpile.App.Controls;
 /// Shows the text of a file with the blame answer next to each line. It draws only the visible lines.
 /// Use <see cref="Control.ContextFlyout"/> for the context menu: a right click moves <see cref="CurrentLine"/> first.
 /// </summary>
-public sealed class BlameViewControl : Decorator
+public sealed partial class BlameViewControl : Decorator
 {
     public static readonly StyledProperty<IReadOnlyList<string>?> LinesProperty =
         AvaloniaProperty.Register<BlameViewControl, IReadOnlyList<string>?>(nameof(Lines));
@@ -65,6 +65,7 @@ public sealed class BlameViewControl : Decorator
         Focusable = true;
         _canvas = new BlameCanvas(
             () => Focus(),
+            () => IsFocused,
             value => SetAndRaise(IsMeasuringWidthProperty, ref _isMeasuringWidth, value),
             value => SetAndRaise(HasLayoutErrorProperty, ref _hasLayoutError, value));
         _canvas.CurrentLineChanged += (_, line) =>
@@ -169,6 +170,7 @@ public sealed class BlameViewControl : Decorator
     public void ScrollToMatch(int line, int characterIndex, int length)
     {
         CurrentLine = line;
+        _canvas.PlaceCaret(line - 1, characterIndex);
         _canvas.RevealCurrent();
         _canvas.RevealColumn(line - 1, characterIndex, length);
     }
@@ -254,6 +256,10 @@ public sealed class BlameViewControl : Decorator
         {
             _canvas.Syntax = Syntax;
         }
+        else if (change.Property == IsFocusedProperty)
+        {
+            _canvas.InvalidateVisual();
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -284,7 +290,7 @@ public sealed class BlameViewControl : Decorator
         }
     }
 
-    private sealed class BlameCanvas : Control
+    private sealed partial class BlameCanvas : Control
     {
         private const int MaxCachedLines = 1024;
         private const int MaxCachedChunks = 512;
@@ -331,7 +337,7 @@ public sealed class BlameViewControl : Decorator
         private IBrush _muted = Brushes.Gray;
         private IBrush _border = Brushes.Gray;
         private IBrush _hover = Brushes.Transparent;
-        private IBrush _selection = Brushes.Transparent;
+        private IBrush _currentNumber = Brushes.Transparent;
         private IBrush _pending = Brushes.Transparent;
         private IBrush _accent = Brushes.Gray;
         private Typeface _typeface = new(FontSafety.DefaultDiffFamily);
@@ -345,9 +351,11 @@ public sealed class BlameViewControl : Decorator
         private int _hoverLine = -1;
         private int _toolTipLine = -1;
 
-        public BlameCanvas(Action requestFocus, Action<bool> setMeasuring, Action<bool> setLayoutError)
+        public BlameCanvas(Action requestFocus, Func<bool> isFocused, Action<bool> setMeasuring, Action<bool> setLayoutError)
         {
             _requestFocus = requestFocus;
+            _isFocused = isFocused;
+            _scrollTimer.OnTick(AutoScroll);
             _setMeasuring = setMeasuring;
             _setLayoutError = setLayoutError;
             ToolTipPopup = new Popup
@@ -361,6 +369,8 @@ public sealed class BlameViewControl : Decorator
             ActualThemeVariantChanged += (_, _) => InvalidateVisual();
             PointerPressed += OnPointerPressed;
             PointerMoved += OnPointerMoved;
+            PointerReleased += (_, e) => EndDrag(e.Pointer);
+            PointerCaptureLost += (_, _) => EndDrag(null);
             PointerExited += (_, _) => SetHover(-1);
             SetFont(null, MonoTextMetrics.DefaultFontSize);
         }
@@ -387,6 +397,7 @@ public sealed class BlameViewControl : Decorator
             set
             {
                 _lines = value;
+                ResetSelection();
                 ClearContentCaches();
                 _lineCache.Clear();
                 _authorCache.Clear();
@@ -699,6 +710,11 @@ public sealed class BlameViewControl : Decorator
             }
 
             _current = line;
+            if (_selection.HasAnchor && _selection.Caret.Row != line)
+            {
+                _selection.Clear();
+            }
+
             InvalidateVisual();
             CurrentLineChanged?.Invoke(this, line);
         }
@@ -881,6 +897,11 @@ public sealed class BlameViewControl : Decorator
                 return false;
             }
 
+            if (!_showAuthorColumn)
+            {
+                return HandleContentsKey(e);
+            }
+
             var group = _showAuthorColumn && e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _model is not null && _current >= 0;
             var page = BlameLayout.PageLines(ViewportHeight(), _rowHeight);
             int target;
@@ -995,7 +1016,7 @@ public sealed class BlameViewControl : Decorator
 
                 if (i == _current)
                 {
-                    context.DrawRectangle(_selection, null,
+                    context.DrawRectangle(_currentNumber, null,
                         new Rect(offsetX + _columns.GutterLeft, y, _gutterWidth, _rowHeight));
                 }
 
@@ -1038,7 +1059,9 @@ public sealed class BlameViewControl : Decorator
                             try
                             {
                                 LayoutProbeForTests?.Invoke("render", _lines[i]);
+                                DrawSelection(context, i, offsetX, available);
                                 DrawContentLine(context, GetContentLine(i), i, offsetX, available, textY);
+                                DrawCaret(context, i);
                             }
                             catch (Exception exception) when (IsRecoverableLayoutError(exception))
                             {
@@ -1046,6 +1069,11 @@ public sealed class BlameViewControl : Decorator
                             }
                         }
                     }
+                }
+
+                if (_layoutFailed && !_showAuthorColumn)
+                {
+                    DrawSelection(context, i, offsetX, Math.Max(0, textRight - _columns.TextLeft));
                 }
 
                 if (i == _current)
@@ -1581,10 +1609,15 @@ public sealed class BlameViewControl : Decorator
                 return;
             }
 
+            if (!_showAuthorColumn)
+            {
+                PressText(e, line, point);
+                return;
+            }
+
             SetCurrentLine(line);
             if (point.Properties.IsLeftButtonPressed
                 && e.ClickCount == 2
-                && _showAuthorColumn
                 && _columns.AreaAt(point.Position.X) == BlameArea.Author
                 && CurrentCommit is { IsUncommitted: false } commit)
             {
@@ -1597,6 +1630,7 @@ public sealed class BlameViewControl : Decorator
             if (!_showAuthorColumn)
             {
                 SetHover(-1);
+                DragPointer(e);
                 return;
             }
 
@@ -1758,7 +1792,8 @@ public sealed class BlameViewControl : Decorator
             _muted = FindBrush("WpMutedBrush", Brushes.Gray);
             _border = FindBrush("WpBorderBrush", Brushes.Gray);
             _hover = FindBrush("WpHoverBrush", Brushes.Transparent);
-            _selection = FindBrush("WpSelBrush", Brushes.Transparent);
+            _currentNumber = FindBrush("WpSelBrush", Brushes.Transparent);
+            _textSelectionBrush = FindBrush("WpSelectionBrush", Brushes.Transparent);
             _pending = FindBrush("WpHunkBrush", Brushes.Transparent);
             _accent = FindBrush("WoodpileAccentBrush", Brushes.Gray);
             _syntaxBackgrounds = SyntaxContrast.BackgroundKeys.Select(key =>

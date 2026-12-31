@@ -4,10 +4,12 @@
 
 ### Added
 - Image files (PNG, JPEG, GIF, BMP, ICO, WebP) show as pictures in Changes, commit details, comparisons, file history and Browse files: the old and the new version side by side, with their size in pixels and in bytes. A selection of several files shows the pictures of up to 1 MB; an image over 20 MB or 40 megapixels is not previewed.
+- Text selection in the Contents view of Browse files: drag, double and triple click, Shift+click and the keyboard, `Ctrl+A` and `Ctrl+C`, and a context menu with Copy, Copy line, Select all, Find and Blame this line.
 
 ### Changed
 - In a diff of several files each file starts with a full-width bar with its name. A long path is cut at its start, and the tooltip shows it whole. The bar text is not selectable.
 - While you scroll such a diff, the bar of the file at the top stays there until the bar of the next file pushes it out. Page Up and Page Down, the search and the arrow keys do not leave a line under it.
+- In Contents, Home and End go to the start and end of the line; Ctrl+Home and Ctrl+End go to the start and end of the file.
 
 ### Fixed
 - The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.

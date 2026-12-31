@@ -100,6 +100,7 @@ public sealed partial class RepoBrowserWindow : Window
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         WatchBlame(viewModel.Blame);
         ContentsView.EntryOpener = OpenContentsEntryAsync;
+        ContentsView.LineBlamer = BlameContentsLine;
 
         Width = Math.Max(MinWidth, saved.Width ?? Width);
         Height = Math.Max(MinHeight, saved.Height ?? Height);
@@ -413,6 +414,15 @@ public sealed partial class RepoBrowserWindow : Window
         }
 
         viewModel.DetailMode = BrowserDetailMode.Blame;
+    }
+
+    private void BlameContentsLine()
+    {
+        if (_viewModel is { CanBlame: true } viewModel)
+        {
+            RequestFocus(PendingFocusTarget.Blame);
+            viewModel.BlameContentsLine();
+        }
     }
 
     private async Task OpenContentsEntryAsync(RepoTreeRow row)

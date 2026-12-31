@@ -47,6 +47,7 @@ public sealed partial class RepoBrowserViewModel
     private string _contentsFindMatchText = string.Empty;
     private IReadOnlyList<string>? _contentsFindMatchLines;
     private BlameViewModel? _blame;
+    private int? _blameLine;
     private bool _blameActive;
 
     /// <summary>The diff font and display preferences, shared with the main window.</summary>
@@ -591,6 +592,17 @@ public sealed partial class RepoBrowserViewModel
             : new ImageComparison(Before: null, side, IsSingleVersion: true);
     }
 
+    /// <summary>Shows Blame of the file with the current line of Contents selected.</summary>
+    public void BlameContentsLine()
+    {
+        if (!_disposed && CanBlame && _currentContentsLine > 0)
+        {
+            _blameLine = _currentContentsLine;
+            DetailMode = BrowserDetailMode.Blame;
+            _blameLine = null;
+        }
+    }
+
     private void StartBlame()
     {
         if (_dependencies is null || SelectedPath is not { Length: > 0 } path || _commitSha.Length == 0)
@@ -607,7 +619,7 @@ public sealed partial class RepoBrowserViewModel
         blame.Reset();
         _blameActive = true;
         OnPropertyChanged(nameof(Blame));
-        _observeChild(blame.OpenAsync(new BlameTarget(path, _commitSha)));
+        _observeChild(blame.OpenAsync(new BlameTarget(path, _commitSha, _blameLine)));
     }
 
     private void EnsureBlame()
