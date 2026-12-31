@@ -11,6 +11,8 @@ public static class GitVersionRequirement
 
     public static bool IsSupported(GitVersion version) => version >= MinimumVersion;
 
+    public static bool SupportsRebaseMergesSetting(GitVersion? version) => version is { } known && known >= new GitVersion(2, 41, 0);
+
     public static bool SupportsLastModified(GitVersion? version) => version is { } known && known >= new GitVersion(2, 54, 0);
 
     public static string TooOldMessage(string version, string executablePath) =>
