@@ -29,8 +29,6 @@ public sealed class SettingsDialog : DialogBase
         "Changes the color of the row under the pointer in the history, the sidebar and the lists. Buttons and menus always react.";
     private static readonly string[] Pages = ["General", "External tools", "Appearance", "Repository", "Worktrees"];
     private static readonly string[] ThemeLabels = ["System", "Light", "Dark"];
-    private static readonly string[] LayoutLabels = ["Bottom", "Right", "Off"];
-    private static readonly string[] SidebarLabels = ["Pinned", "Collapsed", "Auto-hide"];
     private static readonly string[] PullBehaviorLabels = ["Fast-forward only", "Merge", "Rebase"];
     private static readonly string[] AccentSwatches = [SystemAccent, .. AccentPresets.Values];
 
@@ -73,8 +71,6 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBlock _diffFontDescription;
     private FontSelection _uiFontSelection;
     private FontSelection _diffFontSelection;
-    private LayoutMode _layoutMode;
-    private SidebarMode _sidebarMode;
     private readonly TextBox _baseBranchBox;
     private PullBehavior _pullBehavior;
     private readonly CheckBox _ignoreDirtySubmodulesBox;
@@ -206,8 +202,6 @@ public sealed class SettingsDialog : DialogBase
         var uiFontButtons = ButtonPair(changeUiFontButton, resetUiFontButton);
         var diffFontButtons = ButtonPair(changeDiffFontButton, resetDiffFontButton);
 
-        _layoutMode = initial.LayoutMode;
-        _sidebarMode = initial.SidebarMode;
         _pullBehavior = initial.RepositoryPullBehavior;
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
@@ -376,31 +370,6 @@ public sealed class SettingsDialog : DialogBase
             diffFontButtons,
             EditorWidth.Auto,
             "Font used for diffs and file contents. Reset returns the default font.");
-        var layoutControl = Segmented(LayoutLabels, LayoutModeText.ToSetting(_layoutMode), selected =>
-        {
-            _layoutMode = LayoutModeText.Parse(selected);
-            NotifyChanged();
-        });
-        var layoutRow = new FormRow(
-            "Details panel",
-            $"Where commit details and diff appear. {Shortcuts.Modifier}+1 / 2 / 3",
-            layoutControl,
-            EditorWidth.Auto,
-            "Where commit details and diff appear.");
-        var sidebarControl = Segmented(
-            SidebarLabels,
-            SidebarLabel(_sidebarMode),
-            selected =>
-            {
-                _sidebarMode = SidebarValue(selected);
-                NotifyChanged();
-            });
-        var sidebarRow = new FormRow(
-            "Sidebar",
-            $"Auto-hide shows the sidebar on hover. {Shortcuts.Modifier}+B",
-            sidebarControl,
-            EditorWidth.Auto,
-            "How the sidebar is shown. Auto-hide shows it on hover.");
         var commitGuideRow = new FormRow(
             "Commit message guide",
             "Line and subject counter limit, in characters.",
@@ -431,7 +400,6 @@ public sealed class SettingsDialog : DialogBase
             Card(uiFontSettingRow, diffFontSettingRow),
             Card(_syntaxEditor.Rows),
             Card(commitGuideRow),
-            Card(layoutRow, sidebarRow),
             Card(branchesAsTreeRow, filesAsTreeRow, highlightRowsRow));
 
         if (hasRepository)
@@ -1134,20 +1102,6 @@ public sealed class SettingsDialog : DialogBase
         options.FirstOrDefault(option => string.Equals(option, value, StringComparison.OrdinalIgnoreCase))
         ?? fallback;
 
-    private static SidebarMode SidebarValue(string label) => label switch
-    {
-        "Collapsed" => SidebarMode.Collapsed,
-        "Auto-hide" => SidebarMode.AutoHide,
-        _ => SidebarMode.Pinned,
-    };
-
-    private static string SidebarLabel(SidebarMode value) => value switch
-    {
-        SidebarMode.Collapsed => "Collapsed",
-        SidebarMode.AutoHide => "Auto-hide",
-        _ => "Pinned",
-    };
-
     private static string PullLabel(PullBehavior value) => value switch
     {
         PullBehavior.Merge => "Merge",
@@ -1404,8 +1358,6 @@ public sealed class SettingsDialog : DialogBase
             _currentAccent,
             _uiFontSelection,
             _diffFontSelection,
-            _layoutMode,
-            _sidebarMode,
             _tabNameBox.Text?.Trim() ?? string.Empty,
             _baseBranchBox.Text?.Trim() ?? string.Empty,
             _pullBehavior,

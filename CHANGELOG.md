@@ -11,6 +11,7 @@
 
 ### Changed
 - A diff of more than 4 MB for one file is no longer read on its own: the view says that it is too large and offers "Show anyway". Stage and discard of hunks and lines are off until you show it.
+- Settings > Appearance no longer has the Details panel and Sidebar rows. Use View > Layout (Ctrl+1/2/3) and View > Sidebar (Ctrl+B); the saved choice stays.
 - The two parts of the Pull button light up together, and its menu opens at the left edge of the whole button.
 - Compare branches previews the selected commit in the same window on a single click; double-click, Enter or the context menu opens it in History, and the commit menu can copy the SHA or return to the branch changes.
 
