@@ -27,6 +27,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
 
         await flow.OpenAtCommitAsync(tab, first);
         await flow.OpenFileHistoryAtCommitAsync(tab, second, "dir/b.txt");
+        await flow.OpenFileHistoryAtCommitAsync(tab, second, "sub", TreeEntryKind.Submodule);
 
         Assert.Collection(
             opened,
@@ -45,7 +46,8 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
                 Assert.Equal("dir/b.txt", request.Path);
                 Assert.Equal(TreeEntryKind.Blob, request.Kind);
                 Assert.Equal(BrowserDetailMode.History, request.Mode);
-            });
+            },
+            request => Assert.Equal(TreeEntryKind.Submodule, request.Kind));
     });
 
     [Fact]

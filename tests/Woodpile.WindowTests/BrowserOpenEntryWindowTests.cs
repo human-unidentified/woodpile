@@ -101,6 +101,31 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task CommitFileMenu_OnASubmodule_OpensItsHistoryAsASubmodule()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.Commit("First");
+        var first = Head(repo);
+        Directory.CreateDirectory(Path.Combine(repo.RepoPath, "sub"));
+        repo.Run("update-index", "--add", "--cacheinfo", "160000", first, "sub");
+        repo.Run("commit", "--quiet", "-m", "Add sub");
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            await SelectCommitAsync(driver, "Add sub");
+            await ClickCommitFileMenuItemAsync(driver, tab, "sub");
+
+            await driver.WaitForAsync(() => Browsers().Count == 1);
+            var model = Assert.IsType<RepoBrowserViewModel>(Browsers().Single().DataContext);
+            await driver.WaitForAsync(() => model.History is { IsLoading: false, Entries.Count: > 0, DiffHeader.Length: > 0 });
+            Assert.Equal("sub", model.SelectedRow?.Path);
+            Assert.Equal("History: sub (submodule)", model.History!.Header);
+            Assert.StartsWith("Changes in sub (submodule): ", model.History.DiffHeader, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public async Task ChangesFileMenu_OpensHistoryAtHeadSnapshot()
     {
         using var repo = new TempRepo();

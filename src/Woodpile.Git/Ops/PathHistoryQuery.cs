@@ -5,4 +5,5 @@ public sealed record PathHistoryQuery(
     string Path,
     bool IsFolder,
     bool Follow = true,
-    bool FirstParent = false);
+    bool FirstParent = false,
+    bool IsSubmodule = false);

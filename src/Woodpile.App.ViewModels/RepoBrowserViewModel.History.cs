@@ -202,7 +202,7 @@ public sealed partial class RepoBrowserViewModel
 
         return row.Kind == TreeEntryKind.Tree
             ? new PathHistoryQuery(_commitSha, row.Path, IsFolder: true, Follow: false, FirstParent: _historyFirstParent)
-            : new PathHistoryQuery(_commitSha, row.Path, IsFolder: false, Follow: true, FirstParent: _historyFirstParent);
+            : new PathHistoryQuery(_commitSha, row.Path, IsFolder: false, Follow: true, FirstParent: _historyFirstParent, IsSubmodule: row.IsSubmodule);
     }
 
     private TreeEntryKind CurrentNodeKind() =>

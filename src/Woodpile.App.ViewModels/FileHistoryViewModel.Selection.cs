@@ -649,7 +649,7 @@ public sealed partial class FileHistoryViewModel
         }
 
         var path = DisplayText.EscapeForDisplay(query.Path);
-        return query.IsFolder ? $"{path} (folder)" : $"{path} (file)";
+        return $"{path} ({NodeNoun(query)})";
     }
 
     private string BuildDiffHeader(IReadOnlyList<FileHistoryEntry> selected)
