@@ -59,7 +59,7 @@ public static class PreviewDiffLines
 
         if (lines.Count == 0)
         {
-            lines.Add(new DiffLine(DiffLineKind.Context, null, null, emptyText));
+            lines.Add(new DiffLine(DiffLineKind.Message, null, null, emptyText));
         }
 
         // The exact diff is larger, so its read can stop before the other one does.
