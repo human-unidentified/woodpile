@@ -216,7 +216,7 @@ public sealed partial class MainWindow : Window
         AttachHistorySelectionSync(viewModel.ActiveTab);
         ApplyLoadedSettings(viewModel);
         UpdateWindowTitle(viewModel);
-        AppFocus.Watch(viewModel);
+        AppFocus.Watch(this, viewModel);
     }
 
     // After the change the lists already have the rows of the new tab.

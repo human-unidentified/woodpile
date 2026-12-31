@@ -555,6 +555,15 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Stops the command list. The log lives as long as the process, so it must not hold a closed window.</summary>
+    public void StopCommandLog()
+    {
+        if (_fileLog is not null)
+        {
+            _fileLog.CommandLogged -= OnGitCommandLogged;
+        }
+    }
+
     private void OnGitCommandLogged(CommandLogEntry entry)
     {
         lock (_commandLogGate)

@@ -255,10 +255,13 @@ public sealed class WindowDriver(MainWindow window)
     }
 
     /// <summary>Collects garbage until nothing holds the references.</summary>
-    public Task WaitForReleaseAsync(IReadOnlyList<WeakReference> references) =>
-        WaitForAsync(
+    public Task WaitForReleaseAsync(IReadOnlyList<WeakReference> references)
+    {
+        var rounds = 0;
+        return WaitForAsync(
             () =>
             {
+                rounds++;
                 // The collection takes longer than the poll interval, so the poll alone starves jobs of a lower
                 // priority. The end of a cancelled read is such a job, and it holds the data of the closed view.
                 Dispatcher.UIThread.RunJobs();
@@ -270,8 +273,19 @@ public sealed class WindowDriver(MainWindow window)
 
                 return references.All(reference => !reference.IsAlive);
             },
-            () => $"Still alive: {references.Count(reference => reference.IsAlive)} of {references.Count}",
+            () => $"{DescribeAlive(references)} after {rounds} rounds",
             "every reference is released");
+    }
+
+    private static string DescribeAlive(IReadOnlyList<WeakReference> references)
+    {
+        var alive = references
+            .Select((reference, index) => (reference.Target, Index: index))
+            .Where(item => item.Target is not null)
+            .Select(item => $"[{item.Index}] {item.Target!.GetType().Name}")
+            .ToList();
+        return $"Still alive: {alive.Count} of {references.Count}: {string.Join(", ", alive)}";
+    }
 
     internal string Diagnostics()
     {

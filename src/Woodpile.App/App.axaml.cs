@@ -61,26 +61,11 @@ public sealed partial class App : Application
     {
         var paths = AppPaths.ForCurrentProcess();
         _fileLog = new FileLog(paths.LogsDirectory);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-        {
-            if (e.ExceptionObject is Exception exception)
-            {
-                _fileLog?.Error("app", exception);
-            }
-            else
-            {
-                _fileLog?.Error("app", e.ExceptionObject?.ToString() ?? "Unknown error");
-            }
-        };
+        LogProcessErrors(_fileLog);
         Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
             e.Handled = true;
             ReportUiError(e.Exception);
-        };
-        TaskScheduler.UnobservedTaskException += (_, e) =>
-        {
-            _fileLog?.Error("task", e.Exception);
-            e.SetObserved();
         };
 
         if (PlatformSettings is { } platformSettings)
@@ -135,6 +120,7 @@ public sealed partial class App : Application
                     OpensWithoutTabs = startMode == StartMode.WithoutTabs,
                     StartupFolder = startupFolder,
                 };
+                desktop.Exit += (_, _) => viewModel.StopCommandLog();
                 viewModel.LoadPreferences();
                 var window = new MainWindow(viewModel);
                 desktop.MainWindow = window;
@@ -146,6 +132,27 @@ public sealed partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // These events live as long as the process. Static, so the handlers hold only the log, not the app and its window.
+    private static void LogProcessErrors(FileLog log)
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception exception)
+            {
+                log.Error("app", exception);
+            }
+            else
+            {
+                log.Error("app", e.ExceptionObject?.ToString() ?? "Unknown error");
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            log.Error("task", e.Exception);
+            e.SetObserved();
+        };
     }
 
     // The window is closed here: the settings are saved and no git command of the app writes.
