@@ -1,6 +1,7 @@
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.ViewModels.Flows;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
@@ -118,6 +119,37 @@ public sealed class CloseFlowGitTests : IAsyncLifetime
         {
             gate.TrySetResult(null);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResetHardThatFailsDuringTheClose_ShowsItsError(bool wholeWindow)
+    {
+        var head = _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        var runner = new GitRunner(_repo.Runner.ExecutablePath);
+        _main.Tabs.Remove(_tab);
+        _tab.Dispose();
+        _tab = await TestTab.OpenAsync(_repo, _ui.Inner, runner: runner);
+        _main.Tabs.Add(_tab);
+        _main.ActiveTab = _tab;
+        _tab.SetRefreshMode(RefreshMode.Paused);
+        _repo.WriteFile(".git/index.lock", string.Empty);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        runner.StartGate = gate.Task;
+        // The reset is past the point where a stop can cancel it.
+        var run = _main.Operations.RunAsync(
+            _tab, ProgressTitle.For("Reset hard"), (_, _) => _tab.ResetHardAsync(head, [], CancellationToken.None));
+        _dialogs.Answer(true);
+        _dialogs.Answer(FakeDialogs.Close);
+
+        var close = wholeWindow ? _main.Closing.WindowAsync(emergency: false) : _main.Closing.TabAsync(_tab);
+        gate.SetResult();
+        await run;
+        await close;
+        var error = Assert.Single(_dialogs.Shown.OfType<ShownError>());
+        Assert.Equal("Reset hard failed", error.Title);
+        Assert.Contains("index.lock", error.Message, StringComparison.Ordinal);
     }
 
     [Theory]

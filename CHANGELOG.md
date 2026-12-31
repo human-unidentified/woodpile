@@ -28,6 +28,7 @@
 - A refused discard of a file that was replaced by a folder says so and names the file in the folder that would be lost.
 - Delete worktree works with a submodule whose .git file points nowhere, refuses a folder that holds something else than the worktree with a clear text, and keeps a folder that came back while the question was open.
 - A worktree that is removed and created again at the same path no longer shows the status of the old one.
+- An error of Reset hard is shown when you close the tab or the window while the reset still runs.
 
 ## [0.5.1] - 2026-12-30
 

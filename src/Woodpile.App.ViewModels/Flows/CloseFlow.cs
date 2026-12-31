@@ -109,7 +109,7 @@ public sealed class CloseFlow(MainWindowViewModel main, OperationRunner operatio
             return Result.Cancelled;
         }
 
-        await ShowUnreadDiscardErrorsAsync(busy);
+        await ShowUnreadLossErrorsAsync(busy);
         return generation == _generation ? Result.Ready : Result.Ignored;
     }
 
@@ -145,7 +145,7 @@ public sealed class CloseFlow(MainWindowViewModel main, OperationRunner operatio
                 tab.Progress.RequestStop();
                 tab.Queued.Drop();
                 await tab.WhenIdleAsync();
-                await ShowUnreadDiscardErrorsAsync([tab]);
+                await ShowUnreadLossErrorsAsync([tab]);
             }
 
             if (main.Tabs.Contains(tab))
@@ -169,11 +169,11 @@ public sealed class CloseFlow(MainWindowViewModel main, OperationRunner operatio
         }
     }
 
-    private async Task ShowUnreadDiscardErrorsAsync(IEnumerable<RepoTabViewModel> tabs)
+    private async Task ShowUnreadLossErrorsAsync(IEnumerable<RepoTabViewModel> tabs)
     {
         foreach (var tab in tabs)
         {
-            if (tab.UnreadDiscardError is { } error)
+            if (tab.UnreadLossError is { } error)
             {
                 await dialogs.ShowErrorAsync(tab.Progress.Title, error);
             }
