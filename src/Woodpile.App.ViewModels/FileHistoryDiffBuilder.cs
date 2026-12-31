@@ -274,6 +274,14 @@ internal static class FileHistoryDiffBuilder
         {
             Emit(new DiffLine(DiffLineKind.Message, null, null, "Submodule pointer changed."));
         }
+        else if (diffFile.IsTooLarge && !hidden)
+        {
+            Emit(new DiffLine(DiffLineKind.Message, null, null, LargeDiffState.Message));
+            if (!singleFile)
+            {
+                Emit(new DiffLine(DiffLineKind.Message, null, null, LargeDiffState.RestNotShownMessage));
+            }
+        }
         else if (hidden)
         {
             if (diffFile.IsRenamed)
@@ -328,6 +336,7 @@ internal static class FileHistoryDiffBuilder
 
         var source = !isEmpty
             && !diffFile.IsBinary
+            && !diffFile.IsTooLarge
             && !IsGitLink(diffFile)
             && (diffFile.OldBlobId is not null || diffFile.NewBlobId is not null)
             ? SyntaxFileSource.FromBlobs(diffFile)

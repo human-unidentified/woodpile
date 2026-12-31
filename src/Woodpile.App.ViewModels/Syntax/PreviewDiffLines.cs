@@ -27,6 +27,14 @@ public static class PreviewDiffLines
             {
                 lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
             }
+            else if (file.IsTooLarge)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Message, null, null, LargeDiffState.Message));
+                if (nameOneFile)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Message, null, null, LargeDiffState.RestNotShownMessage));
+                }
+            }
             else if (file.IsRenamed && file.Hunks.Count == 0)
             {
                 lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {file.OldPath}. No content changes."));

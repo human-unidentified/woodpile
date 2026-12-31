@@ -73,7 +73,7 @@ public sealed partial class FileHistoryViewModel
         _describeError = describeError ?? ((summary, error) => UiErrors.Failed(_fileLog, summary, error));
         _commitChanges = commitChanges;
         _comparisonChanges = comparisonChanges;
-        _createBudget = createBudget ?? (() => new PatchReadBudget());
+        _createBudget = createBudget ?? (() => LargeDiffState.CreateBudget(showsAll: false));
     }
 
     public Task OpenAsync(string path) =>

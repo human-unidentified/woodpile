@@ -153,6 +153,7 @@
                             Title="{Binding History.DiffHeader}"
                             Lines="{Binding History.DiffLines}"
                             HiddenNotice="{Binding History.DiffHiddenNotice}"
+                            LargeDiff="{Binding History.LargeDiff}"
                             Display="{Binding Diff}"
                             IsCovered="False" />
         </Grid>

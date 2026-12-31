@@ -97,7 +97,7 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
         new CommitGuardDialog(request).ShowDialog<CommitGuardDialogResult?>(Owner);
 
     public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
-        new DiffPreviewDialog(request.Title, request.Header, request.Lines).ShowDialog(Owner);
+        new DiffPreviewDialog(request.Title, request.Header, request.Lines, request.ShowAnyway).ShowDialog(Owner);
 
     public Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request) =>
         new BranchCompareDialog(request).ShowDialog<string?>(Owner);

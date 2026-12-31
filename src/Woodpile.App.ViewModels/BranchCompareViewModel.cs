@@ -147,7 +147,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         _readCommitFileDiff = readCommitFileDiff;
         _readFileDiffForFile = readFileDiffForFile;
         _describeError = describeError ?? ((summary, exception) => UiErrors.Failed(fileLog, summary, exception));
-        _createBudget = createBudget ?? (() => new PatchReadBudget());
+        _createBudget = createBudget ?? (() => LargeDiffState.CreateBudget(showsAll: false));
         _clock = clock ?? (() => DateTimeOffset.Now);
         Diff = diff;
         CurrentLabel = currentLabel;
@@ -160,6 +160,16 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
     }
 
     public DiffDisplayViewModel Diff { get; }
+
+    public LargeDiffState LargeDiff { get; } = new();
+
+    partial void OnDiffLinesChanged(IReadOnlyList<DiffLine>? value)
+    {
+        if (value is null)
+        {
+            LargeDiff.Notice = null;
+        }
+    }
 
     public string CurrentLabel { get; }
 
@@ -872,6 +882,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         var whitespace = Diff.Whitespace;
         var previewSha = _previewCommit?.Sha;
         var mergeBase = _mergeBase;
+        LargeDiff.Begin($"{previewSha ?? mergeBase}\n{file.Path}", ReloadSelectedFileDiff);
         _ui.Observe(
             LoadFileDiffAsync(file, previewSha, mergeBase, version, whitespace, token),
             "Load branch compare diff");
@@ -938,7 +949,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
 
         try
         {
-            using var budget = _createBudget();
+            using var budget = LargeDiff.Limit is null ? LargeDiffState.CreateBudget(showsAll: true) : _createBudget();
             Task<BoundedDiffResult> ReadAsync(DiffWhitespace mode) =>
                 previewSha is not null
                     ? _readCommitFileDiff(previewSha, file.Path, file.OldPath, mode, budget, token)
@@ -955,6 +966,12 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
             if (StatusMessage(visible.Status) is { } visibleError)
             {
                 await PublishDiffMessageAsync(version, file.DisplayPath, visibleError, token);
+                return;
+            }
+
+            if (visible.Files.Any(diffFile => diffFile.IsTooLarge))
+            {
+                await PublishLargeDiffAsync(version, file.DisplayPath, token);
                 return;
             }
 
@@ -1108,6 +1125,18 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
             ShowDiffMessage(header, message);
         });
 
+    private Task PublishLargeDiffAsync(long version, string header, CancellationToken token) =>
+        _ui.InvokeAsync(() =>
+        {
+            if (_disposed || version != _diffVersion || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            ShowDiff(header, []);
+            LargeDiff.Notice = LargeDiffState.Message;
+        });
+
     private void ShowDiffMessage(string header, string message) =>
         ShowDiff(header, [new DiffLine(DiffLineKind.Message, null, null, message)]);
 
@@ -1125,6 +1154,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         DiffHeader = header;
         DiffHiddenNotice = hiddenNotice;
         DiffLines = lines;
+        LargeDiff.Notice = null;
         SetPlaceholder(string.Empty, false);
     }
 

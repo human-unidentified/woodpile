@@ -23,6 +23,45 @@ public sealed class PatchReadStreamTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new PatchReadBudget(timeout: TimeSpan.FromMilliseconds(-1)));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(1000)]
+    public void MaxFileBytes_KeepsWholeFilesAndTheHeaderOfTheLargeOne_AtAnyChunkSize(int chunk)
+    {
+        const string first = "diff --git a/a b/a\n@@ -0,0 +1 @@\n+a\n";
+        const string header = "diff --git a/b b/b\n--- a/b\n+++ b/b\n";
+        var patch = System.Text.Encoding.UTF8.GetBytes(first + header + "@@ -0,0 +1 @@\n+" + new string('b', 100) + "\n" + first);
+        using var budget = new PatchReadBudget(maxFileBytes: 64);
+        using var stream = new PatchReadStream(budget);
+
+        Assert.Throws<PatchReadLimitException>(() =>
+        {
+            foreach (var part in patch.Chunk(chunk))
+            {
+                stream.Write(part, 0, part.Length);
+            }
+        });
+
+        Assert.True(stream.IsFileTooLarge);
+        Assert.Equal(first + header, System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+    }
+
+    [Fact]
+    public void MaxFileBytes_AFileOfExactlyTheLimit_IsNotCutByTheStartOfTheNextHeader()
+    {
+        var file = System.Text.Encoding.UTF8.GetBytes("diff --git a/a b/a\n@@ -0,0 +1 @@\n+a\n");
+        using var budget = new PatchReadBudget(maxFileBytes: file.Length);
+        using var stream = new PatchReadStream(budget);
+
+        stream.Write(file, 0, file.Length);
+        stream.Write(file, 0, 3);
+        stream.Write(file, 3, file.Length - 3);
+
+        Assert.False(stream.IsFileTooLarge);
+        Assert.Equal(2 * file.Length, stream.ToArray().Length);
+    }
+
     [Fact]
     public void Budget_DisposeTwice_IsSafe()
     {

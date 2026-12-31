@@ -1,6 +1,7 @@
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -106,6 +107,22 @@ public sealed class StashFlowGitTests : IDisposable
         Assert.Contains(request.Lines, line => line.Text.Contains("changed", StringComparison.Ordinal));
         Assert.Contains("stash@{0}", _repo.Run("stash", "list").StandardOutput, StringComparison.Ordinal);
         Assert.Equal(settings, ReadSettings());
+    });
+
+    [Fact]
+    public Task ShowDiff_OfALargeFile_OffersToReadAll() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _repo.WriteFile("a.txt", string.Concat(Enumerable.Repeat(new string('x', 1000) + "\n", 4500)));
+        await _tab.CreateStashAsync("Large", includeUntracked: false, onOutput: null, CancellationToken.None);
+        var entry = new StashItem(Assert.Single(await new StashOps(_tab.Session.Runner).ListAsync(_tab.RepoPath)));
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Stashes.ShowDiffAsync(_tab, entry);
+
+        var request = Assert.IsType<DiffPreviewDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Contains(request.Lines, LargeDiffState.IsLargeLine);
+        Assert.Contains(await request.ShowAnyway!(), line => line.Kind == DiffLineKind.Added);
     });
 
     [Fact]

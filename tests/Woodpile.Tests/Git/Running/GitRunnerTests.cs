@@ -268,7 +268,7 @@ public sealed class GitRunnerTests : IDisposable
         string[] arguments = ["show", "--no-show-signature", "--encoding=UTF-8", "--format=", "--patch", "HEAD"];
         using var budget = new PatchReadBudget();
 
-        var bytes = await runner.ReadPatchAsync(_tempDirectory, arguments, budget);
+        var bytes = (await runner.ReadPatchAsync(_tempDirectory, arguments, budget)).Output;
 
         var expected = await _runner.RunAsync(
             _tempDirectory,
@@ -369,7 +369,7 @@ public sealed class GitRunnerTests : IDisposable
         var probe = new ShellPidProbe(_tempDirectory);
         string[] arguments = ["-c", ShellPidProbe.Alias("slow", "echo first; sleep 10 && echo done > marker"), "slow"];
 
-        var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellation.Token);
+        var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellationToken: cancellation.Token);
         await probe.WaitForProcessAsync();
         probe.Release();
         await cancellation.CancelAsync();

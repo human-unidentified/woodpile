@@ -5,6 +5,7 @@ internal sealed class PatchReadStream : Stream
     private readonly PatchReadBudget _budget;
     private readonly MemoryStream _buffer = new();
     private int _lineBytes;
+    private int _fileStart;
 
     public PatchReadStream(PatchReadBudget budget)
     {
@@ -25,6 +26,9 @@ internal sealed class PatchReadStream : Stream
         get => throw new NotSupportedException();
         set => throw new NotSupportedException();
     }
+
+    /// <summary>True: the last file of <see cref="ToArray"/> is over the limit and has only its header.</summary>
+    internal bool IsFileTooLarge { get; private set; }
 
     internal byte[] ToArray() => _buffer.ToArray();
 
@@ -110,6 +114,7 @@ internal sealed class PatchReadStream : Stream
             ThrowIfStopped(cancellationToken);
             _buffer.Write(data[..accepted]);
             UpdateLineBytes(data[..accepted]);
+            StopAtLargeFile(accepted);
         }
 
         if (accepted < data.Length)
@@ -118,6 +123,53 @@ internal sealed class PatchReadStream : Stream
             _budget.MarkExhausted();
             throw new PatchReadLimitException();
         }
+    }
+
+    private void StopAtLargeFile(int written)
+    {
+        if (_budget.MaxFileBytes is not { } maxBytes)
+        {
+            return;
+        }
+
+        // A line of the content starts with " ", "+", "-" or "\", so only a header line starts with "diff ".
+        var next = "\ndiff "u8;
+        var bytes = _buffer.GetBuffer().AsSpan(0, (int)_buffer.Length);
+        var from = Math.Max(bytes.Length - written - next.Length + 1, _fileStart);
+        var end = -1;
+        while (end < 0 && bytes[from..].IndexOf(next) is var found and >= 0)
+        {
+            var start = from + found + 1;
+            if (start - _fileStart > maxBytes)
+            {
+                end = start;
+            }
+            else
+            {
+                _fileStart = from = start;
+            }
+        }
+
+        if (end < 0)
+        {
+            // The first bytes of the next header can be here already. They are not a part of this file.
+            var tail = bytes[(bytes.LastIndexOf((byte)'\n') + 1)..];
+            end = next[1..].StartsWith(tail) ? bytes.Length - tail.Length : bytes.Length;
+        }
+
+        if (end - _fileStart <= maxBytes)
+        {
+            return;
+        }
+
+        var hunk = bytes[_fileStart..].IndexOf("\n@@"u8);
+        if (hunk >= 0)
+        {
+            _buffer.SetLength(_fileStart + hunk + 1);
+        }
+
+        IsFileTooLarge = true;
+        throw new PatchReadLimitException();
     }
 
     private void ThrowIfUnavailable(CancellationToken cancellationToken)

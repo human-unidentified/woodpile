@@ -26,7 +26,16 @@ public sealed partial class DiffPane : Grid
     public static readonly StyledProperty<DiffDisplayViewModel?> DisplayProperty =
         AvaloniaProperty.Register<DiffPane, DiffDisplayViewModel?>(nameof(Display));
 
+    public static readonly StyledProperty<LargeDiffState?> LargeDiffProperty =
+        AvaloniaProperty.Register<DiffPane, LargeDiffState?>(nameof(LargeDiff));
+
     public DiffPane() => InitializeComponent();
+
+    public LargeDiffState? LargeDiff
+    {
+        get => GetValue(LargeDiffProperty);
+        set => SetValue(LargeDiffProperty, value);
+    }
 
     public DiffDisplayViewModel? Display
     {
