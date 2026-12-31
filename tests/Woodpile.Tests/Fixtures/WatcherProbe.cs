@@ -69,8 +69,6 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
     /// <summary>The commands that the command log shows as errors.</summary>
     public int Errors => Volatile.Read(ref _errors);
 
-    public int Events => Volatile.Read(ref _events);
-
     public void Log(CommandLogEntry entry)
     {
         if (entry.ExitCode != 0 && !entry.IsNormalExit)
@@ -144,7 +142,7 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
     }
 
     // Repeats the change, so a slow machine or a late watcher does not fail the test.
-    public async Task WaitForEventAsync(Action<int> change)
+    public async Task WaitForEventAsync(Action<int> change, TimeSpan? pause = null)
     {
         Interlocked.Exchange(ref _events, 0);
         var end = DateTime.UtcNow + Limit;
@@ -152,7 +150,7 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         {
             Assert.True(DateTime.UtcNow < end, "The watcher did not raise an event.");
             change(attempt);
-            await Task.Delay(Settle);
+            await Task.Delay(pause ?? Settle);
         }
     }
 }

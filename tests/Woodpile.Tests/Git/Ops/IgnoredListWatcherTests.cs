@@ -47,13 +47,9 @@ public sealed class IgnoredListWatcherTests
     {
         using var repo = CreateRepo("*.log\n");
         using var probe = new WatcherProbe(repo, repo.RepoPath, worktreeWatcher);
-        for (var i = 0; i < 40; i++)
-        {
-            Write(repo.RepoPath, "src/a.txt", $"change {i}");
-            await Task.Delay(100);
-        }
 
-        Assert.NotEqual(0, probe.Events);
+        // The pause between two writes is shorter than the debounce, and only an event ends the writes.
+        await probe.WaitForEventAsync(attempt => Write(repo.RepoPath, "src/a.txt", $"change {attempt}"), TimeSpan.FromMilliseconds(100));
     }
 
     [Theory]
