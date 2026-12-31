@@ -23,6 +23,10 @@
 ### Fixed
 - Pull with rebase, rebase and history edits start much faster on a branch with many local commits or merges: the check for files that git would overwrite no longer starts several git processes for each commit.
 
+### Fixed
+
+- A status bar message no longer stays after you switch to another tab.
+
 ## [0.6.0] - 2026-12-31
 
 Woodpile 0.6.0 adds a command for all branches and more protection for your work.
