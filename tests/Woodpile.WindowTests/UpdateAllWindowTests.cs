@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -48,6 +50,69 @@ public sealed class UpdateAllWindowTests(HeadlessApp app)
         });
 
         Assert.Equal(Sha(repo, "origin/main"), Sha(repo, "main"));
+    }
+
+    [Theory]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Space)]
+    public async Task PullMenu_FromTheKeyboard_StartsAtTheLeftEdgeOfTheSplitButton(PhysicalKey key)
+    {
+        using var repo = CreateRepo(rebased: false);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 2);
+            var arrow = driver.Find<Button>("PullMenuButton");
+            var pull = driver.Window.GetVisualDescendants().OfType<ToolbarButton>().Single(item => item.Label == "Pull");
+            await driver.WaitForAsync(() => arrow.IsEffectivelyEnabled);
+
+            Assert.True(arrow.Focus(NavigationMethod.Tab));
+            driver.Press(key);
+
+            var flyout = Assert.IsType<MenuFlyout>(arrow.Flyout);
+            var first = flyout.Items.OfType<MenuItem>().First();
+            await driver.WaitForAsync(() => flyout.IsOpen && first.Bounds.Width > 0);
+            var menu = first.FindAncestorOfType<MenuFlyoutPresenter>()!;
+            var left = pull.PointToScreen(default);
+            var actual = menu.PointToScreen(default);
+            Assert.InRange(actual.X - left.X, -1, 1);
+            Assert.True(actual.Y >= arrow.PointToScreen(new Point(0, arrow.Bounds.Height)).Y - 1);
+
+            flyout.Hide();
+        });
+    }
+
+    [Fact]
+    public async Task PullSplitButton_LightsBothPartsOnHoverAndWhileTheMenuIsOpen()
+    {
+        using var repo = CreateRepo(rebased: false);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 2);
+            var arrow = driver.Find<Button>("PullMenuButton");
+            var pull = driver.Find<ToolbarButton>("PullButton");
+            await driver.WaitForAsync(() => arrow.IsEffectivelyEnabled);
+            driver.Window.UpdateLayout();
+            var hover = driver.Window.FindResource(driver.Window.ActualThemeVariant, "WpHoverBrush");
+            bool Lit(Button button) =>
+                button.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter").Background == hover;
+            void PointAt(Visual target) => driver.Window.MouseMove(
+                target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), driver.Window)!.Value);
+
+            PointAt(arrow);
+            await driver.WaitForAsync(() => Lit(pull) && Lit(arrow));
+            PointAt(driver.Find<Menu>("MainMenu"));
+            await driver.WaitForAsync(() => !Lit(pull) && !Lit(arrow));
+            PointAt(pull);
+            await driver.WaitForAsync(() => Lit(pull) && Lit(arrow));
+
+            var flyout = (MenuFlyout)arrow.Flyout!;
+            flyout.ShowAt(arrow);
+            PointAt(driver.Find<Menu>("MainMenu"));
+            await driver.WaitForAsync(() => flyout.IsOpen && !pull.IsPointerOver);
+            Assert.True(Lit(pull) && Lit(arrow));
+            flyout.Hide();
+            await driver.WaitForAsync(() => !Lit(pull) && !Lit(arrow));
+        });
     }
 
     [Theory]
