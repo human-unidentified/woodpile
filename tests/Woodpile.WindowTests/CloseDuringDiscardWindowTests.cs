@@ -8,7 +8,6 @@ using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.Git.Ops;
-using Woodpile.Platform.Storage;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 

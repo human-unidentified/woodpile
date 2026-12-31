@@ -8,7 +8,6 @@ using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
-using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 
 namespace Woodpile.App.Views;

@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;

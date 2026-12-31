@@ -1,5 +1,4 @@
 using Woodpile.App.ViewModels;
-using Woodpile.Git.Running;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;

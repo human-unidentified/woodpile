@@ -2,7 +2,6 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Parsing;

@@ -1,4 +1,3 @@
-using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.Fixtures;
 using static Woodpile.Tests.Git.Ops.SubmoduleTestHelpers;

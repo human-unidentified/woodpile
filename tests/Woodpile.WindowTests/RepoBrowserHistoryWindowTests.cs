@@ -1,11 +1,9 @@
-using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -17,7 +15,6 @@ using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Storage;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 

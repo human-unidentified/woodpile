@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
-using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels;
 

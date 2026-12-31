@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 
 using Woodpile.Tests.Fixtures;

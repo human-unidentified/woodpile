@@ -1,5 +1,4 @@
 using Woodpile.Git.Running;
-using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Fixtures;
 

@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using Woodpile.Git.Running;
 using Woodpile.Git.Search;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Search;

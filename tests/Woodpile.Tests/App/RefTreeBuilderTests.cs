@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.Tests.App;

@@ -1,22 +1,9 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
-using Avalonia.Media.TextFormatting;
-using Avalonia.Utilities;
-using Avalonia.VisualTree;
-using Avalonia.Styling;
-using Woodpile.App.Highlighting;
-using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
-using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
-using Woodpile.Git.Ops;
-using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Controls;
 

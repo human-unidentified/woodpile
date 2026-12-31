@@ -1,7 +1,6 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
-using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 using Woodpile.Tests.Git.Ops;
 

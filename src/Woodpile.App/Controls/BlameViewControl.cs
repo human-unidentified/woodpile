@@ -13,7 +13,6 @@ using Avalonia.Threading;
 using Avalonia.Utilities;
 using Woodpile.App.Highlighting;
 using Woodpile.App.Themes;
-using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 

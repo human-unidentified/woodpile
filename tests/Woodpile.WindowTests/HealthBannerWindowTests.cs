@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Woodpile.App.ViewModels;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 

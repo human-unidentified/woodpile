@@ -7,7 +7,6 @@ using Woodpile.Git.Running;
 using Woodpile.Git.Search;
 using Woodpile.Platform.Logging;
 using Woodpile.Platform.Shell;
-using Woodpile.Platform.Storage;
 using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;

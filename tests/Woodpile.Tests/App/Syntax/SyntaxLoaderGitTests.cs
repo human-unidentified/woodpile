@@ -5,7 +5,6 @@ using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 

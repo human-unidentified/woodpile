@@ -1,7 +1,6 @@
 using System.Text;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;

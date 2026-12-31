@@ -2,7 +2,6 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Controls;
 
