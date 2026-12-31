@@ -117,6 +117,69 @@ public sealed class DiffParser
         return ReadFilesAsync(repoPath, arguments, whitespace, maxFileBytes, cancellationToken);
     }
 
+    /// <summary>
+    /// The diffs of many paths from one git call. A file over the limit stops git, so each such file costs one more call.
+    /// </summary>
+    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffOfManyAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        bool staged,
+        bool renames,
+        DiffWhitespace whitespace,
+        int? maxFileBytes,
+        CancellationToken cancellationToken = default)
+    {
+        List<string> arguments =
+        [
+            "diff",
+            .. DiffArgs.Patch,
+            .. DiffArgs.Whitespace(whitespace),
+            renames ? "-M" : "--no-renames",
+        ];
+
+        if (staged)
+        {
+            arguments.Add("--cached");
+        }
+
+        AddPathFilters(arguments, paths);
+        return ReadEveryFileAsync(repoPath, arguments, whitespace, maxFileBytes, cancellationToken);
+    }
+
+    // Git is stopped at a file over the limit. The paths after it still need their diff.
+    private async Task<IReadOnlyList<DiffFile>> ReadEveryFileAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        DiffWhitespace whitespace,
+        int? maxFileBytes,
+        CancellationToken cancellationToken,
+        int? normalExitCode = null)
+    {
+        var files = new List<DiffFile>();
+        var rest = arguments.ToList();
+        var firstPath = rest.IndexOf("--") + 1;
+        while (true)
+        {
+            var read = await ReadFilesAsync(repoPath, rest, whitespace, maxFileBytes, cancellationToken, normalExitCode)
+                .ConfigureAwait(false);
+            files.AddRange(read);
+            if (firstPath == 0 || read is not [.., { IsTooLarge: true }])
+            {
+                return files;
+            }
+
+            var seen = read.SelectMany(file => new[] { file.OldPath, file.NewPath }).ToHashSet(StringComparer.Ordinal);
+            var left = rest.Skip(firstPath).Where(path => !seen.Contains(path)).ToList();
+            // With no path left, git would compare every file.
+            if (left.Count == 0 || left.Count == rest.Count - firstPath)
+            {
+                return files;
+            }
+
+            rest = [.. rest.Take(firstPath), .. left];
+        }
+    }
+
     /// <summary>Compares two files on disk. It runs no diff program of the repository.</summary>
     public async Task<IReadOnlyList<DiffFile>> ReadFileDiffAsync(
         string repoPath,
@@ -167,7 +230,7 @@ public sealed class DiffParser
 
         async Task<IReadOnlyList<DiffFile>> AddOldTextAsync(IReadOnlyList<DiffFile> visible) =>
             NeedsOldText(visible, whitespace)
-                ? WithOldText(visible, await ReadFilesAsync(
+                ? WithOldText(visible, await ReadEveryFileAsync(
                     repoPath, WithoutIgnoreAll(arguments), DiffWhitespace.Exact, maxFileBytes, cancellationToken, normalExitCode).ConfigureAwait(false))
                 : visible;
     }

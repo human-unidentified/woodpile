@@ -150,6 +150,9 @@ public partial class RepoTabViewModel
             var images = new List<ImageComparison>();
             var totalLines = 0;
             var notShown = 0;
+            var batch = await WorkingDiffBatch.ReadAsync(
+                Session, [.. changes.Take(MultiFileMaxFiles)], loading, _diffWhitespace, LargeChangesDiff.Limit, token);
+            token.ThrowIfCancellationRequested();
             for (var i = 0; i < changes.Count; i++)
             {
                 if (i >= MultiFileMaxFiles || totalLines >= MultiFileMaxLines)
@@ -186,7 +189,7 @@ public partial class RepoTabViewModel
 
                 sources.Add(null);
                 var fileLines = await loading.ReadLinesAsync(
-                    change, sources, () => BuildWorkingFileDiffLinesAsync(change, sources, token), token);
+                    change, sources, () => BuildWorkingFileDiffLinesAsync(change, batch, sources, token), token);
                 if (token.IsCancellationRequested)
                 {
                     return;
@@ -464,6 +467,7 @@ public partial class RepoTabViewModel
     /// <param name="sources">Its last entry gets the colors source of this file.</param>
     private async Task<List<DiffLine>> BuildWorkingFileDiffLinesAsync(
         FileChangeItem change,
+        WorkingDiffBatch? batch,
         List<SyntaxFileSource?> sources,
         CancellationToken token)
     {
@@ -522,7 +526,7 @@ public partial class RepoTabViewModel
             }
 
             var submoduleOps = new SubmoduleOps(Session.Runner);
-            if (await submoduleOps.IsSubmoduleAsync(RepoPath, change.Path, token))
+            if (batch?.IsSubmodule(change) ?? await submoduleOps.IsSubmoduleAsync(RepoPath, change.Path, token))
             {
                 var submoduleChange = await submoduleOps.ReadChangeAsync(RepoPath, change.Path, change.IsStaged, token);
                 token.ThrowIfCancellationRequested();
@@ -535,7 +539,7 @@ public partial class RepoTabViewModel
                 return lines;
             }
 
-            var (files, hidden) = await ReadWorkingFileAsync(change, token);
+            var (files, hidden) = batch?.Find(change) ?? await ReadWorkingFileAsync(change, token);
             token.ThrowIfCancellationRequested();
             var diffFile = DiffChoice.ForPath(files, change.Path);
             if (diffFile is null)

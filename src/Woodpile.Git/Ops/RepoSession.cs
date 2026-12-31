@@ -186,6 +186,16 @@ public sealed class RepoSession
         CancellationToken cancellationToken = default) =>
         _diffParser.ReadWorkingDiffAsync(RepoPath, path, staged, oldPath, whitespace, maxFileBytes, cancellationToken);
 
+    /// <inheritdoc cref="DiffParser.ReadWorkingDiffOfManyAsync"/>
+    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffOfManyAsync(
+        IReadOnlyList<string> paths,
+        bool staged,
+        bool renames,
+        DiffWhitespace whitespace,
+        int? maxFileBytes,
+        CancellationToken cancellationToken = default) =>
+        _diffParser.ReadWorkingDiffOfManyAsync(RepoPath, paths, staged, renames, whitespace, maxFileBytes, cancellationToken);
+
     public Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(string sha, CancellationToken cancellationToken = default) =>
         _diffParser.ReadCommitFileChangesAsync(RepoPath, sha, cancellationToken);
 

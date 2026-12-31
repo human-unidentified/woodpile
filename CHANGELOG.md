@@ -14,6 +14,7 @@
 - In Contents, Home and End go to the start and end of the line; Ctrl+Home and Ctrl+End go to the start and end of the file.
 
 ### Fixed
+- The diff of a selection of many files in Changes shows much faster: it uses a few git calls, not two for each file.
 - With whitespace changes hidden, the left half of a side-by-side diff shows the old text in context lines.
 - The Worktrees, Stash and Submodules sections of the sidebar open and refresh fast with many entries: they build only the rows near the view.
 - History keeps your place when you scroll during the first load. It no longer jumps to HEAD at the end of the load.
