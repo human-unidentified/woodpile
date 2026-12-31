@@ -136,9 +136,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanStageAll => CanRunCommands && ActiveTab?.HasUnstagedChanges == true;
 
-    public bool CanDiscard => ActiveTab is { Progress.IsVisible: false, HasChanges: true };
+    public bool CanDiscard => ActiveTab is { Progress.IsVisible: false, HasChanges: true } tab && !IsDiscardAllBlocked(tab);
 
-    public string DiscardToolTip => ActiveTab?.HasChanges == true ? "Discard changes" : "Nothing to discard";
+    public string DiscardToolTip =>
+        ActiveTab is not { HasChanges: true } tab ? "Nothing to discard"
+        : IsDiscardAllBlocked(tab) ? DisabledActionRules.DiscardAllWithoutCommitsReason
+        : "Discard changes";
+
+    // Without a selection the button discards all, and git needs a commit for that.
+    private static bool IsDiscardAllBlocked(RepoTabViewModel tab) =>
+        tab.HasNoCommits && !(tab.IsChangesView && tab.HasSelectedChange);
 
     public bool IsProgressVisible => ActiveTab?.Progress.IsVisible == true;
 
@@ -1573,6 +1580,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(RepoTabViewModel.HasNoCommits)
+            or nameof(RepoTabViewModel.SelectedChange)
+            or nameof(RepoTabViewModel.IsChangesView))
+        {
+            OnPropertyChanged(nameof(CanDiscard));
+            OnPropertyChanged(nameof(DiscardToolTip));
+        }
+
         if (e.PropertyName == nameof(RepoTabViewModel.HasUnstagedChanges))
         {
             OnPropertyChanged(nameof(CanStageAll));

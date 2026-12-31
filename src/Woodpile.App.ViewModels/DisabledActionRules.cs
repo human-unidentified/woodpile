@@ -52,6 +52,9 @@ public static class DisabledActionRules
     public static string? AmendBlockedReason(bool hasNoCommits) =>
         hasNoCommits ? "The repository has no commits yet." : null;
 
+    public const string DiscardAllWithoutCommitsReason =
+        "The repository has no commits yet. Select files in the Changes view to discard them.";
+
     public const string FixupRootCommitHint = "The first commit has no previous commit to squash into.";
 
     public const string WorktreeTabBusyHint = "An operation is running in this worktree tab";
