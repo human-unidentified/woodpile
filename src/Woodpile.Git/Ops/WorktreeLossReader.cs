@@ -53,7 +53,7 @@ public sealed class WorktreeLossReader
                 path,
                 commits,
                 await CountAsync(folder, ["--walk-reflogs", "refs/stash"], cancellationToken).ConfigureAwait(false) ?? 0)
-                { GitDirectory = Path.GetFullPath(folder) }));
+            { GitDirectory = Path.GetFullPath(folder) }));
         }
 
         return submodules.Select(submodule => submodule.Submodule).OrderBy(submodule => submodule.Path, StringComparer.Ordinal).ToList();

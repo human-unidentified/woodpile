@@ -43,8 +43,8 @@ public sealed class DiffParser
             "--encoding=UTF-8",
             "--format=",
             "--patch",
-            ..DiffArgs.Patch,
-            ..DiffArgs.Whitespace(whitespace),
+            .. DiffArgs.Patch,
+            .. DiffArgs.Whitespace(whitespace),
             "--diff-merges=first-parent",
             "-M",
             sha,
@@ -71,8 +71,8 @@ public sealed class DiffParser
             "--encoding=UTF-8",
             "--format=",
             "--patch",
-            ..DiffArgs.Patch,
-            ..DiffArgs.Whitespace(whitespace),
+            .. DiffArgs.Patch,
+            .. DiffArgs.Whitespace(whitespace),
             "--diff-merges=first-parent",
             "-M",
             sha,
@@ -103,8 +103,8 @@ public sealed class DiffParser
         List<string> arguments =
         [
             "diff",
-            ..DiffArgs.Patch,
-            ..DiffArgs.Whitespace(whitespace),
+            .. DiffArgs.Patch,
+            .. DiffArgs.Whitespace(whitespace),
             "-M",
         ];
 
@@ -125,7 +125,7 @@ public sealed class DiffParser
         int? maxFileBytes = null,
         CancellationToken cancellationToken = default)
     {
-        string[] arguments = ["diff", "--no-index", "--no-ext-diff", "--no-textconv", ..DiffArgs.Patch, "--", oldPath, newPath];
+        string[] arguments = ["diff", "--no-index", "--no-ext-diff", "--no-textconv", .. DiffArgs.Patch, "--", oldPath, newPath];
         // 1 means that the files differ.
         return await ReadFilesAsync(repoPath, arguments, DiffWhitespace.Exact, maxFileBytes, cancellationToken, normalExitCode: 1)
             .ConfigureAwait(false);
@@ -222,8 +222,8 @@ public sealed class DiffParser
         List<string> arguments =
         [
             "diff",
-            ..DiffArgs.Patch,
-            ..DiffArgs.Whitespace(whitespace),
+            .. DiffArgs.Patch,
+            .. DiffArgs.Whitespace(whitespace),
             "-M",
             fromSha,
             toSha,
@@ -248,8 +248,8 @@ public sealed class DiffParser
         List<string> arguments =
         [
             "diff",
-            ..DiffArgs.Patch,
-            ..DiffArgs.Whitespace(whitespace),
+            .. DiffArgs.Patch,
+            .. DiffArgs.Whitespace(whitespace),
             detectRenames ? "-M" : "--no-renames",
             fromSha,
             toSha,
@@ -308,8 +308,8 @@ public sealed class DiffParser
         List<string> arguments =
         [
             "diff",
-            ..DiffArgs.Patch,
-            ..DiffArgs.Whitespace(whitespace),
+            .. DiffArgs.Patch,
+            .. DiffArgs.Whitespace(whitespace),
             $"{fromSha}:{oldPath}",
             $"{toSha}:{newPath}",
             "--",

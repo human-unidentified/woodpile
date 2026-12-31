@@ -141,7 +141,7 @@ internal sealed class RepoBrowserWindows
                     () => _optimizeAsync(tab),
                     dialogs,
                     text => viewModel?.SetFileActionStatus(text)) with
-                    { SupportsLastModified = GitVersionRequirement.SupportsLastModified(tab.Session.Runner.Version) },
+                { SupportsLastModified = GitVersionRequirement.SupportsLastModified(tab.Session.Runner.Version) },
                 openRequest: next => Open(tab, next),
                 activateExistingVersioned: (target, version) =>
                 {

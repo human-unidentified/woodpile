@@ -352,7 +352,7 @@ public sealed class LineActionsGitTests
     }
 
     private static string[] TopAndValuePicks() =>
-        [..Enumerable.Range(1, 10).Select(i => $"+top {i}"), "-ORIG", "+CHG"];
+        [.. Enumerable.Range(1, 10).Select(i => $"+top {i}"), "-ORIG", "+CHG"];
 
     // Two blocks of seven lines. The second block always has the value CHG and is never changed.
     private static string RepeatedBlockText(int topLines, string firstValue)

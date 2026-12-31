@@ -76,7 +76,8 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
         _ui.HeldInvoke!();
         await older.WaitAsync(Limit);
 
-        Assert.Equal("newer", tab.CommitMessage);    });
+        Assert.Equal("newer", tab.CommitMessage);
+    });
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {

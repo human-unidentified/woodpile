@@ -22,7 +22,8 @@ internal sealed class FakeDialogs : IDialogs
         {
             whileOpen();
             return Task.CompletedTask;
-        }));
+        }
+    ));
 
     /// <summary>Answers after async work that happens while the dialog is open.</summary>
     public void AnswerAsync(object? answer, Func<Task> whileOpen) => _answers.Enqueue((answer, whileOpen));
