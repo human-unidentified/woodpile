@@ -128,6 +128,27 @@ public sealed class RefBackupTests
     }
 
     [Fact]
+    public async Task DropStash_WhenAStashArrivesBeforeTheDrop_PutsItBack()
+    {
+        using var repo = new TempRepo();
+        var stashes = new StashOps(repo.Runner);
+        await CreateStashAsync(repo, stashes, "work in progress");
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        repo.WriteFile("file.txt", "external\n");
+        var external = repo.Run("stash", "create").StandardOutput.Trim();
+        // "git stash store" takes no index lock.
+        stashes.AfterVerifyBeforeDropForTests = () => repo.Run("stash", "store", "-m", "external", external);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha));
+
+        var left = await stashes.ListAsync(repo.RepoPath);
+        Assert.Equal([external, entry.Sha], left.Select(stash => stash.Sha));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(external, backup.Sha);
+    }
+
+    [Fact]
     public async Task DropStash_WithoutEntry_FailsWithoutDeleting()
     {
         using var repo = new TempRepo();

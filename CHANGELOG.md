@@ -14,6 +14,7 @@
 ### Fixed
 - The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.
 - Blame is off for a submodule in Changes, commit details and file history, where git cannot annotate it.
+- Stash drop puts an entry back when another tool added a stash just before the drop and git removed that one.
 
 ## [0.6.0] - 2026-12-31
 
