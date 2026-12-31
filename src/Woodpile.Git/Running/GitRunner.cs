@@ -32,6 +32,10 @@ public sealed class GitRunner
     // For the window tests: git starts only after this task, so a test can change the window during a read.
     internal Task StartGate { get; set; } = Task.CompletedTask;
 
+    // For the tests: a finished call returns only after this task. A command log that blocks instead holds the
+    // calling thread when git ended before the first await, and that can be the UI thread.
+    internal Func<IReadOnlyList<string>, Task>? EndGate { get; set; }
+
     // For the tests: replaces the time limits of the safety checks. On a busy machine a check stops at the real
     // limit and refuses the operation, or leaves files unchecked.
     internal TimeSpan? CheckLimit { get; init; }
@@ -70,6 +74,7 @@ public sealed class GitRunner
         }
 
         Complete(repoPath, fullArguments, result, options, options.ThrowOnError);
+        await WaitAtEndGateAsync(fullArguments).ConfigureAwait(false);
 
         return new GitResult(result.StandardOutput, result.StandardError, result.ExitCode);
     }
@@ -187,6 +192,7 @@ public sealed class GitRunner
         }
 
         CompletePatch(repoPath, fullArguments, result, normalExitCode);
+        await WaitAtEndGateAsync(fullArguments).ConfigureAwait(false);
         return new PatchRead(destination.ToArray(), EndsInLargeFile: false);
     }
 
@@ -238,6 +244,8 @@ public sealed class GitRunner
             yield return item;
         }
     }
+
+    private Task WaitAtEndGateAsync(IReadOnlyList<string> arguments) => EndGate?.Invoke(arguments) ?? Task.CompletedTask;
 
     private void Complete(
         string repoPath,

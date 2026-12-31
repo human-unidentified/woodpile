@@ -24,7 +24,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
 
     public void Dispose()
     {
-        _git.Gate.Set();
+        _git.Open();
         _tab?.Dispose();
         _repo.Dispose();
     }
@@ -302,14 +302,14 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await SelectAsync("a.txt");
         _git.Clear();
         File.SetLastWriteTimeUtc(Full("a.txt"), DateTime.UtcNow.AddMinutes(-5));
-        _git.Gate.Reset();
+        _git.Close();
 
         for (var i = 0; i < 5; i++)
         {
             await _tab!.RefreshStatusAsync();
         }
 
-        _git.Gate.Set();
+        _git.Open();
         await _ui.WaitForObservedAsync();
 
         // The second run finds the state that the first one accepted.
@@ -323,14 +323,14 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await SelectAsync("a.txt");
         _git.Clear();
         File.SetLastWriteTimeUtc(Full("a.txt"), DateTime.UtcNow.AddMinutes(-5));
-        _git.Gate.Reset();
+        _git.Close();
         await _tab!.RefreshStatusAsync();
         // Git read the old text, and the run did not end yet.
         await WaitUntilAsync(() => _git.Reads.Count == 1);
 
         Write("a.txt", "edited\n");
         await _tab.RefreshStatusAsync();
-        _git.Gate.Set();
+        _git.Open();
         await _ui.WaitForObservedAsync();
 
         Assert.Contains("edited", Texts);
@@ -452,7 +452,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await SelectAsync("a.txt");
         _git.Clear();
         Write("a.txt", "edited\n");
-        _git.Gate.Reset();
+        _git.Close();
         await _tab!.RefreshStatusAsync();
         await _tab.RefreshStatusAsync();
 
@@ -465,7 +465,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
             _tab.SelectChangeRows(false, [], added: null);
         }
 
-        _git.Gate.Set();
+        _git.Open();
         await _ui.WaitForObservedAsync();
 
         Assert.True(_git.Reads.Count <= 1);
@@ -522,7 +522,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
     private async Task SelectAsync(string[] paths, bool isStaged = false, TempRepo? repo = null)
     {
         repo ??= _repo;
-        _tab = await TestTab.OpenAsync(repo, _ui, runner: new GitRunner(repo.Runner.ExecutablePath, _git));
+        _tab = await TestTab.OpenAsync(repo, _ui, runner: new GitRunner(repo.Runner.ExecutablePath, _git) { EndGate = _git.WaitAsync });
         await _tab.RefreshStatusAsync();
         // As the list does: a status refresh keeps the selection of the rows.
         var rows = (isStaged ? _tab.StagedRows : _tab.UnstagedRows)!.OfType<ChangeFileRow>()
@@ -541,12 +541,18 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await _ui.WaitForObservedAsync();
     }
 
-    // The git processes that read files. A closed gate keeps them from ending.
+    // The git processes that read files. A closed gate keeps their calls from returning.
     private sealed class GitCalls : ICommandLog
     {
         private readonly List<string> _reads = [];
 
-        public ManualResetEventSlim Gate { get; } = new(initialState: true);
+        private TaskCompletionSource? _gate;
+
+        public void Close() => _gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Open() => _gate?.TrySetResult();
+
+        public Task WaitAsync(IReadOnlyList<string> arguments) => IsRead(arguments) ? _gate?.Task ?? Task.CompletedTask : Task.CompletedTask;
 
         public IReadOnlyList<string> Reads
         {
@@ -569,7 +575,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
 
         public void Log(CommandLogEntry entry)
         {
-            if (!entry.Arguments.Any(argument => argument is "diff" or "ls-files" or "cat-file" or "log"))
+            if (!IsRead(entry.Arguments))
             {
                 return;
             }
@@ -578,8 +584,9 @@ public sealed class ChangesRefreshGitTests : IDisposable
             {
                 _reads.Add(string.Join(' ', entry.Arguments));
             }
-
-            Gate.Wait(TimeSpan.FromSeconds(30));
         }
+
+        private static bool IsRead(IReadOnlyList<string> arguments) =>
+            arguments.Any(argument => argument is "diff" or "ls-files" or "cat-file" or "log");
     }
 }
