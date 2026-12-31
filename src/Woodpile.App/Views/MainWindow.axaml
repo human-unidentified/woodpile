@@ -1160,8 +1160,8 @@
                                                 IsVisible="{Binding SidebarWorktreesExpanded}"
                                                 Margin="{StaticResource WpListBlock}"
                                                 Spacing="{StaticResource Space2}">
-                                    <ItemsControl ItemsSource="{Binding ActiveTab.WorktreeList.Worktrees}">
-                                        <ItemsControl.ItemTemplate>
+                                    <controls:VirtualRowsControl x:Name="WorktreesList" ItemsSource="{Binding ActiveTab.WorktreeList.Worktrees}">
+                                        <controls:VirtualRowsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:WorktreeItem">
                                                 <Button Classes="it caption"
                                                         Click="OnWorktreeClick"
@@ -1238,8 +1238,8 @@
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </controls:VirtualRowsControl.ItemTemplate>
+                                    </controls:VirtualRowsControl>
                                     <Button x:Name="NewWorktreeButton"
                                             Classes="it caption"
                                             Click="OnCreateWorktreeClick"
@@ -1318,10 +1318,11 @@
                                                                 IsExpanded="{Binding SidebarStashExpanded}"
                                                                 Click="OnSidebarSectionClick"
                                                                 Tag="Stash" />
-                                    <ItemsControl Grid.Row="9"
-                                                  IsVisible="{Binding SidebarStashExpanded}"
-                                                  ItemsSource="{Binding ActiveTab.Stashes}">
-                                        <ItemsControl.ItemTemplate>
+                                    <controls:VirtualRowsControl x:Name="StashList"
+                                                                 Grid.Row="9"
+                                                                 IsVisible="{Binding SidebarStashExpanded}"
+                                                                 ItemsSource="{Binding ActiveTab.Stashes}">
+                                        <controls:VirtualRowsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:StashItem">
                                                 <Button Classes="it caption nested"
                                                         Click="OnStashEntryClick"
@@ -1340,8 +1341,8 @@
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </controls:VirtualRowsControl.ItemTemplate>
+                                    </controls:VirtualRowsControl>
 
                                     <views:SidebarSectionHeader Grid.Row="10"
                                                                 Title="SUBMODULES"
@@ -1349,10 +1350,11 @@
                                                                 IsExpanded="{Binding SidebarSubmodulesExpanded}"
                                                                 Click="OnSidebarSectionClick"
                                                                 Tag="Submodules" />
-                                    <ItemsControl Grid.Row="11"
-                                                  IsVisible="{Binding SidebarSubmodulesExpanded}"
-                                                  ItemsSource="{Binding ActiveTab.WorktreeList.Submodules}">
-                                        <ItemsControl.ItemTemplate>
+                                    <controls:VirtualRowsControl x:Name="SubmodulesList"
+                                                                 Grid.Row="11"
+                                                                 IsVisible="{Binding SidebarSubmodulesExpanded}"
+                                                                 ItemsSource="{Binding ActiveTab.WorktreeList.Submodules}">
+                                        <controls:VirtualRowsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:SubmoduleItem">
                                                 <Button Classes="it caption nested"
                                                         DoubleTapped="OnSubmoduleDoubleTapped"
@@ -1380,8 +1382,8 @@
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </controls:VirtualRowsControl.ItemTemplate>
+                                    </controls:VirtualRowsControl>
                                 </Grid>
                             </ScrollViewer>
                         </Grid>
