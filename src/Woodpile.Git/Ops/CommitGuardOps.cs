@@ -92,6 +92,12 @@ public sealed class CommitGuardOps(GitRunner runner)
         var left = files.Count;
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeLimit);
+        if (TimeLimit == TimeSpan.Zero)
+        {
+            // CancelAfter cancels from a timer, so a fast check could still finish.
+            await budget.CancelAsync().ConfigureAwait(false);
+        }
+
         try
         {
             var blobs = new BlobReader(runner);
