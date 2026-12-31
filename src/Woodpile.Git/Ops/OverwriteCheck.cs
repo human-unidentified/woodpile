@@ -144,8 +144,16 @@ internal sealed class OverwriteCheck
     }
 
     /// <summary>For a rebase in place that starts before <paramref name="sha"/>.</summary>
-    public Task ForHistoryEditAsync(string repoPath, string sha, bool isRoot, CancellationToken cancellationToken) =>
-        ThrowIfReplayLosesAsync(repoPath, isRoot ? null : $"{sha}^", [isRoot ? "HEAD" : $"{sha}^..HEAD"], autostash: true, cancellationToken);
+    public async Task ForHistoryEditAsync(string repoPath, string sha, bool isRoot, CancellationToken cancellationToken)
+    {
+        // "diff-tree --stdin" needs the full id. It reads "<sha>^" as <sha>, without an error.
+        var onto = isRoot
+            ? null
+            : (await _runner.RunAsync(
+                repoPath, ["rev-parse", "--verify", $"{sha}^"], new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false))
+                .StandardOutput.Trim();
+        await ThrowIfReplayLosesAsync(repoPath, onto, [isRoot ? "HEAD" : $"{onto}..HEAD"], autostash: true, cancellationToken).ConfigureAwait(false);
+    }
 
     public Task ForCherryPickAsync(string repoPath, string sha, CancellationToken cancellationToken) =>
         ForCommitAsync(repoPath, sha, [], cancellationToken);
@@ -1606,8 +1614,8 @@ internal sealed class OverwriteCheck
         var names = new List<(string Commit, string Folder)>();
         foreach (var item in folders.Distinct())
         {
-            // "cat-file" reads one name per line.
-            if (!item.Folder.Contains('\n'))
+            // "cat-file" reads one name per line and drops a CR at its end.
+            if (item.Folder.IndexOfAny(['\r', '\n']) < 0)
             {
                 names.Add(item);
             }
