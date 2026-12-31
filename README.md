@@ -31,7 +31,7 @@ One settings folder has one Woodpile window. Start Woodpile again and the open w
 |---|---|
 | **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, filter by authors and author-date ranges, compare two commits, file history |
 | **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index; `Ctrl+F` searches the focused diff, the blame file or history |
-| **Changes** | Files as a tree or a flat list; stage and unstage by folder, file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
+| **Changes** | Files as a tree or a flat list; stage and unstage by folder, file, hunk or line; discard; commit and amend, with a warning before a commit of secrets, keys or large files; stash; submodule changes; select several files for a combined diff |
 | **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look (**Settings → Appearance**); compact line height; marks on changed words; options to hide line ending or whitespace changes; arrows to the next and previous change; search with highlighted matches (`Ctrl+F`, `F3` / `Shift+F3`) |
 | **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; compare a local or remote branch with `HEAD` (`Compare with HEAD`); `Create pull request` link |
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |

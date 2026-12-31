@@ -163,6 +163,7 @@ public sealed class SettingsStore
 
         foreach (var repository in settings.Repositories.Values.OfType<Settings.RepositorySettings>())
         {
+            repository.AllowedGuardFingerprints ??= [];
             repository.SidebarFolders ??= new();
             repository.SidebarFolders.Expanded ??= [];
             repository.SidebarFolders.Collapsed ??= [];

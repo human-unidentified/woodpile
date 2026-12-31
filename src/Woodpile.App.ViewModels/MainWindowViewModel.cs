@@ -450,7 +450,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Closing = new CloseFlow(this, Operations, dialogs, ui);
         Fetch = new FetchFlow(this, Operations, dialogs);
         Push = new PushFlow(this, Operations, dialogs);
-        Commits = new CommitFlow(this, Operations, Push);
+        Commits = new CommitFlow(this, Operations, Push, dialogs);
         Pull = new PullFlow(this, Operations, dialogs);
         Conflicts = new ConflictFlow(this, Operations, dialogs, LogCritical);
         Merge = new MergeFlow(this, Operations, dialogs);
@@ -1141,6 +1141,12 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             SaveSettings();
         }
+    }
+
+    public void AllowGuardFingerprint(string repoPath, string fingerprint)
+    {
+        GetOrCreateRepositorySettings(repoPath).AllowGuardFingerprint(fingerprint);
+        SaveSettings();
     }
 
     private Settings.RepositorySettings GetOrCreateRepositorySettings(string repoPath)

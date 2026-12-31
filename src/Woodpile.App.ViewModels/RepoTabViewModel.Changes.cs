@@ -330,7 +330,8 @@ public partial class RepoTabViewModel
 
     internal event Action<string>? CommitSucceeded;
 
-    public Task<string?> CommitAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    /// <param name="mayCommit">Runs in the queue right before the commit. False leaves everything as it is.</param>
+    public Task<string?> CommitAsync(Action<string>? onOutput = null, Func<CancellationToken, Task<bool>>? mayCommit = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>
         {
             var message = CommitMessage;
@@ -340,6 +341,11 @@ public partial class RepoTabViewModel
             if (amend)
             {
                 await ThrowIfAmendChangedAsync(token);
+            }
+
+            if (mayCommit is not null && !await mayCommit(token))
+            {
+                return;
             }
 
             await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, noVerify, signOff, cancellationToken: token);

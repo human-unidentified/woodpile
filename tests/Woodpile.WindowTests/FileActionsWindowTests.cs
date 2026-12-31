@@ -630,6 +630,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) => throw new NotSupportedException();
 
+        public Task<CommitGuardDialogResult?> ShowCommitGuardAsync(CommitGuardDialogRequest request) => throw new NotSupportedException();
+
         public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) => throw new NotSupportedException();
 
         public Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request) => throw new NotSupportedException();

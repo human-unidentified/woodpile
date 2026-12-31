@@ -48,6 +48,30 @@ public sealed class BlobReader(GitRunner runner)
         return blobs;
     }
 
+    /// <returns>One entry for each id: the size of the blob, or null for a missing object or another kind.</returns>
+    public async Task<IReadOnlyList<long?>> ReadSizesAsync(
+        string repoPath,
+        IReadOnlyList<string> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var sizes = new long?[ids.Count];
+        await runner.RunDialogAsync(
+            repoPath,
+            ["cat-file", "--batch-check"],
+            async (input, output, token) =>
+            {
+                var git = new BatchDialog(input, output);
+                for (var i = 0; i < ids.Count; i++)
+                {
+                    var info = await git.AskAsync(ids[i], token).ConfigureAwait(false);
+                    sizes[i] = info.IsBlob ? info.Size : null;
+                }
+            },
+            Options,
+            cancellationToken).ConfigureAwait(false);
+        return sizes;
+    }
+
     // The object can be gone since git gave its size. Then no content follows the answer.
     internal static async Task<Blob> ReadBlobAsync(BatchDialog git, string question, CancellationToken cancellationToken)
     {
