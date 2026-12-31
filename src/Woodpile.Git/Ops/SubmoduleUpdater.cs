@@ -3,8 +3,8 @@ using Woodpile.Git.Running;
 namespace Woodpile.Git.Ops;
 
 /// <summary>
-/// Does the work of "git submodule update --recursive", but looks first for files outside git that the update would
-/// overwrite. The caller checks before for commits that no ref has.
+/// Does the work of "git submodule update --recursive", but checks each submodule right before its move, so the move
+/// loses no commit and no file outside git.
 /// </summary>
 internal sealed class SubmoduleUpdater
 {
@@ -15,111 +15,101 @@ internal sealed class SubmoduleUpdater
         _runner = runner;
     }
 
-    /// <returns>Why a submodule did not move, or null.</returns>
+    /// <returns>Why some submodules did not move, or null.</returns>
     public async Task<string?> UpdateAsync(string repoPath, CancellationToken cancellationToken)
     {
-        var submodules = new SubmoduleOps(_runner);
-        // With "submodule.<name>.update=merge" a submodule can end on another commit than the parent wants.
-        var done = new HashSet<string>(StringComparer.Ordinal);
-        while (true)
-        {
-            var moves = new List<Move>();
-            if (await PlanAsync(repoPath, "HEAD", "", parentMoves: false, done, moves, cancellationToken).ConfigureAwait(false) is { } problem)
-            {
-                return problem;
-            }
-
-            if (moves.Count == 0)
-            {
-                return null;
-            }
-
-            // A parent comes before its nested submodules.
-            foreach (var move in moves)
-            {
-                await submodules.UpdateOneAsync(move.Parent, move.Path, cancellationToken).ConfigureAwait(false);
-                if (await ReadHeadAsync(move.Folder, cancellationToken).ConfigureAwait(false) == move.Head)
-                {
-                    return $"git did not update {move.ShownPath}";
-                }
-
-                done.Add(move.Folder);
-            }
-
-            // The next round finds the nested submodules that came with a new commit of their parent.
-        }
+        var problems = new List<string>();
+        await UpdateChildrenAsync(repoPath, "", problems, cancellationToken).ConfigureAwait(false);
+        return problems.Count == 0 ? null : string.Join("; ", problems);
     }
 
-    /// <summary>Finds the submodules, also nested ones, that are not on the commit that their parent wants.</summary>
-    /// <param name="parentCommit">The commit that the parent has after its own move.</param>
-    /// <returns>Why the submodules must not move, or null.</returns>
-    private async Task<string?> PlanAsync(
-        string parent,
-        string parentCommit,
-        string prefix,
-        bool parentMoves,
-        HashSet<string> done,
-        List<Move> moves,
-        CancellationToken cancellationToken)
+    /// <param name="parent">A repository that is already on its final commit.</param>
+    private async Task UpdateChildrenAsync(string parent, string prefix, List<string> problems, CancellationToken cancellationToken)
     {
-        var tree = await ReadAsync(parent, ["ls-tree", "-r", "-z", parentCommit], cancellationToken).ConfigureAwait(false);
-        HashSet<string>? active = null;
+        var tree = await ReadAsync(parent, ["ls-tree", "-r", "-z", "HEAD"], cancellationToken).ConfigureAwait(false);
         // "160000 commit sha<tab>path"
-        foreach (var entry in tree.StandardOutput.Split('\0').Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal)))
+        var links = tree.StandardOutput.Split('\0').Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal)).ToList();
+        if (links.Count == 0)
         {
-            var tab = entry.IndexOf('\t');
-            var target = entry[..tab].Split(' ')[2];
-            var path = entry[(tab + 1)..];
-            var folder = Path.GetFullPath(path, parent);
-            var shownPath = prefix + path;
-            var head = await ReadHeadAsync(folder, cancellationToken).ConfigureAwait(false);
-            if (head is null)
+            return;
+        }
+
+        var names = await ReadUpdatedNamesAsync(parent, cancellationToken).ConfigureAwait(false);
+        foreach (var link in links)
+        {
+            var tab = link.IndexOf('\t');
+            var path = link[(tab + 1)..];
+            if (!names.TryGetValue(path, out var name))
             {
-                // The index and ".gitmodules" of a parent that moves are still old.
-                if (parentMoves)
-                {
-                    continue;
-                }
-
-                active ??= await ReadActivePathsAsync(parent, cancellationToken).ConfigureAwait(false);
-                if (!active.Contains(path))
-                {
-                    continue;
-                }
-
-                // git checks out a new submodule with "--force".
-                if (File.Exists(folder) || (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()))
-                {
-                    return $"files in {shownPath} are in the way";
-                }
-
-                moves.Add(new Move(parent, path, folder, shownPath, Head: null));
                 continue;
             }
 
-            var isMove = head != target && !done.Contains(folder);
-            if (isMove)
+            try
             {
-                if (!await FetchCommitAsync(folder, target, cancellationToken).ConfigureAwait(false))
+                var target = link[..tab].Split(' ')[2];
+                if (await MoveAsync(parent, path, name, target, prefix + path, cancellationToken).ConfigureAwait(false) is { } problem)
                 {
-                    return $"the remote of {shownPath} does not have commit {target[..7]}";
+                    problems.Add(problem);
                 }
-
-                if (await UpdateAllOps.ReadCollisionAsync(_runner, folder, target, shownPath + "/", cancellationToken).ConfigureAwait(false) is { } collision)
+                else
                 {
-                    return collision;
+                    await UpdateChildrenAsync(Path.GetFullPath(path, parent), $"{prefix}{path}/", problems, cancellationToken).ConfigureAwait(false);
                 }
+            }
+            catch (Exception exception) when (exception is GitException or InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"{prefix}{path}: {UpdateAllOps.ReasonOf(exception)}");
+            }
+        }
+    }
 
-                moves.Add(new Move(parent, path, folder, shownPath, head));
+    /// <summary>The only place that moves a submodule.</summary>
+    /// <param name="shownPath">The path from the repository of the user.</param>
+    /// <returns>Why the submodule did not move, or null.</returns>
+    private async Task<string?> MoveAsync(
+        string parent,
+        string path,
+        string name,
+        string target,
+        string shownPath,
+        CancellationToken cancellationToken)
+    {
+        var folder = Path.GetFullPath(path, parent);
+        var head = await ReadHeadAsync(folder, cancellationToken).ConfigureAwait(false);
+        if (head == target)
+        {
+            return null;
+        }
+
+        if (await new SubmoduleLossReader(_runner).LosesHeadAsync(parent, path, name, target, cancellationToken).ConfigureAwait(false))
+        {
+            return $"{shownPath} is on a commit that no branch or tag has";
+        }
+
+        if (head is null)
+        {
+            // git checks out a new submodule with "--force".
+            if (File.Exists(folder) || (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()))
+            {
+                return $"files in {shownPath} are in the way";
+            }
+        }
+        else
+        {
+            if (!await FetchCommitAsync(folder, target, cancellationToken).ConfigureAwait(false))
+            {
+                return $"the remote of {shownPath} does not have commit {target[..7]}";
             }
 
-            if (await PlanAsync(folder, isMove ? target : "HEAD", shownPath + "/", isMove, done, moves, cancellationToken).ConfigureAwait(false) is { } nested)
+            if (await UpdateAllOps.ReadCollisionAsync(_runner, folder, target, shownPath + "/", cancellationToken).ConfigureAwait(false) is { } collision)
             {
-                return nested;
+                return collision;
             }
         }
 
-        return null;
+        await new SubmoduleOps(_runner).UpdateOneAsync(parent, path, cancellationToken).ConfigureAwait(false);
+        // With "submodule.<name>.update=merge" the new commit can be another one than the target.
+        return await ReadHeadAsync(folder, cancellationToken).ConfigureAwait(false) == head ? $"git did not update {shownPath}" : null;
     }
 
     /// <returns>Null when the submodule is not on disk.</returns>
@@ -128,8 +118,11 @@ internal sealed class SubmoduleUpdater
             ? (await ReadAsync(folder, ["rev-parse", "HEAD"], cancellationToken).ConfigureAwait(false)).StandardOutput.Trim()
             : null;
 
-    /// <summary>The submodules that "git submodule update" does not skip. See "Active submodules" in "git help submodules".</summary>
-    private async Task<HashSet<string>> ReadActivePathsAsync(string parent, CancellationToken cancellationToken)
+    /// <summary>
+    /// The names, by path, of the submodules that "git submodule update" does not skip: the active ones (see
+    /// "git help submodules") with no "update=none".
+    /// </summary>
+    private async Task<Dictionary<string, string>> ReadUpdatedNamesAsync(string parent, CancellationToken cancellationToken)
     {
         var names = await new SubmoduleLossReader(_runner).ReadNamesAsync(parent, cancellationToken).ConfigureAwait(false);
         var flags = await ReadConfigAsync(parent, ["--type=bool", "--get-regexp", @"^submodule\..*\.active$"], cancellationToken).ConfigureAwait(false);
@@ -148,7 +141,19 @@ internal sealed class SubmoduleUpdater
                     cancellationToken: cancellationToken).ConfigureAwait(false))
                 .StandardOutput.Split('\0').ToHashSet(StringComparer.Ordinal);
 
-        return names.Where(item => IsActive(item.Key, item.Value)).Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+        string[] readUpdates = ["--get-regexp", @"^submodule\..*\.update$"];
+        var updates = await ReadConfigAsync(parent, readUpdates, cancellationToken).ConfigureAwait(false);
+        var sharedUpdates = await ReadConfigAsync(parent, ["--blob", "HEAD:.gitmodules", .. readUpdates], cancellationToken).ConfigureAwait(false);
+
+        return names.Where(item => IsActive(item.Key, item.Value) && !IsOff(item.Value)).ToDictionary(StringComparer.Ordinal);
+
+        // The config of the user wins over ".gitmodules".
+        bool IsOff(string name)
+        {
+            var key = $"submodule.{name}.update\n";
+            return (updates.LastOrDefault(entry => entry.StartsWith(key, StringComparison.Ordinal))
+                ?? sharedUpdates.LastOrDefault(entry => entry.StartsWith(key, StringComparison.Ordinal))) == key + "none";
+        }
 
         bool IsActive(string path, string name)
         {
@@ -201,8 +206,4 @@ internal sealed class SubmoduleUpdater
             arguments,
             new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken);
-
-    /// <param name="ShownPath">The path from the repository of the user.</param>
-    /// <param name="Head">The commit before the move, or null when the submodule is not on disk.</param>
-    private sealed record Move(string Parent, string Path, string Folder, string ShownPath, string? Head);
 }

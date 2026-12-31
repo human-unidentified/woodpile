@@ -334,12 +334,6 @@ public sealed class UpdateAllOps
         BeforeSubmodulesForTests?.Invoke();
         try
         {
-            var lost = await new SubmoduleOps(_runner).ReadLostHeadsAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            if (lost.Count > 0)
-            {
-                return $"{lost[0].Path} is on a commit that no branch or tag has";
-            }
-
             return await new SubmoduleUpdater(_runner).UpdateAsync(repoPath, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -449,7 +443,7 @@ public sealed class UpdateAllOps
             new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken);
 
-    private static string ReasonOf(Exception exception)
+    internal static string ReasonOf(Exception exception)
     {
         var text = exception is GitException { StandardError.Length: > 0 } git ? git.StandardError : exception.Message;
         return string.Join(' ', text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));

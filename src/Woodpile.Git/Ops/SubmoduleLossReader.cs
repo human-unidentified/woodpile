@@ -82,10 +82,7 @@ public sealed class SubmoduleLossReader
         // Another commit of the parent can have another commit of the submodule.
         var moves = parentMoves || sha != recorded;
         var lost = new List<SubmoduleHead>();
-        if (moves
-            && isDetached
-            && await new WorktreeOps(_runner).IsOnNoRefAsync(place.Folder, sha, place.GitOptions, cancellationToken).ConfigureAwait(false)
-            && !await IsPublishedByParentAsync(_runner, parent.Folder, parent.GitOptions, path, sha, cancellationToken).ConfigureAwait(false))
+        if (moves && isDetached && await IsOnlyHereAsync(parent, path, place, sha, cancellationToken).ConfigureAwait(false))
         {
             lost.Add(new SubmoduleHead(path, sha));
         }
@@ -94,6 +91,20 @@ public sealed class SubmoduleLossReader
             .Select(nested => nested with { Path = $"{path}/{nested.Path}" }));
         return lost;
     }
+
+    /// <summary>True when a move of this one submodule to the target leaves its commit with no ref. Its folder can be gone.</summary>
+    internal async Task<bool> LosesHeadAsync(string repoPath, string path, string name, string target, CancellationToken cancellationToken)
+    {
+        var parent = new Place(repoPath, IsGitFolder: false);
+        return await FindHeadAsync(parent, path, name, cancellationToken).ConfigureAwait(false) is var (place, sha, isDetached)
+            && isDetached
+            && sha != target
+            && await IsOnlyHereAsync(parent, path, place, sha, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<bool> IsOnlyHereAsync(Place parent, string path, Place place, string sha, CancellationToken cancellationToken) =>
+        await new WorktreeOps(_runner).IsOnNoRefAsync(place.Folder, sha, place.GitOptions, cancellationToken).ConfigureAwait(false)
+        && !await IsPublishedByParentAsync(_runner, parent.Folder, parent.GitOptions, path, sha, cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc cref="ReadNamesAsync(Place, CancellationToken)"/>
     internal Task<IReadOnlyDictionary<string, string>> ReadNamesAsync(string repoPath, CancellationToken cancellationToken) =>

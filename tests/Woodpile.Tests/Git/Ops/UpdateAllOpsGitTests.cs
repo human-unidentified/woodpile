@@ -439,7 +439,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
     [InlineData(false, true)]
     [InlineData(false, false)]
     [InlineData(true, true)]
-    public async Task FileOutsideGitInASubmodule_KeepsTheSubmodules(bool nested, bool fetched)
+    public async Task FileOutsideGitInASubmodule_KeepsThatSubmodule(bool nested, bool fetched)
     {
         const string inner = "inner";
         const string path = SubmoduleTestHelpers.SubmodulePath;
@@ -464,14 +464,14 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(exclude)!);
         File.AppendAllText(exclude, "my.cfg\n");
         File.WriteAllText(PathOf($"{folder}/my.cfg"), "mine");
-        var heads = _repo.Run("submodule", "foreach", "--quiet", "--recursive", "git rev-parse HEAD").StandardOutput;
+        var head = _repo.Run("-C", folder, "rev-parse", "HEAD").StandardOutput;
 
         var result = Of("main", await UpdateAsync());
 
         Assert.Equal("mine", File.ReadAllText(PathOf($"{folder}/my.cfg")));
         Assert.Equal((BranchUpdateOutcome.Updated, true), (result.Outcome, result.NeedsAttention));
         Assert.Equal($"the update would overwrite {folder}/my.cfg, not in git", result.SubmoduleProblem);
-        Assert.Equal(heads, _repo.Run("submodule", "foreach", "--quiet", "--recursive", "git rev-parse HEAD").StandardOutput);
+        Assert.Equal(head, _repo.Run("-C", folder, "rev-parse", "HEAD").StandardOutput);
     }
 
     [Fact]
@@ -574,20 +574,86 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.True(File.Exists(PathOf($"{path}/inner/child.txt")));
     }
 
-    [Fact]
-    public async Task SubmoduleThatGitLeavesAlone_IsReported()
+    [Theory]
+    [InlineData("none", null)]
+    [InlineData("!true", "git did not update aaa")]
+    public async Task SubmoduleThatGitLeavesAlone_DoesNotStopTheNextOnes(string update, string? problem)
     {
-        const string path = SubmoduleTestHelpers.SubmodulePath;
         using var child = SubmoduleTestHelpers.CreateChild();
+        using var second = SubmoduleTestHelpers.CreateChild();
+        _other.Run("submodule", "--quiet", "add", second.RepoPath, "aaa");
         AddSubmodule(child);
-        _repo.Run("config", $"submodule.{path}.update", "none");
+        _repo.Run("config", "submodule.aaa.update", update);
+        foreach (var changed in new[] { child, second })
+        {
+            changed.WriteFile("new.txt", "new");
+            changed.Commit("Add new.txt");
+        }
+
+        _other.Run("-C", "aaa", "pull", "--quiet", "origin", "main");
+        PublishSubmodule();
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal(problem, result.SubmoduleProblem);
+        Assert.False(File.Exists(PathOf("aaa/new.txt")));
+        Assert.True(File.Exists(PathOf($"{SubmoduleTestHelpers.SubmodulePath}/new.txt")));
+    }
+
+    [Fact]
+    public async Task OptionalSubmoduleThatIsNotOnDisk_IsSkippedAsGitDoes()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        using var second = SubmoduleTestHelpers.CreateChild();
+        _other.Run("submodule", "--quiet", "add", second.RepoPath, "aaa");
+        _other.Run("config", "--file", ".gitmodules", "submodule.aaa.update", "none");
+        AddSubmodule(child);
+        _repo.Run("config", "submodule.active", ".");
         child.WriteFile("new.txt", "new");
         child.Commit("Add new.txt");
         PublishSubmodule();
 
         var result = Of("main", await UpdateAsync());
 
-        Assert.Equal($"git did not update {path}", result.SubmoduleProblem);
+        Assert.Null(result.SubmoduleProblem);
+        Assert.False(File.Exists(PathOf("aaa/child.txt")));
+        Assert.True(File.Exists(PathOf($"{SubmoduleTestHelpers.SubmodulePath}/new.txt")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CommitInANestedSubmoduleThatUpstreamAddsBack_IsNotLost(bool onDisk)
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        const string nested = $"{path}/inner";
+        using var child = SubmoduleTestHelpers.CreateChild();
+        using var grandchild = SubmoduleTestHelpers.CreateChild();
+        child.Run("submodule", "--quiet", "add", grandchild.RepoPath, "inner");
+        child.Commit("Add nested submodule");
+        AddSubmodule(child);
+        child.Run("rm", "--quiet", "inner");
+        child.Commit("Remove nested submodule");
+        PublishSubmodule();
+        await UpdateAsync();
+        _repo.Run("-C", nested, "checkout", "--quiet", "--detach");
+        _repo.Run("-C", nested, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "Only here");
+        var local = _repo.Run("-C", nested, "rev-parse", "HEAD").StandardOutput;
+        var gitFolder = _repo.Run("-C", nested, "rev-parse", "--absolute-git-dir").StandardOutput.Trim();
+        if (!onDisk)
+        {
+            TestDirectory.Delete(PathOf(nested));
+        }
+
+        child.Run("revert", "--no-edit", "HEAD");
+        PublishSubmodule();
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal(local, _repo.Run("--git-dir", gitFolder, "--work-tree", ".", "rev-parse", "HEAD").StandardOutput);
+        Assert.Equal($"{nested} is on a commit that no branch or tag has", result.SubmoduleProblem);
+        Assert.Empty(_repo.Run("-C", path, "diff", "--name-only", "HEAD", "--", ".gitmodules").StandardOutput);
+        Assert.Contains("inner", _repo.Run("-C", path, "ls-tree", "--name-only", "HEAD").StandardOutput);
     }
 
     [Fact]
