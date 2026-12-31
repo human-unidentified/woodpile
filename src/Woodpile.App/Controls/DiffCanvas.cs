@@ -65,7 +65,8 @@ internal sealed partial class DiffCanvas : Control
     private bool _showHunkButtons;
     private string? _hunkActionsBlockedReason;
     private string? _discardHunkBlockedReason;
-    private Rect _blockedToolTipRect;
+    private Rect _toolTipRect;
+    private bool _toolTipBelowStart;
     private DiffViewMode _mode = DiffViewMode.Inline;
     private ScrollViewer? _scrollViewer;
     private bool? _cachedDarkTheme;
@@ -104,19 +105,19 @@ internal sealed partial class DiffCanvas : Control
         PointerMoved += OnPointerMoved;
         PointerReleased += OnPointerReleased;
         PointerCaptureLost += (_, _) => _dragging = false;
-        PointerExited += (_, _) => CloseBlockedToolTip();
-        // The hunk buttons are drawn, not controls, so the tooltip opens at the drawn button by hand.
+        PointerExited += (_, _) => CloseDrawnToolTip();
+        // The hunk buttons and file names are drawn, not controls, so their tooltips open by hand.
         ToolTip.SetServiceEnabled(this, false);
         ToolTip.SetPlacement(this, PlacementMode.Custom);
         ToolTip.SetCustomPopupPlacementCallback(this, placement =>
         {
             // Avalonia reads this rectangle in window coordinates, not in the coordinates of this control.
             var origin = TopLevel.GetTopLevel(this) is { } topLevel
-                ? this.TranslatePoint(_blockedToolTipRect.Position, topLevel)
+                ? this.TranslatePoint(_toolTipRect.Position, topLevel)
                 : null;
-            placement.AnchorRectangle = new Rect(origin ?? _blockedToolTipRect.Position, _blockedToolTipRect.Size);
-            placement.Anchor = PopupAnchor.BottomRight;
-            placement.Gravity = PopupGravity.BottomLeft;
+            placement.AnchorRectangle = new Rect(origin ?? _toolTipRect.Position, _toolTipRect.Size);
+            placement.Anchor = _toolTipBelowStart ? PopupAnchor.BottomLeft : PopupAnchor.BottomRight;
+            placement.Gravity = _toolTipBelowStart ? PopupGravity.BottomRight : PopupGravity.BottomLeft;
             placement.Offset = new Point(0, 4);
         });
         Cursor = new Cursor(StandardCursorType.Ibeam);
@@ -159,6 +160,13 @@ internal sealed partial class DiffCanvas : Control
 
     public double RowHeightOf(int row) => _layout.HeightOf(row);
 
+    public Typeface BoldTypeface => _boldTypeface;
+
+    public double TextSize => _fontSize;
+
+    public IEnumerable<string> DrawnHeaderNames => _headerNames
+        .Select(entry => DiffFileHeader.Shown(DrawnText(entry.Key.Text), entry.Value.Cut));
+
     public int RowAt(double y) => _layout.RowAt(y);
 
     public (int Start, int Count)? CurrentChange => _changes.Current;
@@ -197,7 +205,7 @@ internal sealed partial class DiffCanvas : Control
         set
         {
             _hunks = value;
-            CloseBlockedToolTip();
+            CloseDrawnToolTip();
             InvalidateVisual();
         }
     }
@@ -207,7 +215,7 @@ internal sealed partial class DiffCanvas : Control
         set
         {
             _hunkActionsBlockedReason = value;
-            CloseBlockedToolTip();
+            CloseDrawnToolTip();
             InvalidateVisual();
         }
     }
@@ -217,7 +225,7 @@ internal sealed partial class DiffCanvas : Control
         set
         {
             _discardHunkBlockedReason = value;
-            CloseBlockedToolTip();
+            CloseDrawnToolTip();
             InvalidateVisual();
         }
     }
@@ -253,7 +261,7 @@ internal sealed partial class DiffCanvas : Control
                 _scrollViewer.Offset = default;
             }
 
-            CloseBlockedToolTip();
+            CloseDrawnToolTip();
             _rows = SideBySideBuilder.Build(value);
             _lineIndexes.Clear();
             _findRows.Clear();
@@ -343,7 +351,7 @@ internal sealed partial class DiffCanvas : Control
             BuildLayout();
             _changes.Reanchor(MaxScrollOffset, _layout);
             _hunkHitTargets.Clear();
-            CloseBlockedToolTip();
+            CloseDrawnToolTip();
             InvalidateMeasure();
             InvalidateVisual();
             ScheduleScrollAnchor();
@@ -355,9 +363,7 @@ internal sealed partial class DiffCanvas : Control
     {
         var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : Settings.UiSettings.DefaultDiffFontSize, 6.0, 48.0);
         _typeface = FontSafety.EnsureTypeface(typeface, FontSafety.DefaultDiffFamily);
-        _boldTypeface = FontSafety.EnsureTypeface(
-            new Typeface(_typeface.FontFamily, FontStyle.Normal, FontWeight.SemiBold),
-            FontSafety.DefaultDiffFamily);
+        _boldTypeface = DiffFileHeader.Bold(_typeface);
         _fontSize = size;
         _textHeight = new FormattedText(
             "Ag",
@@ -381,7 +387,7 @@ internal sealed partial class DiffCanvas : Control
         BuildLayout();
         ClearTextCaches();
         _hunkHitTargets.Clear();
-        CloseBlockedToolTip();
+        CloseDrawnToolTip();
         _changes.Forget();
         InvalidateMeasure();
         InvalidateVisual();
@@ -558,7 +564,7 @@ internal sealed partial class DiffCanvas : Control
             }
 
             ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
-            CloseBlockedToolTip();
+            CloseDrawnToolTip();
             InvalidateVisual();
         };
     }
@@ -793,6 +799,12 @@ internal sealed partial class DiffCanvas : Control
             var y = _layout.TopOf(i);
             var height = _layout.HeightOf(i);
 
+            if (line.Kind == DiffLineKind.FileHeader)
+            {
+                DrawFileHeader(context, line, i, BarTop(i));
+                continue;
+            }
+
             if (line.Kind == DiffLineKind.Added)
             {
                 context.DrawRectangle(addedBackground, null, new Rect(0, y, width, height));
@@ -801,7 +813,7 @@ internal sealed partial class DiffCanvas : Control
             {
                 context.DrawRectangle(removedBackground, null, new Rect(0, y, width, height));
             }
-            else if (line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
+            else if (line.Kind == DiffLineKind.HunkHeader)
             {
                 context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, height));
             }
@@ -814,14 +826,13 @@ internal sealed partial class DiffCanvas : Control
                 }
 
                 var bodyBrush = line.Kind is DiffLineKind.HunkHeader or DiffLineKind.Message ? muted : foreground;
-                var bold = line.Kind == DiffLineKind.FileHeader;
                 var file = FileAt(_lineHeaders, i);
                 var oldSide = line.Kind == DiffLineKind.Removed;
                 var colored = CreateColored(line, file, oldSide, _wordMarks.ForLine(i), out var marks);
                 texts = new CachedLineTexts(
                     line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                     line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
-                    CreateText(line.Text, bodyBrush, bold),
+                    CreateText(line.Text, bodyBrush),
                     CreateMarker(line.Kind),
                     colored,
                     marks);
@@ -934,7 +945,6 @@ internal sealed partial class DiffCanvas : Control
         var removedBackground = _removedBackground;
         var hunkBackground = _hunkBackground;
         var paneBackground = _paneBackground;
-        var borderBrush = _borderBrush;
 
         var offsetY = _scrollViewer?.Offset.Y ?? 0;
         var viewportHeight = ViewportHeight();
@@ -952,7 +962,13 @@ internal sealed partial class DiffCanvas : Control
             var y = _layout.TopOf(i);
             var height = _layout.HeightOf(i);
 
-            if (row.Left?.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
+            if (row.Left?.Kind == DiffLineKind.FileHeader)
+            {
+                DrawFileHeader(context, row.Left, FindLineIndex(row.Left), BarTop(i));
+                continue;
+            }
+
+            if (row.Left?.Kind == DiffLineKind.HunkHeader)
             {
                 context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, height));
                 if (!_sideCache.TryGetValue(i, out var headerTexts))
@@ -962,10 +978,9 @@ internal sealed partial class DiffCanvas : Control
                         ClearSideCache();
                     }
 
-                    var isFileHeader = row.Left.Kind == DiffLineKind.FileHeader;
                     headerTexts = new CachedSideBySideTexts(
                         null,
-                        CreateText(row.Left.Text, isFileHeader ? foreground : muted, isFileHeader),
+                        CreateText(row.Left.Text, muted),
                         null,
                         null,
                         null,
@@ -1099,7 +1114,7 @@ internal sealed partial class DiffCanvas : Control
 
         if (columnWidth > 0 && columnWidth < width)
         {
-            context.DrawRectangle(borderBrush, null, new Rect(columnWidth, 0, 1, Bounds.Height));
+            DrawColumnDivider(context, columnWidth, first, last);
         }
     }
 
@@ -1125,7 +1140,15 @@ internal sealed partial class DiffCanvas : Control
 
     private int FindLineIndex(DiffLine line) => _lineIndexes.GetValueOrDefault(line, -1);
 
-    private void DrawFindMatches(DrawingContext context, DiffLine line, int index, double x, double y, double height)
+    /// <param name="cut">The first shown character of a file name that lost its start, else 0.</param>
+    private void DrawFindMatches(
+        DrawingContext context,
+        DiffLine line,
+        int index,
+        double x,
+        double y,
+        double height,
+        int cut = 0)
     {
         if (!_findMatches.TryGetValue(index, out var ranges))
         {
@@ -1133,9 +1156,9 @@ internal sealed partial class DiffCanvas : Control
         }
 
         var typeface = line.Kind == DiffLineKind.FileHeader ? _boldTypeface : _typeface;
-        using var layout = new TextLayout(DrawnText(line.Text), typeface, _fontSize, _foreground);
-        var drawnRanges = DrawnRanges(line.Text, ranges);
-        foreach (var mark in MarkGeometry.Of(layout.TextLines[0], drawnRanges))
+        var text = DiffFileHeader.Shown(DrawnText(line.Text), cut);
+        using var layout = new TextLayout(text, typeface, _fontSize, _foreground);
+        foreach (var mark in MarkGeometry.Of(layout.TextLines[0], ShownRanges(line.Text, ranges, cut)))
         {
             var rect = new Rect(x + mark.X, y, mark.Width, height);
             _drawnFindMarks.Add(rect);
@@ -1145,12 +1168,29 @@ internal sealed partial class DiffCanvas : Control
         if (_currentFind is { } current && current.Line == index)
         {
             var currentRange = new TextRange(current.Start, current.Length);
-            foreach (var mark in MarkGeometry.Of(layout.TextLines[0], DrawnRanges(line.Text, [currentRange])))
+            foreach (var mark in MarkGeometry.Of(layout.TextLines[0], ShownRanges(line.Text, [currentRange], cut)))
             {
                 var rect = new Rect(x + mark.X, y, mark.Width, height);
                 context.DrawRectangle(null, new Pen(_findCurrentBrush), rect);
             }
         }
+    }
+
+    // A match in the cut start of a file name is shown on the ellipsis, so the search does not look lost.
+    private static List<TextRange> ShownRanges(string text, IReadOnlyList<TextRange> parts, int cut)
+    {
+        var ranges = DrawnRanges(text, parts);
+        if (cut == 0)
+        {
+            return ranges;
+        }
+
+        return ranges.ConvertAll(range =>
+        {
+            var start = Math.Max(0, range.Start - cut + 1);
+            var end = Math.Max(1, range.Start + range.Length - cut + 1);
+            return new TextRange(start, end - start);
+        });
     }
 
     private (int First, int Last) RowsInView(double offsetY, double viewportHeight)
@@ -1284,25 +1324,17 @@ internal sealed partial class DiffCanvas : Control
     private void BuildLayout()
     {
         var special = new List<(int Row, double Height)>();
-        if (_mode == DiffViewMode.SideBySide)
+        var headerHeight = DiffFileHeader.Height(_fontSize);
+        for (var i = 0; i < RowCount(); i++)
         {
-            for (var i = 0; i < _rows.Count; i++)
+            var kind = _mode == DiffViewMode.SideBySide ? _rows[i].Left?.Kind : _lines[i].Kind;
+            if (kind == DiffLineKind.FileHeader)
             {
-                if (_rows[i].Left?.Kind is DiffLineKind.FileHeader or DiffLineKind.HunkHeader)
-                {
-                    var kind = _rows[i].Left!.Kind;
-                    special.Add((i, kind == DiffLineKind.HunkHeader ? _normalRowHeight : _rowHeight));
-                }
+                special.Add((i, i == 0 ? headerHeight : headerHeight + DiffFileHeader.Gap));
             }
-        }
-        else
-        {
-            for (var i = 0; i < _lines.Count; i++)
+            else if (kind == DiffLineKind.HunkHeader)
             {
-                if (_lines[i].Kind is DiffLineKind.FileHeader or DiffLineKind.HunkHeader)
-                {
-                    special.Add((i, _lines[i].Kind == DiffLineKind.HunkHeader ? _normalRowHeight : _rowHeight));
-                }
+                special.Add((i, _normalRowHeight));
             }
         }
 

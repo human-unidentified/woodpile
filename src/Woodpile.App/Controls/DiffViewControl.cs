@@ -79,6 +79,7 @@ public sealed class DiffViewControl : Decorator
     public DiffViewControl()
     {
         _canvas = new DiffCanvas();
+        _imageView.SetHeaderFont(_canvas.BoldTypeface, _canvas.TextSize);
         _canvas.StageHunkRequested += (_, hunk) => StageHunkRequested?.Invoke(this, hunk);
         _canvas.DiscardHunkRequested += (_, hunk) => DiscardHunkRequested?.Invoke(this, hunk);
         _canvas.StageSelectedLinesRequested += (_, _) => StageSelectedLinesRequested?.Invoke(this, EventArgs.Empty);
@@ -282,6 +283,9 @@ public sealed class DiffViewControl : Decorator
 
     internal IReadOnlyList<Rect> DrawnFindMarks => _canvas.DrawnFindMarks;
 
+    /// <summary>The file names of the drawn header bars, as shown, for tests.</summary>
+    internal IReadOnlyList<string> DrawnHeaderNames => _canvas.DrawnHeaderNames.ToList();
+
     /// <summary>The width of one line number column, for tests.</summary>
     internal double NumberColumnWidth => _canvas.NumberColumnWidth;
 
@@ -364,6 +368,7 @@ public sealed class DiffViewControl : Decorator
         else if (change.Property == DiffTypefaceProperty || change.Property == DiffFontSizeProperty)
         {
             _canvas.SetFont(DiffTypeface, DiffFontSize);
+            _imageView.SetHeaderFont(_canvas.BoldTypeface, _canvas.TextSize);
         }
         else if (change.Property == CompactLineHeightProperty)
         {

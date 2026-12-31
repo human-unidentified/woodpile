@@ -26,6 +26,7 @@ internal sealed partial class DiffCanvas : Control
     {
         ClearInlineCache();
         ClearSideCache();
+        _headerNames.Clear();
         _syntaxStyles.Clear();
         ColoredTextCount = 0;
     }

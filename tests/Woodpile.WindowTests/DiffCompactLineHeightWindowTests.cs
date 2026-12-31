@@ -107,13 +107,13 @@ public sealed class DiffCompactLineHeightWindowTests(HeadlessApp app)
 
         Assert.Equal(17, view.RowHeight);
         Assert.Equal(21, view.HunkHeaderRowHeight);
-        Assert.Equal(17, view.RowHeightOf(0));
+        Assert.Equal(26, view.RowHeightOf(0));
         Assert.Equal(21, view.RowHeightOf(1));
         Assert.Equal(17, view.RowHeightOf(2));
         Assert.Equal(17, view.RowHeightOf(3));
 
         view.Mode = DiffViewMode.SideBySide;
-        Assert.Equal(17, view.RowHeightOf(0));
+        Assert.Equal(26, view.RowHeightOf(0));
         Assert.Equal(21, view.RowHeightOf(1));
         Assert.Equal(17, view.RowHeightOf(2));
         Assert.Equal(17, view.RowHeightOf(3));
@@ -121,7 +121,7 @@ public sealed class DiffCompactLineHeightWindowTests(HeadlessApp app)
         view.CompactLineHeight = false;
         Assert.Equal(21, view.RowHeight);
         Assert.Equal(21, view.HunkHeaderRowHeight);
-        Assert.Equal(21, view.RowHeightOf(0));
+        Assert.Equal(26, view.RowHeightOf(0));
         Assert.Equal(21, view.RowHeightOf(1));
         Assert.Equal(21, view.RowHeightOf(2));
         Assert.Equal(21, view.RowHeightOf(3));

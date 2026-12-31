@@ -57,7 +57,7 @@ internal sealed partial class DiffCanvas : Control
         }
 
         var index = RowIndexAt(point.Y);
-        if (index < 0)
+        if (index < 0 || HeaderAt(index) is not null)
         {
             return;
         }
@@ -83,8 +83,13 @@ internal sealed partial class DiffCanvas : Control
         NotifySelectionChanged();
     }
 
-    private void UpdateBlockedToolTip(Point point)
+    private void UpdateDrawnToolTip(Point point)
     {
+        if (ShowHeaderToolTip(point))
+        {
+            return;
+        }
+
         if (_showHunkButtons && _mode == DiffViewMode.Inline)
         {
             foreach (var target in _hunkHitTargets)
@@ -94,27 +99,34 @@ internal sealed partial class DiffCanvas : Control
                     continue;
                 }
 
-                if (_blockedToolTipRect != target.Rect)
-                {
-                    CloseBlockedToolTip();
-                    _blockedToolTipRect = target.Rect;
-                    ToolTip.SetTip(this, reason);
-                    ToolTip.SetIsOpen(this, true);
-                }
-
+                ShowDrawnToolTip(target.Rect, reason, belowStart: false);
                 return;
             }
         }
 
-        CloseBlockedToolTip();
+        CloseDrawnToolTip();
+    }
+
+    private void ShowDrawnToolTip(Rect rect, string text, bool belowStart)
+    {
+        if (_toolTipRect == rect)
+        {
+            return;
+        }
+
+        CloseDrawnToolTip();
+        _toolTipRect = rect;
+        _toolTipBelowStart = belowStart;
+        ToolTip.SetTip(this, text);
+        ToolTip.SetIsOpen(this, true);
     }
 
     private string? BlockedReason(HunkHitTarget target) =>
         _hunkActionsBlockedReason ?? (target.IsDiscard ? _discardHunkBlockedReason : null);
 
-    private void CloseBlockedToolTip()
+    private void CloseDrawnToolTip()
     {
-        _blockedToolTipRect = default;
+        _toolTipRect = default;
         ToolTip.SetIsOpen(this, false);
         ToolTip.SetTip(this, null);
     }
@@ -123,7 +135,7 @@ internal sealed partial class DiffCanvas : Control
     {
         if (!_dragging)
         {
-            UpdateBlockedToolTip(e.GetPosition(this));
+            UpdateDrawnToolTip(e.GetPosition(this));
             return;
         }
 
@@ -260,6 +272,16 @@ internal sealed partial class DiffCanvas : Control
         var target = current < 0
             ? (delta > 0 ? 0 : count - 1)
             : Math.Clamp(current + delta, 0, count - 1);
+        while (HeaderAt(target) is not null)
+        {
+            target += delta;
+        }
+
+        if (target < 0 || target >= count)
+        {
+            return;
+        }
+
         if (extend)
         {
             var anchor = _selection.Anchor >= 0
@@ -453,8 +475,8 @@ internal sealed partial class DiffCanvas : Control
         }
 
         if (line is null
-            || line.Kind == DiffLineKind.Message
-            || (forCopy && line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader))
+            || line.Kind is DiffLineKind.Message or DiffLineKind.FileHeader
+            || (forCopy && line.Kind == DiffLineKind.HunkHeader))
         {
             return null;
         }

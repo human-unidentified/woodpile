@@ -27,11 +27,29 @@ internal sealed class ImageDiffView : Decorator
 
     private readonly List<Bitmap> _bitmaps = [];
     private int _generation;
+    private Typeface _headerTypeface;
+    private double _headerFontSize;
 
     public IReadOnlyList<ImageComparison>? Images
     {
         get => GetValue(ImagesProperty);
         set => SetValue(ImagesProperty, value);
+    }
+
+    /// <summary>The font of the name bar above each picture of a list, the same as in the diff text.</summary>
+    public void SetHeaderFont(Typeface typeface, double fontSize)
+    {
+        _headerTypeface = typeface;
+        _headerFontSize = fontSize;
+        if (Child is ScrollViewer { Content: StackPanel list })
+        {
+            foreach (var header in list.Children.OfType<StackPanel>().SelectMany(entry => entry.Children.OfType<DiffFileHeaderBar>()))
+            {
+                header.SetFont(typeface, fontSize);
+            }
+
+            InvalidateMeasure();
+        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -48,9 +66,10 @@ internal sealed class ImageDiffView : Decorator
     {
         if (Child is ScrollViewer { Content: StackPanel list })
         {
+            var text = ListTextHeight + DiffFileHeader.Height(_headerFontSize);
             var height = new GridLength(
-                Math.Clamp(availableSize.Height - ListTextHeight, MinListImageHeight, MaxListImageHeight));
-            foreach (var grid in list.Children.OfType<Grid>())
+                Math.Clamp(availableSize.Height - text, MinListImageHeight, MaxListImageHeight));
+            foreach (var grid in list.Children.OfType<StackPanel>().SelectMany(entry => entry.Children.OfType<Grid>()))
             {
                 grid.RowDefinitions[2].Height = height;
             }
@@ -99,8 +118,16 @@ internal sealed class ImageDiffView : Decorator
 
         var list = new StackPanel();
         list.Classes.Add("imageList");
-        list.Children.AddRange(images.Select(Build));
+        list.Children.AddRange(images.Select(BuildListed));
         Child = new ScrollViewer { Content = list };
+    }
+
+    private Control BuildListed(ImageComparison comparison)
+    {
+        var entry = new StackPanel();
+        entry.Children.Add(new DiffFileHeaderBar(comparison.Title!, _headerTypeface, _headerFontSize));
+        entry.Children.Add(Build(comparison));
+        return entry;
     }
 
     private Control Build(ImageComparison comparison)
@@ -114,9 +141,7 @@ internal sealed class ImageDiffView : Decorator
         };
         grid.Classes.Add("imageDiff");
         var summary = Text(Summary(comparison), "caption");
-        summary.TextTrimming = TextTrimming.PrefixCharacterEllipsis;
         summary.IsVisible = summary.Text!.Length > 0;
-        ToolTip.SetTip(summary, comparison.Title);
         Grid.SetColumnSpan(summary, grid.ColumnDefinitions.Count);
         grid.Children.Add(summary);
 
@@ -143,18 +168,15 @@ internal sealed class ImageDiffView : Decorator
 
     private static string Summary(ImageComparison comparison)
     {
-        var difference = string.Empty;
-        if (comparison is { IsSingleVersion: false, Before: { } before, After: { } after })
+        if (comparison is not { IsSingleVersion: false, Before: { } before, After: { } after })
         {
-            var bytes = after.Size - before.Size;
-            difference = bytes == 0
-                ? "Same file size"
-                : $"File size {(bytes > 0 ? "+" : "-")}{RepoTreeRow.FormatSize(Math.Abs(bytes))}";
+            return string.Empty;
         }
 
-        return comparison.Title is not { } title ? difference
-            : difference.Length == 0 ? title
-            : $"{title} · {difference}";
+        var bytes = after.Size - before.Size;
+        return bytes == 0
+            ? "Same file size"
+            : $"File size {(bytes > 0 ? "+" : "-")}{RepoTreeRow.FormatSize(Math.Abs(bytes))}";
     }
 
     private static TextBlock Text(string text, string classes)

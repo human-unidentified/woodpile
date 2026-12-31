@@ -22,6 +22,19 @@ public sealed class DiffSelectionTests
     }
 
     [Fact]
+    public void BuildCopyText_LeavesTheFileHeadersOut()
+    {
+        DiffLine[] lines =
+        [
+            new(DiffLineKind.Context, 1, 1, "one"),
+            new(DiffLineKind.FileHeader, null, null, "a.txt"),
+            new(DiffLineKind.Added, null, 1, "two"),
+        ];
+
+        Assert.Equal(" one\n+two", DiffSelection.BuildCopyText(lines, [0, 1, 2]));
+    }
+
+    [Fact]
     public void SetRange_selectsTheInclusiveRange()
     {
         var selection = new DiffSelection();
