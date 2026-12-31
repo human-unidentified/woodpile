@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Parsing;
@@ -123,11 +124,11 @@ public sealed class LastModifiedGitTests(ITestOutputHelper output)
         repo.WriteFile("folder/shared.txt", "b");
         repo.Commit("First subject");
         var first = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var firstDate = DateOnly.FromDateTime(DateTimeOffset.Parse(repo.Run("show", "-s", "--format=%aI", first).StandardOutput.Trim()).DateTime);
+        var firstDate = DateOnly.FromDateTime(DateTimeOffset.Parse(repo.Run("show", "-s", "--format=%aI", first).StandardOutput.Trim(), CultureInfo.InvariantCulture).DateTime);
         repo.WriteFile("folder/second.txt", "c");
         repo.Commit("Second subject");
         var second = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var secondDate = DateOnly.FromDateTime(DateTimeOffset.Parse(repo.Run("show", "-s", "--format=%aI", second).StandardOutput.Trim()).DateTime);
+        var secondDate = DateOnly.FromDateTime(DateTimeOffset.Parse(repo.Run("show", "-s", "--format=%aI", second).StandardOutput.Trim(), CultureInfo.InvariantCulture).DateTime);
         var log = new MemoryCommandLog();
         var changes = await new LastModifiedOps(new GitRunner(repo.Runner.ExecutablePath, log))
             .ReadAsync(repo.RepoPath, second, "folder");
@@ -185,15 +186,15 @@ public sealed class LastModifiedGitTests(ITestOutputHelper output)
         for (var i = 1; i <= 130; i++)
         {
             input.Append("commit refs/heads/main\n")
-                .Append($"mark :{i}\n")
-                .Append($"committer Test <test@example.com> {1700000000 + i} +0000\n")
+                .Append(CultureInfo.InvariantCulture, $"mark :{i}\n")
+                .Append(CultureInfo.InvariantCulture, $"committer Test <test@example.com> {1700000000 + i} +0000\n")
                 .Append("data 6\nCommit\n");
             if (i > 1)
             {
-                input.Append($"from :{i - 1}\n");
+                input.Append(CultureInfo.InvariantCulture, $"from :{i - 1}\n");
             }
 
-            input.Append($"M 100644 inline folder/file-{i:D3}.txt\n")
+            input.Append(CultureInfo.InvariantCulture, $"M 100644 inline folder/file-{i:D3}.txt\n")
                 .Append("data 1\nx\n\n");
         }
 

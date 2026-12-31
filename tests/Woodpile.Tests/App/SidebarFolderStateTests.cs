@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.App.ViewModels;
 using Woodpile.Platform.Storage;
 
@@ -78,7 +79,7 @@ public sealed class SidebarFolderStateTests
 
         for (var i = 0; i <= SidebarFolderState.MaxKeys; i++)
         {
-            state.Set(Key(RefTreeSection.Heads, i.ToString()), false);
+            state.Set(Key(RefTreeSection.Heads, i.ToString(CultureInfo.InvariantCulture)), false);
         }
 
         var saved = state.ToSettings().Collapsed;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -5,7 +6,7 @@ namespace Woodpile.Tests.Git.Ops;
 
 public sealed class RewriteBackupSelectionTests
 {
-    private static readonly DateTimeOffset Cutoff = DateTimeOffset.Parse("2026-12-01T00:00:00Z");
+    private static readonly DateTimeOffset Cutoff = DateTimeOffset.Parse("2026-12-01T00:00:00Z", CultureInfo.InvariantCulture);
 
     [Fact]
     public void SelectOldBackups_ReturnsOnlyBackupsBeforeCutoff()

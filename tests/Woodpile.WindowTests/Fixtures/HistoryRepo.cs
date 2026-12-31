@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
@@ -19,9 +20,9 @@ internal static class HistoryRepo
             var subject = Subject(number);
             var author = $"Author {number} <author@example.invalid> {1_700_000_000 + (number * 60)} +0000";
             stream.Append("commit refs/heads/main\n")
-                .Append($"author {author}\ncommitter {author}\n")
-                .Append($"data {subject.Length}\n{subject}\n")
-                .Append($"M 100644 inline file.txt\ndata {subject.Length}\n{subject}\n");
+                .Append(CultureInfo.InvariantCulture, $"author {author}\ncommitter {author}\n")
+                .Append(CultureInfo.InvariantCulture, $"data {subject.Length}\n{subject}\n")
+                .Append(CultureInfo.InvariantCulture, $"M 100644 inline file.txt\ndata {subject.Length}\n{subject}\n");
         }
 
         repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet"], new GitOptions { StandardInput = stream.ToString() })

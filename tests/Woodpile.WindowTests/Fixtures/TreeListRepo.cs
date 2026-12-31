@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
@@ -38,7 +39,7 @@ internal static class TreeListRepo
                 .Append("committer Author <author@example.invalid> 1700000000 +0000\ndata 0\n");
             for (var number = 0; number < rows; number++)
             {
-                stream.Append($"M 100644 inline big/{number:00000}\ndata 0\n\n");
+                stream.Append(CultureInfo.InvariantCulture, $"M 100644 inline big/{number:00000}\ndata 0\n\n");
             }
 
             repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet"], new GitOptions { StandardInput = stream.ToString() })
