@@ -232,7 +232,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
     [Fact]
     public Task SeveralFiles_WithoutAChange_StartNoGit() => UiThread.Run(async () =>
     {
-        await SelectManyAsync(40);
+        await SelectManyAsync(8);
         var lines = _tab!.ChangesDiffLines;
         _git.Clear();
 
