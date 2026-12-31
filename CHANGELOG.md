@@ -8,7 +8,7 @@ Woodpile 0.6.0 adds a command for all branches and more protection for your work
 
 - **Update all branches.** Ctrl+Shift+U moves every local branch to its upstream without switching branches.
 - **Check before commit.** Woodpile warns about `.env` files, keys, tokens, passwords in code and large files.
-- **Rewritten history.** Pull warns after a force push and lists the commits that a rebase removes.
+- **Rewritten history.** Pull warns when the upstream history was rewritten and lists the commits that a rebase removes.
 - **Discard is safer.** Discarded edits have a backup, and copies left after a crash show in the status bar.
 - **Stash, reset and merge.** Woodpile refuses when git would lose your changes without a word.
 - **Delete is safer.** A branch or tag that changed or is in use is not deleted.
