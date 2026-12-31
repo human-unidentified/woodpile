@@ -115,11 +115,17 @@ public sealed partial class WorktreeListViewModel : ViewModelBase, IDisposable
 
     private sealed class WorktreeMonitor : IDisposable
     {
+        private readonly CancellationTokenSource _lifetime = new();
+
         public WorktreeMonitor(string path, WorktreeWatcher watcher)
         {
             Path = path;
             Watcher = watcher;
+            Token = _lifetime.Token;
         }
+
+        /// <summary>Canceled when the list drops the monitor. Its reads must not change a row after that.</summary>
+        public CancellationToken Token { get; }
 
         public string Path { get; }
 
@@ -143,6 +149,8 @@ public sealed partial class WorktreeListViewModel : ViewModelBase, IDisposable
 
         public void Dispose()
         {
+            _lifetime.Cancel();
+            _lifetime.Dispose();
             CancellationSources.CancelAndDispose(ref _delayCancellation);
             Watcher.Dispose();
         }

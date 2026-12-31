@@ -69,7 +69,15 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
         return Task.CompletedTask;
     }
 
-    public Task InvokeAsync(Func<Task> action) => action();
+    /// <summary>Gets the task of each asynchronous invoke after its synchronous part.</summary>
+    public Action<Task>? AsyncInvoked { get; set; }
+
+    public Task InvokeAsync(Func<Task> action)
+    {
+        var task = action();
+        AsyncInvoked?.Invoke(task);
+        return task;
+    }
 
     public Task<T> InvokeAsync<T>(Func<T> action) => Task.FromResult(action());
 
