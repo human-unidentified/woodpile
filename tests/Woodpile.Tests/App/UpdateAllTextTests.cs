@@ -43,7 +43,7 @@ public sealed class UpdateAllTextTests
         var report = UpdateAllText.Report(
             [new(Step("main", BranchUpdateKind.FastForward), BranchUpdateOutcome.Updated, NeedsAttention: true, SubmoduleProblem: "stopped")]);
 
-        Assert.StartsWith("main  updated, fast-forward to origin/main. Submodules were not updated: stopped\n", report);
+        Assert.StartsWith("main  updated, fast-forward to origin/main. Some submodules were not updated: stopped\n", report);
     }
 
     [Fact]

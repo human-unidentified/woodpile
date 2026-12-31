@@ -82,6 +82,6 @@ public static class UpdateAllText
             BranchUpdateOutcome.Skipped => $"skipped, {result.Reason}",
             _ => null,
         };
-        return result.SubmoduleProblem is { } problem ? $"{text}. Submodules were not updated: {problem}" : text;
+        return result.SubmoduleProblem is { } problem ? $"{text}. Some submodules were not updated: {problem}" : text;
     }
 }

@@ -336,10 +336,6 @@ public sealed class UpdateAllOps
         {
             return await new SubmoduleUpdater(_runner).UpdateAsync(repoPath, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            return "stopped";
-        }
         catch (Exception exception) when (exception is GitException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             return ReasonOf(exception);

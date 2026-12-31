@@ -19,7 +19,15 @@ internal sealed class SubmoduleUpdater
     public async Task<string?> UpdateAsync(string repoPath, CancellationToken cancellationToken)
     {
         var problems = new List<string>();
-        await UpdateChildrenAsync(repoPath, "", problems, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await UpdateChildrenAsync(repoPath, "", problems, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            problems.Add("stopped");
+        }
+
         return problems.Count == 0 ? null : string.Join("; ", problems);
     }
 

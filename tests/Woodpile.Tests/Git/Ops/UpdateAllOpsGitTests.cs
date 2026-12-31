@@ -1,5 +1,7 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -532,6 +534,34 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.Equal($"{nested} is on a commit that no branch or tag has", result.SubmoduleProblem);
     }
 
+    [Fact]
+    public async Task StopDuringTheSubmodules_KeepsTheProblemsFoundBefore()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        using var second = SubmoduleTestHelpers.CreateChild();
+        _other.Run("submodule", "--quiet", "add", second.RepoPath, "aaa");
+        AddSubmodule(child);
+        _repo.Run("config", "submodule.aaa.update", "!true");
+        foreach (var changed in new[] { child, second })
+        {
+            changed.WriteFile("new.txt", "new");
+            changed.Commit("Add new.txt");
+        }
+
+        _other.Run("-C", "aaa", "pull", "--quiet", "origin", "main");
+        PublishSubmodule();
+        using var stop = new CancellationTokenSource();
+        var log = new StopInFolder(PathOf(SubmoduleTestHelpers.SubmodulePath), stop);
+        var ops = new UpdateAllOps(new GitRunner(_repo.Runner.ExecutablePath, log));
+        await ops.FetchAsync(_repo.RepoPath);
+        var plan = await ops.BuildPlanAsync(_repo.RepoPath);
+        ops.BeforeSubmodulesForTests = () => log.Armed = true;
+
+        var result = Of("main", await ops.RunAsync(_repo.RepoPath, plan, cancellationToken: stop.Token));
+
+        Assert.Equal("git did not update aaa; stopped", result.SubmoduleProblem);
+    }
+
     [Theory]
     [InlineData("", null)]
     [InlineData("file", "files in libs/kid are in the way")]
@@ -881,4 +911,17 @@ public sealed class UpdateAllOpsGitTests : IDisposable
     private string RemoteSha(string branch) => _repo.Run("-C", _remotePath, "rev-parse", $"refs/heads/{branch}").StandardOutput.Trim();
 
     private string PathOf(string path) => Path.Combine(_repo.RepoPath, path);
+
+    private sealed class StopInFolder(string folder, CancellationTokenSource stop) : ICommandLog
+    {
+        public bool Armed { get; set; }
+
+        public void Log(CommandLogEntry entry)
+        {
+            if (Armed && Path.GetFullPath(entry.WorkingDirectory) == Path.GetFullPath(folder))
+            {
+                stop.Cancel();
+            }
+        }
+    }
 }
