@@ -25,6 +25,7 @@ public sealed class DiffPaneHeaderWindowTests(HeadlessApp app)
             await driver.OpenAsync(repo, commits: 1);
             var pane = driver.Find<DiffPane>("DiffGrid");
             var blame = pane.FindControl<Button>("BlameButton")!;
+            await driver.WaitForAsync(() => pane.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == path));
             var title = pane.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == path);
             window.Width = 1600;
             driver.Press(PhysicalKey.Digit3, WindowDriver.PlatformModifier);
