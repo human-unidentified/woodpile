@@ -2269,6 +2269,7 @@
                                                                DiscardHunkRequested="OnDiscardHunkRequested"
                                                                StageSelectedLinesRequested="OnStageSelectedLinesRequested"
                                                                CompactLineHeight="{Binding Diff.CompactLineHeight}"
+                                                               ImageMode="{Binding Diff.ImageMode}"
                                                                DiffTypeface="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
                                                                DiffFontSize="{Binding Diff.Font.Size}" />
                                 </Grid>

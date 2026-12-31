@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using SkiaSharp;
@@ -82,6 +83,64 @@ public sealed class ImageDiffWindowTests(HeadlessApp app)
             Assert.False(Shows(changes, "a.png"));
         });
     }
+
+    [Fact]
+    public async Task Changes_SwipeAndOnionSkin_WorkFromTheKeyboardAndKeepTheMode()
+    {
+        using var repo = new TempRepo();
+        var path = Path.Combine(repo.RepoPath, "logo.png");
+        File.WriteAllBytes(path, Png(40, 20, SKColors.Red));
+        repo.Commit("Base");
+        File.WriteAllBytes(path, Png(20, 60, SKColors.Green));
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var model = (MainWindowViewModel)driver.Window.DataContext!;
+            driver.Press(PhysicalKey.G, WindowDriver.PlatformModifier | RawInputModifiers.Shift);
+            var changes = driver.Find<DiffViewControl>("ChangesDiffView");
+            var list = driver.Find<ListBox>("UnstagedChangesList");
+            await driver.WaitForAsync(() => tab.IsChangesView && list.GetRealizedContainers().Any());
+            WindowDriver.Click(list.GetRealizedContainers().Single());
+            await driver.WaitForAsync(() => Toggle(changes, "Swipe") is { IsEffectivelyVisible: true });
+            Assert.True(Toggle(changes, "2-up")!.IsChecked);
+
+            Toggle(changes, "Swipe")!.Focus(NavigationMethod.Tab);
+            driver.Press(PhysicalKey.Space);
+            var overlay = changes.GetVisualDescendants().OfType<ImageOverlay>().Single();
+            await driver.WaitForAsync(() => overlay.IsEffectivelyVisible && overlay.Bounds.Width > 0);
+            Assert.Equal(ImageDiffMode.Swipe, model.Diff.ImageMode);
+            Assert.Equal(new Size(40, 60), overlay.Bounds.Size);
+            Assert.All(Pictures(changes), picture => Assert.False(picture.IsEffectivelyVisible));
+
+            var slider = changes.GetVisualDescendants().OfType<Slider>().Single();
+            slider.Focus(NavigationMethod.Tab);
+            driver.Press(PhysicalKey.ArrowRight);
+            Assert.Equal(0.55, overlay.Position, 0.001);
+            driver.Press(PhysicalKey.End);
+            Assert.Equal(1, overlay.Position);
+
+            Toggle(changes, "Onion skin")!.Focus(NavigationMethod.Tab);
+            driver.Press(PhysicalKey.Space);
+            Assert.Equal(ImageDiffMode.OnionSkin, overlay.Mode);
+            driver.Press(PhysicalKey.Space);
+            Assert.True(Toggle(changes, "Onion skin")!.IsChecked);
+
+            // A new diff of the same file keeps the mode.
+            File.WriteAllBytes(path, Png(30, 30, SKColors.Blue));
+            driver.Press(PhysicalKey.F5);
+            await driver.WaitForAsync(() => Shows(changes, "30 × 30 px")
+                && changes.GetVisualDescendants().OfType<ImageOverlay>().SingleOrDefault()
+                    is { IsEffectivelyVisible: true, Mode: ImageDiffMode.OnionSkin });
+
+            WindowDriver.Click(Toggle(changes, "2-up")!);
+            await driver.WaitForAsync(() => Pictures(changes).All(picture => picture.IsEffectivelyVisible));
+            Assert.Equal(ImageDiffMode.TwoUp, model.Diff.ImageMode);
+        });
+    }
+
+    private static ToggleButton? Toggle(Control view, string text) => view.GetVisualDescendants()
+        .OfType<ToggleButton>().SingleOrDefault(button => Equals(button.Content, text));
 
     [Fact]
     public async Task BrowseFiles_ShowsThePictureOfAnImageFile()
