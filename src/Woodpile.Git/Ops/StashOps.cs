@@ -16,6 +16,9 @@ public sealed class StashOps
     // Test seam (InternalsVisibleTo): runs after the backup and before the drop.
     internal Func<CancellationToken, Task>? AfterBackupBeforeDropForTests { get; set; }
 
+    // Test seam: runs after the last check of the entry and before the drop.
+    internal Action? AfterVerifyBeforeDropForTests { get; set; }
+
     public async Task<IReadOnlyList<StashEntry>> ListAsync(
         string repoPath,
         CancellationToken cancellationToken = default)
@@ -124,9 +127,11 @@ public sealed class StashOps
             }
 
             await VerifyStashAsync(repoPath, stashRef, backup.Sha, CancellationToken.None).ConfigureAwait(false);
+            AfterVerifyBeforeDropForTests?.Invoke();
+            GitResult drop;
             try
             {
-                await _runner.RunAsync(
+                drop = await _runner.RunAsync(
                     repoPath,
                     ["stash", "drop", stashRef],
                     cancellationToken: CancellationToken.None,
@@ -149,12 +154,39 @@ public sealed class StashOps
 
                 throw;
             }
+
+            // "git stash store" takes no index lock, so another entry can have moved to this selector.
+            // "Dropped <selector> (<sha>)"
+            var dropped = drop.StandardOutput.TrimEnd().TrimEnd(')').Split('(')[^1];
+            if (!string.Equals(dropped, backup.Sha, StringComparison.OrdinalIgnoreCase))
+            {
+                await PutBackAsync(repoPath, dropped).ConfigureAwait(false);
+                await new RewriteOps(_runner)
+                    .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                    .ConfigureAwait(false);
+                throw new InvalidOperationException("Stash list changed. Refresh and try again.");
+            }
         }
         finally
         {
             indexLock.Dispose();
             TryDeleteFile(indexLockPath);
         }
+    }
+
+    private async Task PutBackAsync(string repoPath, string sha)
+    {
+        var subject = (await _runner.RunAsync(
+            repoPath,
+            ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%s", sha, "--"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: CancellationToken.None).ConfigureAwait(false)).StandardOutput.TrimEnd();
+        // The backup keeps the commit when the store fails.
+        await new RewriteOps(_runner)
+            .CreateRefBackupAsync(repoPath, BackupKind.Stash, sha, subject, CancellationToken.None)
+            .ConfigureAwait(false);
+        await _runner.RunAsync(repoPath, ["stash", "store", "-m", subject, sha], cancellationToken: CancellationToken.None)
+            .ConfigureAwait(false);
     }
 
     private async Task<string> GetIndexLockPathAsync(string repoPath, CancellationToken cancellationToken)
