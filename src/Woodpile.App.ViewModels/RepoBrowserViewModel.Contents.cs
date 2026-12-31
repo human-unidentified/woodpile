@@ -28,6 +28,7 @@ public sealed partial class RepoBrowserViewModel
     private bool _showContentsLoading;
     private int _contentsGeneration;
     private IReadOnlyList<string>? _contentsLines;
+    private IReadOnlyList<ImageComparison>? _contentsImages;
     private IReadOnlyList<RepoTreeRow> _contentsEntries = [];
     private bool _isContentsFolder;
     private bool _isContentsLoading;
@@ -51,6 +52,8 @@ public sealed partial class RepoBrowserViewModel
     public IReadOnlyList<string>? ContentsLines => _contentsLines;
 
     public bool HasContentsLines => _contentsLines is { Count: > 0 };
+
+    public IReadOnlyList<ImageComparison>? ContentsImages => _contentsImages;
 
     /// <summary>The syntax colors of the file in Contents, when they are ready. Null keeps plain text.</summary>
     public FileSyntax? ContentsSyntax => _contentsSyntax;
@@ -442,6 +445,7 @@ public sealed partial class RepoBrowserViewModel
             _isContentsFolder = true;
             _contentsEntries = rows;
             _contentsLines = null;
+            _contentsImages = null;
             _contentsNotice = string.Empty;
             _contentsMessage = rows.Count == 0 ? "This folder is empty." : string.Empty;
             ResetContentsFindMatch();
@@ -490,7 +494,8 @@ public sealed partial class RepoBrowserViewModel
     {
         try
         {
-            var content = await _readBlob(oid, size, ContentsMaxBytes, token).WaitAsync(token);
+            var picture = await ReadContentsImageAsync(path, oid, size, token);
+            var content = picture is null ? await _readBlob(oid, size, ContentsMaxBytes, token).WaitAsync(token) : null;
             token.ThrowIfCancellationRequested();
             if (!IsCurrentContents(generation, token))
             {
@@ -506,11 +511,12 @@ public sealed partial class RepoBrowserViewModel
             _contentsMessage = string.Empty;
             _contentsNotice = string.Empty;
             _contentsLines = null;
+            _contentsImages = picture is null ? null : [picture];
             var lineCount = 0;
-            switch (content.Kind)
+            switch (content?.Kind)
             {
                 case BlobContentKind.Text:
-                    var lines = SplitLines(content.Text);
+                    var lines = SplitLines(content!.Text);
                     if (lines.Length == 0)
                     {
                         _contentsMessage = EmptyContentsMessage;
@@ -533,7 +539,7 @@ public sealed partial class RepoBrowserViewModel
                     break;
                 case BlobContentKind.LfsPointer:
                     _contentsNotice = LfsPointerNotice;
-                    _contentsLines = SplitLines(content.Text);
+                    _contentsLines = SplitLines(content!.Text);
                     lineCount = _contentsLines.Count;
                     break;
             }
@@ -563,6 +569,23 @@ public sealed partial class RepoBrowserViewModel
         {
             FinishContentsSource(source);
         }
+    }
+
+    // A text file with an image name, for example a Git LFS pointer, shows as text.
+    private async Task<ImageComparison?> ReadContentsImageAsync(string path, string oid, long size, CancellationToken token)
+    {
+        if (_session is null || !ImagePreviewReader.IsImagePath(path))
+        {
+            return null;
+        }
+
+        var side = size > ImagePreviewReader.MaxBytes
+            ? new ImageSide(null, size)
+            : await ImagePreviewReader.ReadBlobAsync(
+                _session.Runner, _session.RepoPath, oid, ImagePreviewReader.MaxBytes, token);
+        return side.Content is { } content && !content.AsSpan().Contains((byte)0)
+            ? null
+            : new ImageComparison(Before: null, side, IsSingleVersion: true);
     }
 
     private void StartBlame()
@@ -755,6 +778,7 @@ public sealed partial class RepoBrowserViewModel
         ClearFileSyntax();
         ResetContentsFindMatch();
         _contentsLines = null;
+        _contentsImages = null;
         _contentsEntries = [];
         _isContentsFolder = false;
         _contentsMessage = string.Empty;
@@ -773,6 +797,7 @@ public sealed partial class RepoBrowserViewModel
         ClearFileSyntax();
         ResetContentsFindMatch();
         _contentsLines = null;
+        _contentsImages = null;
         _contentsEntries = [];
         _contentsMessage = message;
         _contentsNotice = string.Empty;
@@ -788,6 +813,7 @@ public sealed partial class RepoBrowserViewModel
     private void NotifyContentsChanged()
     {
         OnPropertyChanged(nameof(ContentsLines));
+        OnPropertyChanged(nameof(ContentsImages));
         OnPropertyChanged(nameof(HasContentsLines));
         OnPropertyChanged(nameof(ContentsEntries));
         OnPropertyChanged(nameof(HasContentsEntries));
@@ -981,6 +1007,7 @@ public sealed partial class RepoBrowserViewModel
         _showContentsLoading = false;
         DisposeBlame();
         _contentsLines = null;
+        _contentsImages = null;
         _contentsEntries = [];
         _isContentsFolder = false;
         _isContentsLoading = false;

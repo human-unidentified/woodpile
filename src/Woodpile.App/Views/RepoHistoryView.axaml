@@ -154,6 +154,7 @@
                             Lines="{Binding History.DiffLines}"
                             HiddenNotice="{Binding History.DiffHiddenNotice}"
                             LargeDiff="{Binding History.LargeDiff}"
+                            Images="{Binding History.DiffImages}"
                             Display="{Binding Diff}"
                             IsCovered="False" />
         </Grid>

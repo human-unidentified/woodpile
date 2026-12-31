@@ -1934,6 +1934,7 @@
                                                 Lines="{Binding ActiveTab.CommitDetails.DiffLines}"
                                                 HiddenNotice="{Binding ActiveTab.CommitDetails.DiffHiddenNotice}"
                                                 LargeDiff="{Binding ActiveTab.CommitDetails.LargeDiff}"
+                                                Images="{Binding ActiveTab.CommitDetails.DiffImages}"
                                                 IsCovered="{Binding IsHistoryDiffCovered}" />
                             </Grid>
                             </Grid>
@@ -2256,6 +2257,7 @@
                                     <controls:DiffViewControl x:Name="ChangesDiffView"
                                                                Grid.Row="2"
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
+                                                               Images="{Binding ActiveTab.ChangesDiffImages}"
                                                                IsCovered="{Binding IsChangesDiffCovered}"
                                                                Hunks="{Binding ActiveTab.WorkingDiffHunks}"
                                                                ShowHunkButtons="True"
@@ -2413,6 +2415,7 @@
                                             Lines="{Binding ActiveTab.FileHistory.DiffLines}"
                                             HiddenNotice="{Binding ActiveTab.FileHistory.DiffHiddenNotice}"
                                             LargeDiff="{Binding ActiveTab.FileHistory.LargeDiff}"
+                                            Images="{Binding ActiveTab.FileHistory.DiffImages}"
                                             IsCovered="{Binding IsBlameOverlayVisible}" />
                         </Grid>
                     </Grid>

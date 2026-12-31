@@ -35,6 +35,27 @@ public sealed class BranchCompareDiffGitTests
     }
 
     [Fact]
+    public async Task ChangedImage_ShowsBothVersions()
+    {
+        using var repo = new TempRepo();
+        var path = Path.Combine(repo.RepoPath, "logo.png");
+        File.WriteAllBytes(path, [0x89, 0, 1]);
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", "feature");
+        File.WriteAllBytes(path, [0x89, 0, 2]);
+        repo.Commit("Change the logo");
+        repo.Run("switch", "--quiet", "main");
+        var ui = new InlineUiDispatcher();
+
+        using var vm = await CompareAsync(repo, ui);
+
+        var image = Assert.Single(vm.DiffImages!);
+        Assert.Equal([0x89, 0, 1], image.Before!.Content);
+        Assert.Equal([0x89, 0, 2], image.After!.Content);
+        Assert.Empty(vm.DiffLines!);
+    }
+
+    [Fact]
     public async Task ModeOnlyChange_ShowsTheModeChangeLine()
     {
         using var repo = new TempRepo();

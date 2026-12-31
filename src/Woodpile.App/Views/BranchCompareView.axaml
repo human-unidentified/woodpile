@@ -238,7 +238,8 @@
                                 Display="{Binding Diff}"
                                 Lines="{Binding DiffLines}"
                                 HiddenNotice="{Binding DiffHiddenNotice}"
-                                LargeDiff="{Binding LargeDiff}" />
+                                LargeDiff="{Binding LargeDiff}"
+                                Images="{Binding DiffImages}" />
                 <TextBlock Text="{Binding DiffPlaceholderText}"
                            Classes="emptyHint"
                            IsVisible="{Binding HasDiffPlaceholder}"

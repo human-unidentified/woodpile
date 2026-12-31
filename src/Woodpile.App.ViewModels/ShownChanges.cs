@@ -88,6 +88,19 @@ internal sealed class ShownChanges
         }
     }
 
+    /// <summary>The pane shows the picture itself, so a reload of another one accepts the current state.</summary>
+    public void MarkImage(FileChangeItem change, ImageComparison image)
+    {
+        if (image.IsTooLarge)
+        {
+            MarkBinary(change, blobId: null);
+        }
+        else if (_entries.TryGetValue(change, out var entry))
+        {
+            entry.AcceptOnReload = true;
+        }
+    }
+
     /// <summary>The pane shows no content of this file, only a size or a placeholder. A new file goes to the bin as it is.</summary>
     public void MarkSizeOnly(FileChangeItem change, string? blobId)
     {

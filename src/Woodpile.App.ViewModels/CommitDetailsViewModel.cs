@@ -99,6 +99,9 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
 
     public LargeDiffState LargeDiff { get; } = new();
 
+    [ObservableProperty]
+    private IReadOnlyList<ImageComparison>? _diffImages;
+
     internal void ReloadDiff()
     {
         if (_selectedCommitFiles.Count > 0)
@@ -347,17 +350,20 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
         string header,
         IReadOnlyList<DiffLine>? lines,
         string? hiddenNotice = null,
-        string? largeNotice = null)
+        string? largeNotice = null,
+        IReadOnlyList<ImageComparison>? images = null)
     {
         // Another diff starts at its top, and empty lines move the view there.
         if (!string.Equals(DiffHeader, header, StringComparison.Ordinal))
         {
             DiffLines = null;
+            DiffImages = null;
         }
 
         DiffHeader = header;
         DiffHiddenNotice = hiddenNotice;
         DiffLines = lines;
+        DiffImages = images;
         LargeDiff.Notice = largeNotice;
         _isDiffStale = false;
 
@@ -587,6 +593,7 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
             token.ThrowIfCancellationRequested();
             var lines = new List<DiffLine>();
             var sources = new List<SyntaxFileSource?>();
+            var images = new List<ImageComparison>();
             var totalLines = 0;
             var notShown = 0;
             for (var i = 0; i < files.Count; i++)
@@ -598,17 +605,31 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
                 }
 
                 var file = files[i];
-                lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, file.DisplayPath));
-                totalLines++;
                 var diffFile = FindDiffFile(diffFiles, file);
                 var exactFile = FindDiffFile(exactFiles, file);
                 var hidden = WhitespaceDiff.Hides(diffFile, exactFile);
                 diffFile ??= exactFile;
+                var image = diffFile is not null && images.Count < ImagePreviewReader.MaxSmallImages
+                    ? await ReadImageAsync(diffFile, sha, comparisonTo, ImagePreviewReader.MaxSmallBytes, token)
+                    : null;
+                token.ThrowIfCancellationRequested();
+                if (image is { IsTooLarge: false })
+                {
+                    images.Add(image with { Title = file.DisplayPath });
+                    continue;
+                }
+
+                lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, file.DisplayPath));
+                totalLines++;
                 sources.Add(SyntaxFileSource.FromBlobs(diffFile));
                 var fileLines = new List<DiffLine>();
                 if (diffFile is null)
                 {
                     fileLines.Add(new DiffLine(DiffLineKind.Context, null, null, "No diff"));
+                }
+                else if (image is not null)
+                {
+                    fileLines.Add(new DiffLine(DiffLineKind.Message, null, null, ImagePreviewReader.NotSmallMessage));
                 }
                 else if (diffFile.IsBinary)
                 {
@@ -670,7 +691,8 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
                 header,
                 colored,
                 anyHidden ? WhitespaceDiff.SomeHiddenNotice : null,
-                anyLarge ? LargeDiffState.SomeMessage : null);
+                anyLarge ? LargeDiffState.SomeMessage : null,
+                images.Count > 0 ? images : null);
         }
         catch (OperationCanceledException)
         {
@@ -680,6 +702,15 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
             ShowDiff(UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception), []);
         }
     }
+
+    private Task<ImageComparison?> ReadImageAsync(
+        DiffFile file,
+        string? sha,
+        string? comparisonTo,
+        int maxBytes,
+        CancellationToken token) =>
+        ImagePreviewReader.ReadAsync(
+            _session.Runner, _session.RepoPath, file, comparisonTo ?? sha ?? string.Empty, workingPath: null, maxBytes, token);
 
     // One read of all paths stops at a file that is too large, so each file is read alone. A read of the whole
     // selection could then lose the files after it.
@@ -752,6 +783,16 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
                     file.DisplayPath,
                     diffFile.IsRenamed ? [WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden: true)] : [],
                     largeNotice: LargeDiffState.Message);
+                return;
+            }
+
+            if (await ReadImageAsync(diffFile, sha, comparisonTo, ImagePreviewReader.MaxBytes, token) is { } picture)
+            {
+                token.ThrowIfCancellationRequested();
+                ShowDiff(
+                    file.DisplayPath,
+                    diffFile.IsBinary ? [] : [WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden: false)],
+                    images: [picture]);
                 return;
             }
 

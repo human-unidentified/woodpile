@@ -65,6 +65,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 - The buttons of a diff header are `DiffToolbar`. Its buttons are `mini icon diffTool`. The options menu holds the whitespace options and `Compact line height`. The class `on` shows that the diff leaves changes out.
 - `HiddenChangesNotice` says that the ignore options hide changes. Its `noticeLink` button shows them.
 - `LargeDiffNotice` says that a diff is too large to show. Its `noticeLink` button `Show anyway` reads all of it. Its state is `LargeDiffState`, one for each diff pane.
+- `ImageDiffView` shows the old and the new version of an image side by side. Each one has a `Border.imageFrame` (`removed` or `added`) over the checker brush `WpCheckerBrush`. A picture is never larger than its pixel size. Do not use it for text formats such as SVG.
 - A sidebar section header is `SidebarSectionHeader` with `Title`, `Count` and `IsExpanded`. Do not copy its markup.
 - Panels: `card`, `paneBar`, `paneBar commitHeader`, `paneHeader`, `banner`, `operation`, `statusBar`, `lineTop`, `lineBottom`, `lineLeft`, `lineRight`.
   `operation` is the yellow banner for a merge, rebase, cherry-pick or revert. Add `ok` when no conflict is left: the banner turns green (`WpOkBgBrush`, `WpOkBrush`). `warnDot` and `okDot` are the round status icons in its header.

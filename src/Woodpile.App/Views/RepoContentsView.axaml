@@ -145,6 +145,7 @@
                                            ShowAuthorColumn="False"
                                            AutomationProperties.Name="File contents" />
             </Grid>
+            <controls:ImageDiffView Images="{Binding ContentsImages}" />
             <TextBlock x:Name="LoadingHint"
                        Text="{Binding ContentsLoadingText}"
                        Classes="emptyHint"

@@ -29,6 +29,14 @@
     <FontFamily x:Key="WpMonoFontFamily">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono</FontFamily>
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+            <DrawingBrush x:Key="WpCheckerBrush" TileMode="Tile" DestinationRect="0,0,16,16">
+                <DrawingBrush.Drawing>
+                    <DrawingGroup>
+                        <GeometryDrawing Brush="#FFFFFF" Geometry="M0,0 H16 V16 H0 Z" />
+                        <GeometryDrawing Brush="#E6E6E6" Geometry="M0,0 H8 V8 H0 Z M8,8 H16 V16 H8 Z" />
+                    </DrawingGroup>
+                </DrawingBrush.Drawing>
+            </DrawingBrush>
             <SolidColorBrush x:Key="WpBgBrush" Color="#F3F3F3" />
             <SolidColorBrush x:Key="WpPaneBrush" Color="#F9F9F9" />
             <SolidColorBrush x:Key="WpCardBrush" Color="#FFFFFF" />
@@ -76,6 +84,14 @@
             <SolidColorBrush x:Key="WpGuideBrush" Color="#D6D6D6" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+            <DrawingBrush x:Key="WpCheckerBrush" TileMode="Tile" DestinationRect="0,0,16,16">
+                <DrawingBrush.Drawing>
+                    <DrawingGroup>
+                        <GeometryDrawing Brush="#2B2B2B" Geometry="M0,0 H16 V16 H0 Z" />
+                        <GeometryDrawing Brush="#3D3D3D" Geometry="M0,0 H8 V8 H0 Z M8,8 H16 V16 H8 Z" />
+                    </DrawingGroup>
+                </DrawingBrush.Drawing>
+            </DrawingBrush>
             <SolidColorBrush x:Key="WpBgBrush" Color="#1F1F1F" />
             <SolidColorBrush x:Key="WpScrimBrush" Color="#66000000" />
             <SolidColorBrush x:Key="WpInputBrush" Color="#2D2D2D" />

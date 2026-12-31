@@ -23,6 +23,15 @@ c() { # message, author
 mkdir -p src/notes src/sync docs tests
 printf '# Harbor Notes\n\nA small note taking tool.\n' > README.md
 printf 'namespace Harbor.Notes;\n\npublic sealed record Note(string Id, string Title, string Body);\n' > src/notes/Note.cs
+# A small picture for the image diff.
+base64 -d > docs/logo.png <<'EOF'
+iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABHNCSVQICAgIfAhkiAAAAPBJREFU
+eJzt2UsOAUEUQFHEekhYHwPWR8KGmJv51fU5ZwFdlb55SXfeZAIAAAAAAPy66bMPWGxWl9dc5Tud
+98en3uHsdVfhEQLEBIgJEBMgJkBMgJgAMQFiAsQEiM1HH3jaHUYfeZfldj30PBMQEyAmQEyAmAAx
+AWICxIb/B4z+zv50JiAmQEyAmAAxAWICxASI2QfcsA/4MwLEBIgJEBMgJkBMgJh9QMwExASICRAT
+ICZATICYALGf2wd823+GCYgJEBMgJkBMgJgAMQFi9gExExATICZATICYADEBYgLEBIgJEBMgJgAA
+AAAAAMCbXQFEJxAsQxupEQAAAABJRU5ErkJggg==
+EOF
 c "chore: create project skeleton"
 printf 'namespace Harbor.Notes;\n\npublic sealed class NoteStore\n{\n    private readonly Dictionary<string, Note> _notes = new();\n\n    public void Save(Note note) => _notes[note.Id] = note;\n\n    public Note? Find(string id) => _notes.GetValueOrDefault(id);\n}\n' > src/notes/NoteStore.cs
 c "feat: add in-memory note store"
@@ -68,6 +77,15 @@ git branch -q --set-upstream-to=origin/feat/sync-engine feat/sync-engine
 printf 'namespace Harbor.Notes;\n\npublic static class NoteSearch\n{\n    public static IEnumerable<Note> ByTitle(IEnumerable<Note> notes, string text) =>\n        notes.Where(n => n.Title.Contains(text, StringComparison.OrdinalIgnoreCase));\n\n    public static IEnumerable<Note> ByBody(IEnumerable<Note> notes, string text) =>\n        notes.Where(n => n.Body.Contains(text, StringComparison.OrdinalIgnoreCase));\n}\n' > src/notes/NoteSearch.cs
 c "feat: search notes by body text"
 # working copy changes
+base64 -d > docs/logo.png <<'EOF'
+iVBORw0KGgoAAAANSUhEUgAAAKAAAABgCAYAAACaJ3mZAAAABHNCSVQICAgIfAhkiAAAATBJREFU
+eJzt3LFNA0EQQNEzcgMOoB3cDESUQwTNmHYgoARIgQwt2q/l3ivAt7K+RqfV6LYNAAAAAAAAAAAA
+WN1h9Aeu7y4ff3OUNb09n4f/wz27qg/AvgmQlABJCZCUAEkJkJQASQmQlABJCZCUAEkdZz/w9el2
+9iN/5eb+pT7CrpiApARISoCkpr8D8t37w7b0PuXpcWyn1AQkJUBSAiQ1/R3QPRtfmYCkBEhKgKQE
+SEqApARISoCk7AP+4J5yLhOQlABJCZCUAEkJkJQASQmQlH1AUiYgKQGSEiApAZISICkBkhIgqX+3
+D+iecS0mICkBkhIgKd8HjI1+X291JiApAZISICn7gKRMQFICJCVAUgIkJUBSAiQlQFICJCVAUgIk
+JUAAAAAAAAAAAAAAhnwCogEU7VifuuIAAAAASUVORK5CYII=
+EOF
 printf 'namespace Harbor.Notes;\n\npublic sealed class NoteStore\n{\n    private readonly Dictionary<string, Note> _notes = new(StringComparer.Ordinal);\n\n    public int Count => _notes.Count;\n\n    public void Save(Note note)\n    {\n        ArgumentNullException.ThrowIfNull(note);\n        _notes[note.Id] = note;\n    }\n\n    public Note? Find(string id) => _notes.GetValueOrDefault(id);\n\n    public bool Remove(string id) => _notes.Remove(id);\n}\n' > src/notes/NoteStore.cs
 printf '## Search\n\nUse `harbor find <text>` to search titles and bodies.\n' > docs/search.md
 printf '# Changelog\n\n## Unreleased\n\n- Body search\n\n## 0.2.0\n\n- Markdown export\n- Title search\n' > CHANGELOG.md

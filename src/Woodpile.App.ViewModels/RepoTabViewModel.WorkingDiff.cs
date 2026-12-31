@@ -39,6 +39,9 @@ public partial class RepoTabViewModel
     public LargeDiffState LargeChangesDiff { get; } = new();
 
     [ObservableProperty]
+    private IReadOnlyList<ImageComparison>? _changesDiffImages;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWorkingDiffHunks))]
     private IReadOnlyList<HunkItem> _workingDiffHunks = [];
 
@@ -144,6 +147,7 @@ public partial class RepoTabViewModel
         {
             var lines = new List<DiffLine>();
             var sources = new List<SyntaxFileSource?>();
+            var images = new List<ImageComparison>();
             var totalLines = 0;
             var notShown = 0;
             for (var i = 0; i < changes.Count; i++)
@@ -156,6 +160,30 @@ public partial class RepoTabViewModel
 
                 token.ThrowIfCancellationRequested();
                 var change = changes[i];
+                ImageComparison? image = null;
+                if (images.Count < ImagePreviewReader.MaxSmallImages && ImagePreviewReader.IsImagePath(change.Path))
+                {
+                    await loading.StampAsync(change, token);
+                    image = await WorkingImagePreview.TryReadAsync(Session, change, ImagePreviewReader.MaxSmallBytes, token);
+                    token.ThrowIfCancellationRequested();
+                }
+
+                if (image is not null)
+                {
+                    loading.MarkImage(change, image);
+                    if (!image.IsTooLarge)
+                    {
+                        images.Add(image with { Title = change.DisplayPath });
+                        continue;
+                    }
+
+                    sources.Add(null);
+                    lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, change.DisplayPath));
+                    lines.Add(new DiffLine(DiffLineKind.Message, null, null, ImagePreviewReader.NotSmallMessage));
+                    totalLines += 2;
+                    continue;
+                }
+
                 sources.Add(null);
                 var fileLines = await loading.ReadLinesAsync(
                     change, sources, () => BuildWorkingFileDiffLinesAsync(change, sources, token), token);
@@ -192,7 +220,8 @@ public partial class RepoTabViewModel
                 header,
                 colored,
                 anyHidden ? WhitespaceDiff.SomeHiddenNotice : null,
-                largeNotice: anyLarge ? LargeDiffState.SomeMessage : null);
+                largeNotice: anyLarge ? LargeDiffState.SomeMessage : null,
+                images: images.Count > 0 ? images : null);
         }
         catch (OperationCanceledException)
         {
@@ -237,7 +266,8 @@ public partial class RepoTabViewModel
         IReadOnlyList<DiffLine>? lines,
         string? hiddenNotice = null,
         bool keepLimit = false,
-        string? largeNotice = null)
+        string? largeNotice = null,
+        IReadOnlyList<ImageComparison>? images = null)
     {
         lines = TakeChangesDiff(header, lines);
         if (!keepLimit)
@@ -250,11 +280,18 @@ public partial class RepoTabViewModel
         if (!string.Equals(ChangesDiffHeader, header, StringComparison.Ordinal))
         {
             ChangesDiffLines = null;
+            ChangesDiffImages = null;
         }
 
         ChangesDiffHeader = header;
         ChangesDiffHiddenNotice = hiddenNotice;
         ChangesDiffLines = lines;
+        // The same pictures keep their list, so a refresh does not decode them again.
+        if (images is null || ChangesDiffImages is not { } shown || !shown.SequenceEqual(images))
+        {
+            ChangesDiffImages = images;
+        }
+
         LargeChangesDiff.Notice = largeNotice;
         _isQuickChangesRun &= lines is null;
     }
@@ -274,6 +311,14 @@ public partial class RepoTabViewModel
                 if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
                 {
                     ShowChangesDiff($"{change.Path} (untracked folder)", []);
+                    return;
+                }
+
+                if (await ImagePreviewReader.ReadNewFileAsync(ToFullPath(change.Path), ImagePreviewReader.MaxBytes, token) is { } added)
+                {
+                    token.ThrowIfCancellationRequested();
+                    _loadingChanges.MarkImage(change, added);
+                    ShowChangesDiff(change.Path, [], images: [added]);
                     return;
                 }
 
@@ -328,6 +373,25 @@ public partial class RepoTabViewModel
                     change.DisplayPath,
                     diffFile.IsRenamed ? [WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden: true)] : [],
                     largeNotice: LargeDiffState.Message);
+                return;
+            }
+
+            if (await WorkingImagePreview.ReadAsync(Session, change, diffFile, ImagePreviewReader.MaxBytes, token) is { } picture)
+            {
+                token.ThrowIfCancellationRequested();
+                IReadOnlyList<DiffLine> text = [];
+                if (diffFile.IsBinary)
+                {
+                    _loadingChanges.MarkImage(change, picture);
+                }
+                else
+                {
+                    _workingDiffFile = diffFile;
+                    NotifyWorkingDiffChange();
+                    text = [WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden: false)];
+                }
+
+                ShowChangesDiff(change.DisplayPath, text, images: [picture]);
                 return;
             }
 
