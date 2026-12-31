@@ -86,6 +86,7 @@ public partial class RepoTabViewModel
     partial void OnSelectedChangeCountChanged(int value) => OnPropertyChanged(nameof(SelectedChangeActionLabel));
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedDiscardActionLabel))]
     private bool _selectedChangesAllUntracked;
 
     public string SelectedDiscardActionLabel => SelectedChangesAllUntracked ? "Delete" : "Discard";
