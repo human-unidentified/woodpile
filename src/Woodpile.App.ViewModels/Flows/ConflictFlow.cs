@@ -19,13 +19,13 @@ public sealed class ConflictFlow(
     }
 
     public Task UseOursAsync(RepoTabViewModel tab, ConflictFileItem item) =>
-        ResolveAsync(tab, item, Resolution.Ours);
+        tab.DialogCommands.RunAsync(() => ResolveAsync(tab, item, Resolution.Ours));
 
     public Task UseTheirsAsync(RepoTabViewModel tab, ConflictFileItem item) =>
-        ResolveAsync(tab, item, Resolution.Theirs);
+        tab.DialogCommands.RunAsync(() => ResolveAsync(tab, item, Resolution.Theirs));
 
     public Task MarkResolvedAsync(RepoTabViewModel tab, ConflictFileItem item) =>
-        ResolveAsync(tab, item, Resolution.MarkResolved);
+        tab.DialogCommands.RunAsync(() => ResolveAsync(tab, item, Resolution.MarkResolved));
 
     public async Task UndoResolvedAsync(RepoTabViewModel tab, ConflictFileItem item)
     {
