@@ -128,7 +128,7 @@ public sealed class FileHistoryStreamingTests
     [Fact]
     public async Task PartialBatch_IsPublishedByItsOwnTimer_BeforeEof()
     {
-        var ui = new ManualUiDispatcher();
+        var ui = new ManualUiDispatcher { Hold = true };
         var source = new ScriptedSource();
         var delay = new ManualDelay();
         using var history = Create(ui, source, delay);
@@ -144,9 +144,8 @@ public sealed class FileHistoryStreamingTests
         Assert.True(history.IsLoading);
         Assert.False(history.HasReachedEnd);
 
-        var firstPublished = WaitForSummaryAsync(history, "1 commit…");
-        firstDelay.Fire();
-        await firstPublished;
+        await PublishBatchAsync(ui, firstDelay);
+        Assert.Equal("1 commit…", history.Summary);
         Assert.Equal(commits[0].Commit.Sha, Assert.Single(history.Entries).Sha);
         Assert.True(history.IsLoading);
         Assert.False(history.HasReachedEnd);
@@ -157,12 +156,12 @@ public sealed class FileHistoryStreamingTests
         script.Emit(commits[1]);
         var secondDelay = await delay.NextAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(2, delay.Intervals.Count);
-        var secondPublished = WaitForSummaryAsync(history, "2 commits…");
-        secondDelay.Fire();
-        await secondPublished;
+        await PublishBatchAsync(ui, secondDelay);
+        Assert.Equal("2 commits…", history.Summary);
         Assert.Equal(2, history.Entries.Count);
         Assert.False(open.IsCompleted);
 
+        ui.Hold = false;
         script.Complete();
         await open.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("2 commits", history.Summary);
@@ -382,6 +381,15 @@ public sealed class FileHistoryStreamingTests
         Assert.False(history.CanRetry);
         await history.OpenAsync(Query);
         await history.RetryAsync();
+    }
+
+    // Runs the UI action on this thread, so all of its changes are visible on return.
+    // A wait for one property can resume while the publisher thread is still inside the action.
+    private static async Task PublishBatchAsync(ManualUiDispatcher ui, PendingDelay delay)
+    {
+        delay.Fire();
+        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5));
+        ui.ReleaseOne();
     }
 
     private static FileHistoryViewModel Create(ManualUiDispatcher ui, ScriptedSource source, ManualDelay delay) =>
