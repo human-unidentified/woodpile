@@ -26,6 +26,10 @@ internal sealed class ImageDiffView : Decorator
     private const double MinListImageHeight = 64;
     private const double MaxListImageHeight = 200;
 
+    // A picture that is shown alone keeps at least this height with its labels and controls. Below it the view scrolls.
+    private const double MinTwoVersionsHeight = 280;
+    private const double MinOneVersionHeight = 160;
+
     // The title, the labels and the padding around one picture of the list.
     private const double ListTextHeight = 96;
 
@@ -79,7 +83,12 @@ internal sealed class ImageDiffView : Decorator
     // One picture of the list fits in the view, also when the view is low.
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (Child is ScrollViewer { Content: StackPanel list })
+        if (Child is ScrollViewer { Content: Grid single })
+        {
+            var min = single.ColumnDefinitions.Count == 1 ? MinOneVersionHeight : MinTwoVersionsHeight;
+            single.MaxHeight = Math.Max(availableSize.Height, min) - single.Margin.Top - single.Margin.Bottom;
+        }
+        else if (Child is ScrollViewer { Content: StackPanel list })
         {
             var text = ListTextHeight + DiffFileHeader.Height(_headerFontSize);
             var height = new GridLength(
@@ -128,7 +137,7 @@ internal sealed class ImageDiffView : Decorator
 
         if (images[0].Title is null)
         {
-            Child = Build(images[0]);
+            Child = new ScrollViewer { Content = Build(images[0]) };
             return;
         }
 

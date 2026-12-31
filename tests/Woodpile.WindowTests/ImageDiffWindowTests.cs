@@ -139,6 +139,33 @@ public sealed class ImageDiffWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task CommitDetails_InALowPane_KeepThePictureReadable()
+    {
+        using var repo = new TempRepo();
+        var path = Path.Combine(repo.RepoPath, "logo.png");
+        File.WriteAllBytes(path, Png(400, 300, SKColors.Red));
+        repo.Commit("Base");
+        File.WriteAllBytes(path, Png(480, 320, SKColors.Green));
+        repo.Commit("Change");
+
+        await app.RunAsync(async driver =>
+        {
+            driver.Window.Height = driver.Window.MinHeight;
+            await driver.OpenAsync(repo, commits: 2);
+            var commit = driver.Window.GetVisualDescendants().OfType<DiffPane>().First(pane => pane.Name == "DiffGrid");
+            await driver.WaitForAsync(() => Toggle(commit, "Swipe") is { IsEffectivelyVisible: true });
+            await driver.WaitForAsync(() => Pictures(commit).All(picture => picture.Bounds.Height >= 95));
+
+            // The pane is low, so the switch is below the picture, out of view.
+            Toggle(commit, "Swipe")!.BringIntoView();
+            commit.UpdateLayout();
+            WindowDriver.Click(Toggle(commit, "Swipe")!);
+            var overlay = commit.GetVisualDescendants().OfType<ImageOverlay>().Single();
+            await driver.WaitForAsync(() => overlay.IsEffectivelyVisible && overlay.Bounds.Height >= 95);
+        });
+    }
+
     private static ToggleButton? Toggle(Control view, string text) => view.GetVisualDescendants()
         .OfType<ToggleButton>().SingleOrDefault(button => Equals(button.Content, text));
 
