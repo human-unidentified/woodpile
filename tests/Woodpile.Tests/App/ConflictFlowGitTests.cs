@@ -223,6 +223,27 @@ public sealed class ConflictFlowGitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Abort_TakesTheDialogQueueOfTheTab()
+    {
+        await StartConflictAsync("a.txt", "merge", "one");
+        var opened = false;
+        _dialogs.AnswerAsync(false, async () =>
+        {
+            await _main.Conflicts.AbortAsync(_tab);
+            await _tab.DialogCommands.RunAsync(() =>
+            {
+                opened = true;
+                return Task.CompletedTask;
+            });
+        });
+
+        await _main.Conflicts.AbortAsync(_tab);
+
+        Assert.False(opened);
+        Assert.Single(_dialogs.Shown);
+    }
+
+    [Fact]
     public async Task Abort_Rebase_WarnsThatTrackedChangesAreLost()
     {
         await StartConflictAsync("a.txt", "rebase", "one");
