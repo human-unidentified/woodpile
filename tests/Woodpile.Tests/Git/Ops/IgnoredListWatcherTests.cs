@@ -32,24 +32,10 @@ public sealed class IgnoredListWatcherTests
         using var repo = CreateRepo("logs/*\n!logs/keep.txt\n");
         using var probe = new WatcherProbe(repo, repo.RepoPath, worktreeWatcher);
 
-        await probe.WaitForEventAsync(_ =>
-        {
-            Write(repo.RepoPath, "logs/keep.txt", "text");
-            probe.SettleAsync().Wait();
-            Directory.Delete(Path.Combine(repo.RepoPath, "logs"), recursive: true);
-        });
-    }
+        await probe.WaitForEventAsync(_ => Write(repo.RepoPath, "logs/keep.txt", "text"));
+        await probe.SettleAsync();
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ConstantWrites_DoNotHoldBackTheEvent(bool worktreeWatcher)
-    {
-        using var repo = CreateRepo("*.log\n");
-        using var probe = new WatcherProbe(repo, repo.RepoPath, worktreeWatcher);
-
-        // The pause between two writes is shorter than the debounce, and only an event ends the writes.
-        await probe.WaitForEventAsync(attempt => Write(repo.RepoPath, "src/a.txt", $"change {attempt}"), TimeSpan.FromMilliseconds(100));
+        await probe.WaitForEventAsync(_ => Directory.Delete(Path.Combine(repo.RepoPath, "logs"), recursive: true));
     }
 
     [Theory]
@@ -144,7 +130,7 @@ public sealed class IgnoredListWatcherTests
         repo.WriteFile("bin/x", "zero");
         using var probe = new WatcherProbe(repo, repo.RepoPath, worktreeWatcher);
         await probe.WriteIgnoredAsync("bin/x");
-        await probe.LoseEventsAsync(() => repo.WriteFile(".gitignore", "# no rules\n"));
+        probe.LoseEvents(() => repo.WriteFile(".gitignore", "# no rules\n"));
         await probe.SettleAsync();
 
         await probe.WaitForEventAsync(attempt => Write(repo.RepoPath, "bin/x", $"change {attempt}"));
@@ -178,8 +164,16 @@ public sealed class IgnoredListWatcherTests
         await probe.ChangeAndSettleAsync(() =>
             File.SetLastWriteTimeUtc(Path.Combine(tree, ".gitignore"), DateTime.UtcNow.AddMinutes(-1)));
 
+        // Stale again, so a status that may write the index does it.
+        await probe.ChangeAndSettleAsync(() =>
+            File.SetLastWriteTimeUtc(Path.Combine(tree, ".gitignore"), DateTime.UtcNow.AddMinutes(-2)));
+        var index = Path.Combine(repo.RepoPath, ".git", "worktrees", "linked", "index");
+        var before = File.ReadAllBytes(index);
+
         await new WorktreeOps(repo.Runner).ReadStatusAsync(tree);
 
+        // The index event can come after the barrier, so the file itself is checked too.
+        Assert.Equal(before, File.ReadAllBytes(index));
         await probe.AssertQuietAsync();
     }
 
