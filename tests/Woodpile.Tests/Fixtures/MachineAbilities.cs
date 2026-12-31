@@ -20,6 +20,8 @@ internal static class MachineAbilities
         MachineAbility.GitReftable => GitReftableReason(),
         MachineAbility.LineBreakInPath when OperatingSystem.IsWindows() => "Windows allows no line break in a file name.",
         MachineAbility.LineBreakInPath => null,
+        MachineAbility.IgnoreCaseInPath when OperatingSystem.IsLinux() => "On Linux, file names with another letter case are different files.",
+        MachineAbility.IgnoreCaseInPath => null,
         _ => Works(ability) ? null : $"This account or shell cannot test it: {ability} has no effect.",
     };
 

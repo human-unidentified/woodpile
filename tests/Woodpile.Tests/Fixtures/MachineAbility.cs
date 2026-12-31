@@ -11,4 +11,5 @@ public enum MachineAbility
     GitLastModified,
     GitReftable,
     LineBreakInPath,
+    IgnoreCaseInPath,
 }

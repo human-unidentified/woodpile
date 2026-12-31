@@ -26,21 +26,12 @@ internal sealed class SubmoduleFolderReader
             .Select(entry => entry.Path)
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        var files = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var paths in submodules.SelectMany(WithParents).Distinct(StringComparer.Ordinal).Chunk(PathsPerCall))
+        if (submodules.Count == 0)
         {
-            var tree = await _runner.RunAsync(
-                repoPath,
-                ["ls-tree", "-z", commit, "--", .. paths],
-                new GitOptions { BackgroundRead = true },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            // "<mode> <type> <sha>TAB<path>". A symlink is a blob too.
-            files.UnionWith(tree.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Split('\t', 2))
-                .Where(parts => parts[0].Split(' ')[1] == "blob")
-                .Select(parts => parts[1]));
+            return [];
         }
 
+        var files = await ReadFilesAtAsync(repoPath, commit, submodules, cancellationToken).ConfigureAwait(false);
         var lost = new List<string>();
         foreach (var path in submodules.Where(path => WithParents(path).Any(files.Contains)))
         {
@@ -94,6 +85,56 @@ internal sealed class SubmoduleFolderReader
         {
             return true;
         }
+    }
+
+    /// <returns>The files of the commit that can be in place of a submodule or of its parent folder.</returns>
+    private async Task<HashSet<string>> ReadFilesAtAsync(
+        string repoPath,
+        string commit,
+        IReadOnlyList<string> submodules,
+        CancellationToken cancellationToken)
+    {
+        var ignoreCase = await _runner.RunAsync(
+            repoPath,
+            ["config", "--type=bool", "--default=false", "--get", "core.ignorecase"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var names = ignoreCase.StandardOutput.Trim() == "true" ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var parents = submodules.SelectMany(path => WithParents(path).Skip(1)).ToHashSet(names);
+        var files = new HashSet<string>(names);
+
+        // "ls-tree" finds a path only in its exact letter case, so list each folder level and compare the names here.
+        var level = await ReadTreeAsync(repoPath, commit, [], cancellationToken).ConfigureAwait(false);
+        while (level.Count > 0)
+        {
+            files.UnionWith(level.Where(entry => entry.Type == "blob").Select(entry => entry.Path));
+            var folders = level.Where(entry => entry.Type == "tree" && parents.Contains(entry.Path)).Select(entry => entry.Path + "/").ToList();
+            level = [];
+            foreach (var paths in folders.Chunk(PathsPerCall))
+            {
+                level.AddRange(await ReadTreeAsync(repoPath, commit, paths, cancellationToken).ConfigureAwait(false));
+            }
+        }
+
+        return files;
+    }
+
+    private async Task<List<(string Type, string Path)>> ReadTreeAsync(
+        string repoPath,
+        string commit,
+        string[] folders,
+        CancellationToken cancellationToken)
+    {
+        var tree = await _runner.RunAsync(
+            repoPath,
+            ["ls-tree", "-z", commit, "--", .. folders],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        // "<mode> <type> <sha>TAB<path>". A symlink is a blob too.
+        return tree.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('\t', 2))
+            .Select(parts => (parts[0].Split(' ')[1], parts[1]))
+            .ToList();
     }
 
     private async Task<List<(string Path, bool IsSubmodule, bool IsMarked)>> ReadIndexAsync(

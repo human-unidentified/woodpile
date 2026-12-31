@@ -84,6 +84,44 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
     }
 
     [Theory]
+    [InlineData("libs/CHILD")]
+    [InlineData("LIBS/child")]
+    [InlineData("LIBS")]
+    public async Task Switch_FileWithAnotherLetterCase_RefusesWhenGitIgnoresCase(string file)
+    {
+        CommitFile("file.txt");
+        CommitSubmodule();
+        ReplaceSubmoduleOnSide(file);
+        AddLoss("untracked");
+        var reader = new SubmoduleFolderReader(_repo.Runner);
+
+        _repo.Run("config", "core.ignorecase", "false");
+        Assert.Empty(await reader.ReadLostAsync(_repo.RepoPath, "side", CancellationToken.None));
+
+        _repo.Run("config", "core.ignorecase", "true");
+        await AssertRefusedAsync(() => RunAsync("checkout"));
+    }
+
+    [NeedsTheory(MachineAbility.IgnoreCaseInPath)]
+    [InlineData("merge", "libs/CHILD")]
+    [InlineData("merge", "LIBS")]
+    [InlineData("rebase", "libs/CHILD")]
+    [InlineData("rebase", "LIBS")]
+    [InlineData("cherry-pick", "libs/CHILD")]
+    [InlineData("cherry-pick", "LIBS")]
+    [InlineData("stash apply", "libs/CHILD")]
+    [InlineData("stash apply", "LIBS")]
+    public async Task IncomingFile_WithAnotherLetterCase_Refuses(string way, string file)
+    {
+        CommitFile("file.txt");
+        CommitSubmodule();
+        ReplaceSubmoduleOnSide(file);
+        CommitFile("own.txt");
+
+        await AssertRefusedAsync(() => RunAsync(way));
+    }
+
+    [Theory]
     [InlineData("checkout", SubmodulePath)]
     [InlineData("checkout", "libs")]
     [InlineData("detached", SubmodulePath)]
@@ -148,6 +186,12 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
                 break;
             case "merge":
                 await merges.MergeAsync(_repo.RepoPath, "side");
+                break;
+            case "rebase":
+                await merges.RebaseAsync(_repo.RepoPath, "side");
+                break;
+            case "cherry-pick":
+                await merges.CherryPickAsync(_repo.RepoPath, _repo.Run("rev-parse", "side").StandardOutput.Trim());
                 break;
             default:
                 var index = _repo.Run("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Index").StandardOutput.Trim();
