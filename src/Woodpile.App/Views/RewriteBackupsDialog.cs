@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -131,7 +132,8 @@ public sealed class RewriteBackupsDialog : DialogBase
         };
         var date = new TextBlock { Text = backup.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
         var kind = new TextBlock { Text = RewriteBackupText.KindText(backup), TextTrimming = TextTrimming.CharacterEllipsis };
-        var sha = new TextBlock { Text = backup.ShortSha, Classes = { "mono" } };
+        // The zero-width run has the font of the other columns, so the smaller mono text gets their baseline.
+        var sha = new TextBlock { Inlines = [new Run("\u200B"), new Run(backup.ShortSha) { Classes = { "mono", "caption" } }] };
         // The deleted branch is named here, because the second column says what happened to it.
         var description = backup.Kind == BackupKind.Branch ? $"{backup.Branch}: {backup.Subject}" : backup.Subject;
         var subject = new TextBlock { Text = description, TextTrimming = TextTrimming.CharacterEllipsis };
