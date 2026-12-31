@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
+Woodpile 0.7.0 shows changed images, lets you select text in Blame and Contents, and protects submodules.
+
+- **Images.** See the old and new picture side by side, or compare them with Swipe and Onion skin.
+- **Text selection.** Select and copy text in Blame and in Browse files.
+- **Blame from a diff.** Open Blame from commit details or Changes and move between the files.
+- **Diff headers.** A diff of several files shows which file you are reading.
+- **Submodules are safer.** Git can no longer delete your work in a submodule folder without a word.
+- **Stash and update.** Stash drop and Update submodules keep more of your work.
+- **Faster.** Large selections in Changes, long sidebar lists and pull with rebase are much faster.
+- **Small windows.** Blame, diffs, pictures and History stay readable.
+
 ### Added
 - Image files (PNG, JPEG, GIF, BMP, ICO, WebP) show as pictures in Changes, commit details, comparisons, file history and Browse files: the old and the new version side by side, with their size in pixels and in bytes. A selection of several files shows the pictures of up to 1 MB; an image over 20 MB or 40 megapixels is not previewed.
 - Text selection in the Contents view of Browse files: drag, double and triple click, Shift+click and the keyboard, `Ctrl+A` and `Ctrl+C`, and a context menu with Copy, Copy line, Select all, Find and Blame this line.
@@ -20,7 +33,8 @@
 - Blame opens another file, or the same file again, at its first line, not at the scroll position of the previous one.
 - In a narrow window Blame drops the date, then the author name, from its left column, so the code stays readable. The tooltip still shows them.
 - The horizontal scroll bar of Blame and Contents no longer covers the last line.
-- In a narrow History pane, `Current branch | All branches` shows as `Current | All` and is not cut off.- With whitespace changes hidden, the left half of a side-by-side diff shows the old text in context lines.
+- In a narrow History pane, `Current branch | All branches` shows as `Current | All` and is not cut off.
+- With whitespace changes hidden, the left half of a side-by-side diff shows the old text in context lines.
 - The Worktrees, Stash and Submodules sections of the sidebar open and refresh fast with many entries: they build only the rows near the view.
 - History keeps your place when you scroll during the first load. It no longer jumps to HEAD at the end of the load.
 - The graph column of History no longer narrows and widens again when you switch between Current branch and All branches in a long history with branches.
