@@ -25,10 +25,13 @@ public readonly record struct BlameColumns(
     public const int NameChars = 14;
     public const int DateChars = 13;
 
+    private const int MinTextChars = 30;
     private const double StripPixels = 4.0;
     private const double Padding = 8.0;
 
-    public static BlameColumns Create(double charWidth, double gutterWidth, bool showAuthorColumn = true)
+    /// <summary>A narrow view drops the date, then the name, so that the text keeps its space.</summary>
+    public static BlameColumns Create(
+        double charWidth, double gutterWidth, bool showAuthorColumn = true, double width = double.PositiveInfinity)
     {
         if (!showAuthorColumn)
         {
@@ -39,6 +42,16 @@ public readonly record struct BlameColumns(
         var nameX = shaX + ((ShaChars + 1) * charWidth);
         var dateX = nameX + ((NameChars + 1) * charWidth);
         var authorWidth = dateX + (DateChars * charWidth) + Padding;
+        var widest = width - gutterWidth - 1 - Padding - (MinTextChars * charWidth);
+        if (authorWidth > widest)
+        {
+            authorWidth = Math.Min(dateX, nameX + (NameChars * charWidth) + Padding);
+            if (authorWidth > widest)
+            {
+                authorWidth = Math.Min(nameX, shaX + (ShaChars * charWidth) + Padding);
+            }
+        }
+
         return new BlameColumns(
             StripPixels,
             authorWidth,

@@ -533,6 +533,7 @@ public sealed partial class BlameViewControl : Decorator
             scrollViewer.SizeChanged += (_, _) =>
             {
                 HideToolTip();
+                UpdateColumns();
                 InvalidateMeasure();
                 InvalidateVisual();
             };
@@ -551,7 +552,7 @@ public sealed partial class BlameViewControl : Decorator
             {
                 _lineWidths = null;
                 _maxLineWidth = 0;
-                _columns = BlameColumns.Create(_charWidth, _gutterWidth, _showAuthorColumn);
+                UpdateColumns();
                 return;
             }
 
@@ -560,9 +561,21 @@ public sealed partial class BlameViewControl : Decorator
             _measurementIndex = 0;
             _measuredLineCount = 0;
             _maxLineWidth = 0;
-            _columns = BlameColumns.Create(_charWidth, _gutterWidth, _showAuthorColumn);
+            UpdateColumns();
             _setMeasuring(true);
             ScheduleMeasurement(_measurementVersion);
+        }
+
+        private void UpdateColumns()
+        {
+            var width = _scrollViewer?.Bounds.Width is > 0 and var shown ? shown : double.PositiveInfinity;
+            var columns = BlameColumns.Create(_charWidth, _gutterWidth, _showAuthorColumn, width);
+            if (columns.AuthorWidth != _columns.AuthorWidth)
+            {
+                _authorCache.Clear();
+            }
+
+            _columns = columns;
         }
 
         private ContentsLine CreateContentLine(int lineIndex)
@@ -1078,11 +1091,15 @@ public sealed partial class BlameViewControl : Decorator
                 }
 
                 texts = commit.IsUncommitted
-                    ? new AuthorTexts(CreateText("Uncommitted", _muted), null, null)
+                    ? new AuthorTexts(CreateText(Truncate("Uncommitted", _columns.NameX < _columns.AuthorWidth ? BlameColumns.NameChars : BlameColumns.ShaChars), _muted), null, null)
                     : new AuthorTexts(
                         CreateText(commit.ShortSha, _foreground),
-                        CreateText(Truncate(commit.AuthorName, BlameColumns.NameChars), _foreground),
-                        CreateText(Truncate(BlameAge.Describe(commit.AuthorTime, _now), BlameColumns.DateChars), _muted));
+                        _columns.NameX < _columns.AuthorWidth
+                            ? CreateText(Truncate(commit.AuthorName, BlameColumns.NameChars), _foreground)
+                            : null,
+                        _columns.DateX < _columns.AuthorWidth
+                            ? CreateText(Truncate(BlameAge.Describe(commit.AuthorTime, _now), BlameColumns.DateChars), _muted)
+                            : null);
                 _authorCache.Add(line, texts);
             }
 
