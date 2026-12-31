@@ -67,6 +67,19 @@ public sealed partial class CommitDetailsViewModel
         CommitSelectionChanged?.Invoke();
     }
 
+    public void SelectCommitFile(string path)
+    {
+        if (IsCommitFilesStale || _commitTree is not { } tree || CommitFiles.FirstOrDefault(file => file.Path == path) is not { } file)
+        {
+            return;
+        }
+
+        IReadOnlyList<ITreeRow> rows = [];
+        ChangeCommitRows(() => rows = tree.RowsFor([file]));
+        SelectCommitRows(rows);
+        CommitRowsShown?.Invoke(null, true);
+    }
+
     public void SetCommitFolderExpanded(FileFolderRow folder, bool expanded, bool withSubfolders = false)
     {
         if (IsCommitFilesStale || _commitTree is not { } tree)

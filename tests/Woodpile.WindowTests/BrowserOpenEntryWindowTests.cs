@@ -246,7 +246,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             grid.ColumnDefinitions[0].Width = new GridLength(LayoutLimits.FileHistoryListMinWidth);
             window.UpdateLayout();
             var blame = overlay.GetVisualDescendants().OfType<Button>()
-                .Single(button => Equals(button.Content, "Blame"));
+                .Single(button => button.IsVisible && Equals(button.Content, "Blame"));
             var header = Assert.IsType<StackPanel>(blame.Parent);
             var buttons = header.Children.OfType<Button>().ToList();
             Assert.Equal(3, buttons.Count);

@@ -162,8 +162,19 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
     private string? _comparisonFromSha;
     private string? _comparisonToSha;
 
+    internal const string BlameTip = "Show who changed each line of the file. Shortcut: Ctrl+Shift+A";
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBlameSelectedFile), nameof(BlameToolTip))]
     private CommitFileItem? _selectedCommitFile;
+
+    public bool CanBlameSelectedFile => BlameReason is null;
+
+    public string BlameToolTip => BlameReason ?? BlameTip;
+
+    private string? BlameReason => SelectedCommitFile is { } file
+        ? BlameTargetRule.For(file, string.Empty, IsComparingCommits).Reason
+        : "Select one file to blame.";
 
     [ObservableProperty]
     private string _commitSubject = "Select a commit";

@@ -7,15 +7,25 @@
       x:DataType="vm:DiffDisplayViewModel"
       RowDefinitions="Auto,Auto,*">
     <Border Grid.Row="0" Classes="paneHeader" DataContext="{Binding $parent[views:DiffPane].Display}">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
             <TextBlock Text="{Binding $parent[views:DiffPane].Title}"
                        Classes="mono muted"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding $parent[views:DiffPane].Title}" />
-            <views:DiffToolbar Grid.Column="1"
+            <Button Grid.Column="1"
+                    x:Name="BlameButton"
+                    Classes="outline"
+                    Content="Blame"
+                    Click="OnBlameButtonClick"
+                    IsVisible="{Binding $parent[views:DiffPane].ShowsBlame}"
+                    IsEnabled="{Binding $parent[views:DiffPane].CanBlame}"
+                    ToolTip.Tip="{Binding $parent[views:DiffPane].BlameToolTip}"
+                    ToolTip.ShowOnDisabled="True"
+                    VerticalAlignment="Center" />
+            <views:DiffToolbar Grid.Column="2"
                                Target="{Binding #DiffView}" />
-            <Border Grid.Column="2"
+            <Border Grid.Column="3"
                     Classes="seg"
                     VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
