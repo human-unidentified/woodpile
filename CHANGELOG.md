@@ -18,6 +18,9 @@
 - Update all branches keeps a submodule with the `rebase` or `merge` update mode when its autostash would lose files.
 - In a repository with no commits, the Discard button is off until you select files in the Changes view.
 
+### Fixed
+- Pull with rebase, rebase and history edits start much faster on a branch with many local commits or merges: the check for files that git would overwrite no longer starts several git processes for each commit.
+
 ## [0.6.0] - 2026-12-31
 
 Woodpile 0.6.0 adds a command for all branches and more protection for your work.
