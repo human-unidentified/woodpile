@@ -7,11 +7,69 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public partial class MainWindow
+/// <summary>The bar at the bottom of the window: the branch, the last message and the notices of the repository.</summary>
+public sealed partial class StatusBarView : Border
 {
     private const string CommitGraphDocumentationUrl = "https://git-scm.com/docs/git-commit-graph";
     private const string FsmonitorDocumentationUrl =
         "https://git-scm.com/docs/git-config#Documentation/git-config.txt-corefsmonitor";
+
+    public StatusBarView()
+    {
+        InitializeComponent();
+        BranchTipHint.Text = Shortcuts.Format("Switch branch or create a new one. Shortcut: Ctrl+Shift+B");
+    }
+
+    protected override Type StyleKeyOverride => typeof(Border);
+
+    internal MainWindow Owner { get; set; } = null!;
+
+    private void OnBranchPickerClick(object? sender, RoutedEventArgs e) => Owner.ShowBranchPicker(BranchButton);
+
+    private void OnFetchClick(object? sender, RoutedEventArgs e) => Owner.OnFetchClick(sender, e);
+
+    private void OnToggleCommandLogClick(object? sender, RoutedEventArgs e) => Owner.OnToggleCommandLogClick(sender, e);
+
+    private async void OnDiscardCopiesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await Owner.RunUiAsync(() => viewModel.DiscardCopies.OpenAsync(tab), "Discard copies");
+        }
+    }
+
+    internal async void OnOptimizeRepositoryClick(object? sender, RoutedEventArgs e)
+    {
+        SlowStatusButton.Flyout?.Hide();
+        await Owner.RunUiAsync(async () =>
+        {
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await Owner.OptimizeRepositoryAsync(tab);
+            }
+        }, "Optimize repository");
+    }
+
+    private void OnDismissHealthSuggestionClick(object? sender, RoutedEventArgs e)
+    {
+        SlowStatusButton.Flyout?.Hide();
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        tab.Health.DismissHealthSuggestion();
+        viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
+    }
+
+    private void OnCloseHealthBannerClick(object? sender, RoutedEventArgs e)
+    {
+        SlowStatusButton.Flyout?.Hide();
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            tab.Health.CloseHealthBanner();
+        }
+    }
 
     private void OnCommitGraphStatusClick(object? sender, RoutedEventArgs e) =>
         ShowOptimizeFlyout(
@@ -46,7 +104,7 @@ public partial class MainWindow
         learnMore.Click += async (_, _) =>
         {
             flyout.Hide();
-            await RunShellActionAsync("Open documentation", () => _platformShell.OpenUrl(documentationUrl));
+            await Owner.OpenDocumentationAsync(documentationUrl);
         };
 
         flyout.Content = new StackPanel

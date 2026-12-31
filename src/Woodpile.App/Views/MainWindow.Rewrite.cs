@@ -13,14 +13,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnDiscardCopiesClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-        {
-            await RunUiAsync(() => viewModel.DiscardCopies.OpenAsync(tab), "Discard copies");
-        }
-    }
-
     private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel
@@ -50,5 +42,4 @@ public sealed partial class MainWindow
             await RunUiAsync(() => viewModel.Rewrite.DropAsync(tab, commit), "Drop commit");
         }
     }
-
 }

@@ -120,9 +120,7 @@ public sealed partial class MainWindow
         }, "Create branch");
     }
 
-    private void OnBranchPickerClick(object? sender, RoutedEventArgs e) => ShowBranchPicker(BranchButton);
-
-    private void ShowBranchPicker(Button? button)
+    internal void ShowBranchPicker(Button? button)
     {
         if (button is null
             || DataContext is not MainWindowViewModel viewModel
@@ -167,7 +165,7 @@ public sealed partial class MainWindow
             {
                 var anchor = sender is Button { IsEffectivelyVisible: true } button
                     ? button
-                    : sender is ToolbarButton && MoreButton.IsEffectivelyVisible ? MoreButton : BranchButton;
+                    : sender is ToolbarButton && MoreButton.IsEffectivelyVisible ? MoreButton : StatusBarHost.BranchButton;
                 var entries = candidates
                     .Select(candidate => new BranchPickEntry(candidate.Label, () => viewModel.Merge.ConfirmAndMergeAsync(tab, candidate.SourceRef)))
                     .ToList();
@@ -254,7 +252,7 @@ public sealed partial class MainWindow
 
         searchBox.KeyDown += OnPickerKeyDown;
         listBox.KeyDown += OnPickerKeyDown;
-        if (ReferenceEquals(button, BranchButton))
+        if (ReferenceEquals(button, StatusBarHost.BranchButton))
         {
             flyout.Placement = PlacementMode.TopEdgeAlignedLeft;
         }
@@ -265,5 +263,5 @@ public sealed partial class MainWindow
         flyout.ShowAt(button);
     }
 
-    private void OnSwitchBranchClick(object? sender, RoutedEventArgs e) => ShowBranchPicker(BranchButton);
+    private void OnSwitchBranchClick(object? sender, RoutedEventArgs e) => ShowBranchPicker(StatusBarHost.BranchButton);
 }

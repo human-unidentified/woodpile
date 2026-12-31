@@ -65,6 +65,9 @@ public sealed partial class MainWindow
         flyout.ShowAt(button, showAtPointer: true);
     }
 
+    internal Task OpenDocumentationAsync(string url) =>
+        RunShellActionAsync("Open documentation", () => _platformShell.OpenUrl(url));
+
     private async Task RunShellActionAsync(string title, Action action)
     {
         try

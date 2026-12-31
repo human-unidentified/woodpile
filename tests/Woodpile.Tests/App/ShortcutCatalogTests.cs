@@ -12,7 +12,8 @@ public sealed class ShortcutCatalogTests
     private static readonly string MenuXaml = File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.axaml"));
 
     private static readonly string TipSources = MenuXaml
-        + File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.axaml.cs"));
+        + File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.axaml.cs"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "StatusBarView.axaml.cs"));
 
     private static readonly string ViewsCode = string.Concat(
         Directory.EnumerateFiles(ViewsFolder, "*.cs").Select(File.ReadAllText));

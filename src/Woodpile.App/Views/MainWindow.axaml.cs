@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         CommandLogHost.Owner = this;
+        StatusBarHost.Owner = this;
         _findShortcut = new FindShortcut(this, MainMenu);
         SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
@@ -126,7 +127,6 @@ public sealed partial class MainWindow : Window
         }
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
-        BranchTipHint.Text = Shortcuts.Format("Switch branch or create a new one. Shortcut: Ctrl+Shift+B");
         CommitTipHint.Text = Shortcuts.Format("Create the commit from the staged changes. Shortcut: Ctrl+Enter in the commit message box");
         ToolTip.SetTip(CommitMenuItem, Shortcuts.Format("Show Changes. Ctrl+Enter commits from the commit message box."));
         ToolTip.SetTip(StageAllButton, "Stage all unstaged changes. Shortcut: Ctrl+Shift+S");
@@ -162,7 +162,7 @@ public sealed partial class MainWindow : Window
             FitChangesDiffHeader();
         };
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
-        BlameHost.OptimizeRequested += (_, _) => OnOptimizeRepositoryClick(this, new RoutedEventArgs());
+        BlameHost.OptimizeRequested += (_, _) => StatusBarHost.OnOptimizeRepositoryClick(this, new RoutedEventArgs());
         SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
         Opened += OnWindowOpened;
         Closing += OnWindowClosing;

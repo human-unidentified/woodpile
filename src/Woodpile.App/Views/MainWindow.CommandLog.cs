@@ -42,7 +42,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnToggleCommandLogClick(object? sender, RoutedEventArgs e)
+    internal void OnToggleCommandLogClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
