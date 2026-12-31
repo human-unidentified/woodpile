@@ -144,7 +144,6 @@ public sealed class MergeOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
-    /// <param name="message">For a merge: the commit message to use. Null or blank keeps the message that git prepared.</param>
     // The view can be older than the repository: the merge can end, or a rebase can start, in another program.
     private async Task ThrowIfStateChangedAsync(string repoPath, RepoState shown, CancellationToken cancellationToken)
     {
@@ -154,6 +153,7 @@ public sealed class MergeOps
         }
     }
 
+    /// <param name="message">For a merge: the commit message to use. Null or blank keeps the message that git prepared.</param>
     public async Task ContinueAsync(
         string repoPath,
         RepoState state,

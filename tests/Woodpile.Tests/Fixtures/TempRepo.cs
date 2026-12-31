@@ -51,7 +51,7 @@ public sealed class TempRepo : IDisposable
         }
     }
 
-    /// <summary>Replaces this new repository with a copy of another one. See <see cref="SharedStart"/>.</summary>
+    /// <summary>Replaces this new repository with a copy of another one. See <c>SharedStart</c>.</summary>
     internal void CopyFrom(string sourcePath)
     {
         var gitDirectory = Path.Combine(RepoPath, ".git");

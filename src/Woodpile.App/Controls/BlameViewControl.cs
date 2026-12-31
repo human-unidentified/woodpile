@@ -20,7 +20,7 @@ namespace Woodpile.App.Controls;
 
 /// <summary>
 /// Shows the text of a file with the blame answer next to each line. It draws only the visible lines.
-/// Use <see cref="ContextFlyout"/> for the context menu: a right click moves <see cref="CurrentLine"/> first.
+/// Use <see cref="Control.ContextFlyout"/> for the context menu: a right click moves <see cref="CurrentLine"/> first.
 /// </summary>
 public sealed class BlameViewControl : Decorator
 {
