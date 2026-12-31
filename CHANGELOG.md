@@ -30,6 +30,7 @@
 
 ### Fixed
 - Browse files calls the history of a submodule a submodule history, not a file history.
+- The questions of Use ours, Use theirs and Mark resolved do not open together with the dialog of another command.
 
 ## [0.6.0] - 2026-12-31
 

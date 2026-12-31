@@ -243,6 +243,28 @@ public sealed class ConflictFlowGitTests : IAsyncLifetime
         Assert.Single(_dialogs.Shown);
     }
 
+    [Theory]
+    [InlineData("ours")]
+    [InlineData("theirs")]
+    [InlineData("resolved")]
+    public async Task Resolve_TakesTheDialogQueueOfTheTab(string action)
+    {
+        var item = await StartConflictAsync("a.txt", "merge", "one");
+        var read = new TaskCompletionSource();
+        var reading = _tab.DialogCommands.RunAsync(() => read.Task);
+
+        await (action switch
+        {
+            "ours" => _main.Conflicts.UseOursAsync(_tab, item),
+            "theirs" => _main.Conflicts.UseTheirsAsync(_tab, item),
+            _ => _main.Conflicts.MarkResolvedAsync(_tab, item),
+        });
+
+        Assert.Empty(_dialogs.Shown);
+        read.SetResult();
+        await reading;
+    }
+
     [Fact]
     public async Task Skip_TakesTheDialogQueueOfTheTab()
     {
