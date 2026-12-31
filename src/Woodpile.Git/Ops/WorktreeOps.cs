@@ -628,7 +628,14 @@ public sealed class WorktreeOps
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                var stream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                if (stream.Length == 0)
+                {
+                    return stream;
+                }
+
+                // Unix only: the holder deleted this file after we opened it, so its lock protects nothing.
+                stream.Dispose();
             }
             // While the previous holder deletes the lock file, Windows can briefly report access denied.
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -653,19 +660,26 @@ public sealed class WorktreeOps
         else
         {
             // Unlink before closing: on Unix a holder that created a new lock file must not lose it to this delete.
-            TryDeleteLockFile(lockPath);
+            // A waiter can already have the unlinked file open. The byte tells it to open the new one.
+            if (TryDeleteLockFile(lockPath))
+            {
+                stream.WriteByte(1);
+            }
+
             stream.Dispose();
         }
     }
 
-    private static void TryDeleteLockFile(string lockPath)
+    private static bool TryDeleteLockFile(string lockPath)
     {
         try
         {
             File.Delete(lockPath);
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            return false;
         }
     }
 

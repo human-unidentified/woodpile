@@ -11,6 +11,7 @@
 - Compare branches previews the selected commit in the same window on a single click; double-click, Enter or the context menu opens it in History, and the commit menu can copy the SHA or return to the branch changes.
 
 ### Fixed
+- On Linux and macOS, two updates of the worktree labels at the same time can no longer lose one of them.
 - Restoring a history backup or undoing a history edit warns before the reset removes commits that are already on a remote.
 - Delete of a branch is refused when the branch is checked out, rebased or bisected under a name that differs only by case, in a repository that ignores case.
 - Deleting a tag with "Also delete on remote" deletes the remote tag first and keeps the local tag when the remote delete fails.
