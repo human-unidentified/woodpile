@@ -33,7 +33,6 @@ public sealed partial class MainWindow : Window
     private const double CommandLogFloorHeight = 96;
     private const double CommandLogMaxHeightRatio = 0.4;
     private const double ListHeightRatio = 0.4;
-    private const double RecentListMinMaxHeight = 180;
     private const double ConflictListMaxHeight = 140;
     private const double ProgressLogMinHeight = 110;
     private const double BottomCommitHeaderHeightRatio = 0.45;
@@ -94,6 +93,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         CommandLogHost.Owner = this;
         StatusBarHost.Owner = this;
+        EmptyStateHost.Owner = this;
         _findShortcut = new FindShortcut(this, MainMenu);
         SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
@@ -411,7 +411,7 @@ public sealed partial class MainWindow : Window
     private void UpdateHeightLimits(double windowHeight)
     {
         var limit = windowHeight * ListHeightRatio;
-        RecentList.MaxHeight = Math.Max(RecentListMinMaxHeight, limit);
+        EmptyStateHost.LimitRecentListHeight(limit);
         ProgressLogBox.MaxHeight = Math.Max(ProgressLogMinHeight, limit);
         // Two rows at the minimum size, so the commit details stay visible below the banner.
         var conflictRows = 2 * UiTokens.Size("HistoryRowHeight");
@@ -592,7 +592,7 @@ public sealed partial class MainWindow : Window
         }, PlatformText.OpenInFolder);
     }
 
-    private async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) =>
+    internal async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) =>
         await RunUiAsync(OpenRepositoryPickerAsync, "Open repository");
 
     private async Task OpenRepositoryPickerAsync()
@@ -830,40 +830,4 @@ public sealed partial class MainWindow : Window
     }
 
     private Task ShowTabDialogAsync(RepoTabViewModel tab, Window dialog) => ShowTabDialogAsync<object?>(tab, dialog);
-
-    private async void OnRecentRepositorySelected(object? sender, SelectionChangedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is not ListBox { SelectedItem: RecentRepoItem item } listBox)
-            {
-                return;
-            }
-
-            listBox.SelectedItem = null;
-            if (DataContext is MainWindowViewModel viewModel)
-            {
-                await viewModel.OpenRepositoryAsync(item.Path);
-            }
-        }, "Open repository");
-    }
-
-    private async void OnRetryFailedRepositoryClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is Button { DataContext: FailedRepositoryItem item } && DataContext is MainWindowViewModel viewModel)
-            {
-                await viewModel.RetryFailedRepositoryAsync(item);
-            }
-        }, "Open repository");
-    }
-
-    private void OnRemoveFailedRepositoryClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: FailedRepositoryItem item } && DataContext is MainWindowViewModel viewModel)
-        {
-            viewModel.RemoveFailedRepository(item);
-        }
-    }
 }

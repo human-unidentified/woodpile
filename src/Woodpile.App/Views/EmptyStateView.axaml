@@ -1,0 +1,94 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
+        x:Class="Woodpile.App.Views.EmptyStateView"
+        x:DataType="vm:MainWindowViewModel"
+        Padding="32">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space12}" MaxWidth="640">
+        <controls:StrokeIcon Data="{StaticResource IconLogo}"
+                             Size="48"
+                             StrokeThickness="1.4"
+                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                             HorizontalAlignment="Center" />
+        <TextBlock Text="Woodpile"
+                   Classes="display"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="Open a Git repository to get started."
+                   Classes="body muted"
+                   HorizontalAlignment="Center" />
+        <Button Classes="primary"
+                Content="Open repository"
+                Click="OnOpenRepositoryClick"
+                HorizontalAlignment="Center" />
+        <ItemsControl ItemsSource="{Binding FailedRepositories}"
+                      IsVisible="{Binding HasFailedRepositories}"
+                      Margin="0,12,0,0"
+                      MinWidth="360">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="{StaticResource Space8}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FailedRepositoryItem">
+                    <Grid ColumnDefinitions="*,Auto,Auto"
+                          ColumnSpacing="{StaticResource Space8}">
+                        <TextBlock Text="{Binding Display}"
+                                   ToolTip.Tip="{Binding Path}"
+                                   Classes="caption"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1"
+                                Classes="mini"
+                                Content="Retry"
+                                Click="OnRetryFailedRepositoryClick" />
+                        <Button Grid.Column="2"
+                                Classes="mini"
+                                Content="Remove"
+                                Click="OnRemoveFailedRepositoryClick" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="Recent repositories"
+                   Classes="title"
+                   Margin="0,16,0,0"
+                   HorizontalAlignment="Center" />
+        <ListBox x:Name="RecentList"
+                 Padding="{DynamicResource WpScrollBarGutter}"
+                 Classes="flat"
+                 ItemsSource="{Binding RecentRepositories}"
+                 SelectionChanged="OnRecentRepositorySelected"
+                 IsVisible="{Binding HasRecent}"
+                 MinWidth="360"
+                 Background="Transparent">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecentRepoItem">
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space8}">
+                        <controls:StrokeIcon Data="{StaticResource IconFolder}"
+                                             Size="14"
+                                             Foreground="{DynamicResource WpMutedBrush}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Name}"
+                                   Classes="caption strong"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding Path}"
+                                   Classes="caption muted"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Text="No recent repositories yet."
+                   IsVisible="{Binding HasNoRecent}"
+                   Classes="caption muted"
+                   HorizontalAlignment="Center" />
+    </StackPanel>
+    </ScrollViewer>
+</Border>
