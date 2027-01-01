@@ -11,6 +11,8 @@ git init -q -b main
 git config user.name "Dana Reed"
 git config user.email "dana@example.com"
 git config commit.gpgsign false
+# A global core.fsmonitor=true would leave a daemon running for the demo repository and each worktree.
+git config core.fsmonitor false
 D=0
 c() { # message, author
   D=$((D+1))
