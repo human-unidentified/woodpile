@@ -264,6 +264,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
             Push = loaded.Push,
             Commit = loaded.Commit,
             Ui = loaded.Ui,
+            Layout = loaded.Layout,
         });
     }
 
