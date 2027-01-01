@@ -217,6 +217,9 @@ public partial class MainWindowViewModel : ViewModelBase
             selectedSha,
             () => FilesAsTree);
 
+    internal CommitWindowViewModel CreateCommitWindowViewModel(RepoTabViewModel tab, HistoryRow commit) =>
+        new(tab, commit, Diff, _syntax, _ui, _fileLog);
+
     internal FileActionsFlow CreateFileActions(IDialogs dialogs, Action<string>? reportStatus) =>
         new(
             dialogs,
