@@ -301,7 +301,7 @@ public sealed class RewriteFlowGitTests : IDisposable
                 "History rewrite conflict",
                 "The rebase stopped with conflicts. Resolve them and press Continue or Abort in the banner."),
             Assert.IsType<ShownError>(_dialogs.Shown[1]));
-        Assert.Equal(RepoState.Rebasing, await new StatusParser(_repo.Runner).ReadStateAsync(_repo.RepoPath));
+        Assert.Equal(RepoState.Rebasing, await new StatusParser(_repo.Runner).ReadStateAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(original, Assert.Single(await BackupsAsync()).Sha);
     }
 
@@ -310,7 +310,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         await OpenAsync();
-        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new TaskCompletionSource();
         _tab.Session.Runner.StartGate = gate.Task;
         var load = _tab.GetRewriteBackupsAsync();
@@ -329,7 +329,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         await OpenAsync();
-        var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var settings = ReadSettings();
         _dialogs.Answer(null);
 
@@ -353,7 +353,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         await OpenAsync();
-        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var backup = Assert.Single(await _tab.GetRewriteBackupsAsync());
         var settings = ReadSettings();
         _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Delete, [backup]));
@@ -380,8 +380,8 @@ public sealed class RewriteFlowGitTests : IDisposable
         StartOneCommit();
         await OpenAsync();
         var operations = new RewriteOps(_repo.Runner);
-        await operations.CreateBackupAsync(_repo.RepoPath);
-        await operations.CreateRefBackupAsync(_repo.RepoPath, BackupKind.Branch, Head(), "feature/a");
+        await operations.CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        await operations.CreateRefBackupAsync(_repo.RepoPath, BackupKind.Branch, Head(), "feature/a", TestContext.Current.CancellationToken);
         var listed = await _tab.GetRewriteBackupsAsync();
         Assert.Equal(2, listed.Count);
         _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.DeleteOld, listed));
@@ -410,7 +410,7 @@ public sealed class RewriteFlowGitTests : IDisposable
         _repo.Checkout("main");
         await OpenAsync();
         var tip = _repo.Run("rev-parse", "feature/a").StandardOutput.Trim();
-        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "feature/a", force: true);
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "feature/a", force: true, cancellationToken: TestContext.Current.CancellationToken);
         var backup = Assert.Single(await _tab.GetRewriteBackupsAsync());
         _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [backup]));
 
@@ -429,15 +429,15 @@ public sealed class RewriteFlowGitTests : IDisposable
         await OpenAsync();
         var stashes = new StashOps(_repo.Runner);
         _repo.WriteFile("a.txt", "local edit\n");
-        await stashes.CreateAsync(_repo.RepoPath, "work in progress");
-        var entry = Assert.Single(await stashes.ListAsync(_repo.RepoPath));
-        await stashes.DropAsync(_repo.RepoPath, entry.RefName, expectedSha: entry.Sha);
+        await stashes.CreateAsync(_repo.RepoPath, "work in progress", cancellationToken: TestContext.Current.CancellationToken);
+        var entry = Assert.Single(await stashes.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
+        await stashes.DropAsync(_repo.RepoPath, entry.RefName, expectedSha: entry.Sha, cancellationToken: TestContext.Current.CancellationToken);
         var backup = Assert.Single(await _tab.GetRewriteBackupsAsync(), item => item.Kind == BackupKind.Stash);
         _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [backup]));
 
         await _flow.OpenBackupsAsync(_tab);
 
-        var restored = Assert.Single(await stashes.ListAsync(_repo.RepoPath));
+        var restored = Assert.Single(await stashes.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(entry.Sha, restored.Sha);
         Assert.Equal($"Restored the stash \"{backup.Branch}\".", _main.StatusMessage);
         Assert.Single(_dialogs.Shown);
@@ -451,7 +451,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         await OpenAsync();
-        var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         _repo.WriteFile("b.txt", "second\n");
         _repo.Commit("Second");
         _repo.WriteFile("a.txt", "local edit\n");
@@ -477,7 +477,7 @@ public sealed class RewriteFlowGitTests : IDisposable
         Assert.Equal(backup.Sha, Head());
         Assert.Equal("one\n", ReadFile("a.txt"));
         Assert.False(File.Exists(Path.Combine(_repo.RepoPath, "b.txt")));
-        var stashes = await new StashOps(_repo.Runner).ListAsync(_repo.RepoPath);
+        var stashes = await new StashOps(_repo.Runner).ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal(optionChecked ? 1 : 0, stashes.Count);
         if (optionChecked)
         {
@@ -492,7 +492,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         await OpenAsync();
-        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         _repo.WriteFile("b.txt", "second\n");
         _repo.Commit("Second");
         var head = Head();
@@ -507,7 +507,7 @@ public sealed class RewriteFlowGitTests : IDisposable
         Assert.Equal(head, Head());
         Assert.Equal("local edit\n", ReadFile("a.txt"));
         Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "b.txt")));
-        Assert.Empty(await new StashOps(_repo.Runner).ListAsync(_repo.RepoPath));
+        Assert.Empty(await new StashOps(_repo.Runner).ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.False(_tab.Progress.IsVisible);
         Assert.Equal(settings, ReadSettings());
     }
@@ -518,7 +518,7 @@ public sealed class RewriteFlowGitTests : IDisposable
         StartOneCommit();
         _repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(_repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         _repo.WriteFile("a.txt", "newer\n");
         await OpenAsync();
@@ -552,7 +552,7 @@ public sealed class RewriteFlowGitTests : IDisposable
         StartOneCommit();
         _repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(_repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         _repo.WriteFile("a.txt", "newer\n");
         _repo.WriteFile("keep.txt", "keep\n");
@@ -582,7 +582,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         _repo.WriteFile("a.txt", "edited\n");
-        await new RewriteOps(_repo.Runner).CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"]);
+        await new RewriteOps(_repo.Runner).CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         await OpenAsync();
         var listed = Assert.Single(await _tab.GetRewriteBackupsAsync(), item => item.Kind == BackupKind.Discard);
         _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.DeleteOld, [listed]));
@@ -605,7 +605,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         await OpenAsync();
-        var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var listed = Assert.Single(await _tab.GetRewriteBackupsAsync());
         _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [listed]));
         _dialogs.Answer(new ConfirmOptionResult(true, true), () =>
@@ -638,7 +638,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     {
         StartOneCommit();
         await OpenAsync();
-        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         _repo.WriteFile("b.txt", "second\n");
         _repo.Commit("Second");
         Publish("HEAD");

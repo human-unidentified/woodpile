@@ -15,11 +15,7 @@ public sealed class RewordHeadTests
         repo.Commit("First");
         var operations = new RewriteOps(repo.Runner);
 
-        await operations.RewordAsync(
-            repo.RepoPath,
-            Head(repo),
-            "First amended\n",
-            UnusedEditor);
+        await operations.RewordAsync(repo.RepoPath, Head(repo), "First amended\n", UnusedEditor, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["First amended"], Subjects(repo));
         Assert.Equal("one\n", ReadText(repo, "file.txt"));
@@ -35,11 +31,7 @@ public sealed class RewordHeadTests
         repo.Run("add", "staged.txt");
         var operations = new RewriteOps(repo.Runner);
 
-        await operations.RewordAsync(
-            repo.RepoPath,
-            Head(repo),
-            "First amended\n",
-            UnusedEditor);
+        await operations.RewordAsync(repo.RepoPath, Head(repo), "First amended\n", UnusedEditor, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["First amended"], Subjects(repo));
         var changed = repo.Run("show", "--name-only", "--format=", Head(repo))
@@ -59,11 +51,7 @@ public sealed class RewordHeadTests
         repo.WriteFile("notes.txt", "untracked\n");
         var operations = new RewriteOps(repo.Runner);
 
-        await operations.RewordAsync(
-            repo.RepoPath,
-            Head(repo),
-            "First rewritten\n",
-            UnusedEditor);
+        await operations.RewordAsync(repo.RepoPath, Head(repo), "First rewritten\n", UnusedEditor, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["First rewritten"], Subjects(repo));
         Assert.Equal("user edit\n", ReadText(repo, "file.txt"));

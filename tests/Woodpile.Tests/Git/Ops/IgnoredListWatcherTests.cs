@@ -170,7 +170,7 @@ public sealed class IgnoredListWatcherTests
         var index = Path.Combine(repo.RepoPath, ".git", "worktrees", "linked", "index");
         var before = File.ReadAllBytes(index);
 
-        await new WorktreeOps(repo.Runner).ReadStatusAsync(tree);
+        await new WorktreeOps(repo.Runner).ReadStatusAsync(tree, TestContext.Current.CancellationToken);
 
         // The index event can come after the barrier, so the file itself is checked too.
         Assert.Equal(before, File.ReadAllBytes(index));

@@ -32,7 +32,7 @@ public sealed class MergeAutostashSafetyGitTests
         repo.Run("config", "merge.autostash", "true");
         repo.WriteFile("saved.local", "stash\n");
         repo.Run("add", "-f", "--", "saved.local");
-        var merge = await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new GitOptions { ThrowOnError = false });
+        var merge = await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, merge.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");

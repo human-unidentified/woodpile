@@ -96,7 +96,7 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
         Assert.Equal(PartialChangeOps.TypeChangeReason, _tab.PartialActionsBlockedReason);
         Assert.Equal(PartialChangeOps.TypeChangeReason, _tab.LineActionsBlockedReason);
         Assert.False(_tab.CanApplySelectedLines);
-        await Record.ExceptionAsync(() => _tab.ApplyHunkAsync(_tab.CaptureShownDiff()!, 0));
+        await Record.ExceptionAsync(() => _tab.ApplyHunkAsync(_tab.CaptureShownDiff()!, 0, TestContext.Current.CancellationToken));
         Assert.Equal(before, _repo.Run("ls-files", "-s").StandardOutput);
     });
 

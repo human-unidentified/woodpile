@@ -21,21 +21,21 @@ public sealed class WorktreeStatusRaceGitTests : IDisposable
         _repo.Run("worktree", "add", "--quiet", ".worktrees/w", "-b", "w");
         var path = Path.Combine(_repo.RepoPath, ".worktrees", "w");
         var runner = new GitRunner(_repo.Runner.ExecutablePath);
-        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var ui = new InlineUiDispatcher { HoldPosts = true };
         var mode = RefreshMode.Paused;
         using var slots = new SemaphoreSlim(1, 1);
         using var list = new WorktreeListViewModel(
             session, ui, fileLog: null, slots, () => null, () => false, () => mode, () => false,
             () => Task.CompletedTask, (_, _) => Task.FromResult<string?>(null));
-        await list.RefreshWorktreesAsync();
+        await list.RefreshWorktreesAsync(TestContext.Current.CancellationToken);
 
         // The watcher tells the list that the worktree needs a status. It does not run while the mode is Paused.
         File.WriteAllText(Path.Combine(path, "first.txt"), "new");
         for (var attempt = 0; ui.PostedCount == 0; attempt++)
         {
             Assert.True(attempt < 600, "The watcher raised no event.");
-            await Task.Delay(50);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
         }
 
         ui.RunPosted();
@@ -45,20 +45,20 @@ public sealed class WorktreeStatusRaceGitTests : IDisposable
         runner.StartGate = gate.Task;
         mode = RefreshMode.AtOnce;
         list.ResumeWorktreeStatus();
-        var read = await oldRead.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var read = await oldRead.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         runner.StartGate = Task.CompletedTask;
         mode = RefreshMode.Paused;
 
         list.StopWorktreeMonitor(path);
         File.Delete(Path.Combine(path, "first.txt"));
-        await list.RefreshWorktreesAsync();
+        await list.RefreshWorktreesAsync(TestContext.Current.CancellationToken);
         var row = Assert.Single(list.Worktrees);
         Assert.Equal(0, row.ChangesCount);
 
         // The held read now sees other files than the new row.
         File.WriteAllText(Path.Combine(path, "second.txt"), "new");
         gate.SetResult();
-        await read.WaitAsync(TimeSpan.FromSeconds(30));
+        await read.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, row.ChangesCount);
     }

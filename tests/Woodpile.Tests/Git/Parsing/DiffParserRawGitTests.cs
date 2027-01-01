@@ -27,7 +27,7 @@ public sealed class DiffParserRawGitTests
         var newRenameOid = repo.Run("rev-parse", "HEAD:renamed.txt").StandardOutput.Trim();
         var parser = new DiffParser(new GitRunner(repo.Runner.ExecutablePath));
 
-        var changes = await parser.ReadCommitFileChangesAsync(repo.RepoPath, second);
+        var changes = await parser.ReadCommitFileChangesAsync(repo.RepoPath, second, TestContext.Current.CancellationToken);
 
         var renamed = changes.Single(change => change.Path == "renamed.txt");
         Assert.Equal(FileChangeStatus.Renamed, renamed.Status);
@@ -46,7 +46,7 @@ public sealed class DiffParserRawGitTests
         Assert.Equal("100644", deleted.OldMode);
         Assert.Null(deleted.NewMode);
 
-        var previous = await parser.ReadComparisonFileChangesAsync(repo.RepoPath, first, second);
+        var previous = await parser.ReadComparisonFileChangesAsync(repo.RepoPath, first, second, TestContext.Current.CancellationToken);
         var compared = previous.Single(change => change.Path == "renamed.txt");
         Assert.Equal(oldRenameOid, compared.OldOid);
         Assert.Equal(newRenameOid, compared.NewOid);

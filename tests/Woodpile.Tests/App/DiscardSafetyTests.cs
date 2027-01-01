@@ -108,9 +108,9 @@ public sealed class DiscardSafetyTests
                 Assert.Equal(0, link.ExitCode);
             }
 
-            var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+            var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => new DiscardOps(session, new Bin()).DiscardAsync(["d/a/b.txt"], [], []));
+                () => new DiscardOps(session, new Bin()).DiscardAsync(["d/a/b.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken));
 
             Assert.Equal("outside work", File.ReadAllText(Path.Combine(target, "b.txt")));
         }
@@ -224,10 +224,10 @@ public sealed class DiscardSafetyTests
         repo.WriteFile("a.cs", "theirs");
         repo.WriteFile("b.cs", "theirs");
         repo.Commit("theirs");
-        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "main"], new() { ThrowOnError = false });
+        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "main"], new() { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("b.cs", "solved");
 
-        var files = await new MergeOps(repo.Runner).ReadFilesWithConflictMarkersAsync(repo.RepoPath, ["a.cs", "b.cs"]);
+        var files = await new MergeOps(repo.Runner).ReadFilesWithConflictMarkersAsync(repo.RepoPath, ["a.cs", "b.cs"], TestContext.Current.CancellationToken);
 
         Assert.Equal(["a.cs"], files);
     }
@@ -323,7 +323,7 @@ public sealed class DiscardSafetyTests
         repo.Checkout("main");
         repo.Run("rm", "--quiet", "f.txt");
         repo.Commit("remove");
-        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false });
+        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("added.txt", "new");
         repo.Run("add", "added.txt");
         var shell = new Bin();
@@ -346,7 +346,7 @@ public sealed class DiscardSafetyTests
         repo.Checkout("main");
         repo.WriteFile("c.txt", "main");
         repo.Commit("main");
-        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false });
+        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         var shell = new Bin();
 
         await DiscardAllAsync(repo, shell);
@@ -371,17 +371,17 @@ public sealed class DiscardSafetyTests
         repo.WriteFile("added.txt", "new");
         repo.Run("add", "added.txt");
         repo.WriteFile("added.txt", "new and more");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var shell = new Bin();
         var ops = new DiscardOps(session, shell);
-        var newFiles = await ops.ReadNewFilesAsync(["added.txt"]);
+        var newFiles = await ops.ReadNewFilesAsync(["added.txt"], TestContext.Current.CancellationToken);
         if (hasCommit)
         {
             // Another git process holds the index.
             repo.WriteFile(".git/index.lock", string.Empty);
         }
 
-        await Assert.ThrowsAnyAsync<Exception>(() => ops.DiscardAllAsync(["added.txt"], newFiles));
+        await Assert.ThrowsAnyAsync<Exception>(() => ops.DiscardAllAsync(["added.txt"], newFiles, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Empty(shell.Deleted);
         Assert.Equal("new and more", Read(repo, "added.txt"));
@@ -448,11 +448,11 @@ public sealed class DiscardSafetyTests
         repo.Run("mv", "a.txt", "A.txt");
         repo.WriteFile("A.txt", "edited");
         repo.Run("add", "A.txt");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
-        var items = (await session.ReadStatusAsync()).Changes
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        var items = (await session.ReadStatusAsync(cancellationToken: TestContext.Current.CancellationToken)).Changes
             .Select(change => new FileChangeItem(change.Path, change.OldPath, change.Status, change.IsStaged));
 
-        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(items));
+        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(items), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("edited", Read(repo, "A.txt"));
         // On Linux the two names are two files.
@@ -631,8 +631,8 @@ public sealed class DiscardSafetyTests
             repo.WriteFile("a.txt", "first edit");
         }
 
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
-        var items = (await session.ReadStatusAsync()).Changes
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        var items = (await session.ReadStatusAsync(cancellationToken: TestContext.Current.CancellationToken)).Changes
             .Select(change => new FileChangeItem(change.Path, change.OldPath, change.Status, change.IsStaged))
             .ToList();
         var ops = new DiscardOps(session, new Bin());
@@ -650,8 +650,7 @@ public sealed class DiscardSafetyTests
         }
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => all
-            ? ops.DiscardAllAsync(paths, [], shown)
-            : ops.DiscardAsync(paths, [], [], shown: shown));
+            ? ops.DiscardAllAsync(paths, [], shown, cancellationToken: TestContext.Current.CancellationToken) : ops.DiscardAsync(paths, [], [], shown: shown, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("'a.txt'", error.Message);
         Assert.Equal(deleted ? "written again" : "a second, longer edit", Read(repo, "a.txt"));
@@ -704,15 +703,15 @@ public sealed class DiscardSafetyTests
 
         var content = Read(repo, "new.txt");
         repo.Run("add", "-N", "new.txt");
-        var file = (await new DiffParser(repo.Runner).ReadWorkingDiffAsync(repo.RepoPath, "new.txt", false, null))[0];
+        var file = (await new DiffParser(repo.Runner).ReadWorkingDiffAsync(repo.RepoPath, "new.txt", false, null, cancellationToken: TestContext.Current.CancellationToken))[0];
         var partial = new PartialChangeOps(repo.Runner);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => partial.DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)]));
+            () => partial.DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(PartialChangeOps.NewFileDiscardReason, error.Message);
         Assert.Equal(content, Read(repo, "new.txt"));
-        Assert.True(await partial.ApplyToIndexAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], unstage: false));
+        Assert.True(await partial.ApplyToIndexAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], unstage: false, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private static void CreateJunction(string path, string target)

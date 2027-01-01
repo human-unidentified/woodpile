@@ -35,7 +35,7 @@ public sealed class FileHistoryBlamePinTests
         history.ScrollRestoreRequested += (_, request) => scrolls.Add(request);
         var commit = Blame(target, "blame-path.txt", "blame-old.txt");
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
 
         Assert.False(history.IsBlamePinned);
         Assert.False(history.CanReturnToHistory);
@@ -70,7 +70,7 @@ public sealed class FileHistoryBlamePinTests
         var previousPath = "hist/old\tb.txt";
         var commit = Blame(target, path, previousPath);
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
 
         var call = Assert.Single(diff.Calls);
         Assert.Equal(path, call.Path);
@@ -88,7 +88,7 @@ public sealed class FileHistoryBlamePinTests
         var target = Sha(42);
         var script = source.AddScript(Query);
         var commit = Blame(target, "hist/new.txt", "hist/old.txt");
-        var pinTask = history.ShowBlameCommitAsync(Query, commit);
+        var pinTask = history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
         var scrolls = new List<FileHistoryScrollRestore>();
         history.ScrollRestoreRequested += (_, request) => scrolls.Add(request);
 
@@ -120,7 +120,7 @@ public sealed class FileHistoryBlamePinTests
 
         script.Emit(HistoryCommit(target, "entry-new.txt", "entry-old.txt"));
         script.Complete();
-        await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await pinTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await WaitUntilAsync(() =>
             history.Entries.Count == 2
             && history.HasReachedEnd
@@ -161,7 +161,7 @@ public sealed class FileHistoryBlamePinTests
         script.Complete();
         var commit = Blame(target, "hist/a.txt", "hist/old-a.txt");
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
 
         Assert.True(history.IsBlamePinned);
         Assert.True(history.CanReturnToHistory);
@@ -190,7 +190,7 @@ public sealed class FileHistoryBlamePinTests
         script.Fail(new InvalidOperationException("broken"));
         var commit = Blame(target);
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
 
         Assert.True(history.IsBlamePinned);
         Assert.True(history.CanRetry);
@@ -224,7 +224,7 @@ public sealed class FileHistoryBlamePinTests
         cancellation.Cancel();
         script.Emit(HistoryCommit(77));
         script.Complete();
-        await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await pinTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(history.IsBlamePinned);
         Assert.False(history.CanReturnToHistory);
@@ -243,7 +243,7 @@ public sealed class FileHistoryBlamePinTests
         var target = Sha(77);
         var script = source.AddScript(Query);
         var commit = Blame(target, "hist/a.txt");
-        var pinTask = history.ShowBlameCommitAsync(Query, commit);
+        var pinTask = history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
         script.Emit(HistoryCommit(1));
         await WaitUntilAsync(() =>
             history.Entries.Count == 1
@@ -261,7 +261,7 @@ public sealed class FileHistoryBlamePinTests
 
         script.Emit(HistoryCommit(target));
         script.Complete();
-        await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await pinTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await WaitUntilAsync(() =>
             history.Entries.Count == 2
             && history.HasReachedEnd
@@ -287,7 +287,7 @@ public sealed class FileHistoryBlamePinTests
         var target = Sha(77);
         var script = source.AddScript(Query);
         var commit = Blame(target, "hist/a.txt", "hist/old.txt");
-        var pinTask = history.ShowBlameCommitAsync(Query, commit);
+        var pinTask = history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
         var scrolls = new List<FileHistoryScrollRestore>();
         history.ScrollRestoreRequested += (_, request) => scrolls.Add(request);
         script.Emit(HistoryCommit(1));
@@ -302,7 +302,7 @@ public sealed class FileHistoryBlamePinTests
         history.NotifyUserScrolled();
         script.Emit(HistoryCommit(target));
         script.Complete();
-        await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await pinTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await WaitUntilAsync(() =>
             history.Entries.Count == 2
             && history.HasReachedEnd
@@ -341,7 +341,7 @@ public sealed class FileHistoryBlamePinTests
         history.ScrollRestoreRequested += (_, request) => scrolls.Add(request);
         var commit = Blame(Sha(88), "hist/a.txt");
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
         Assert.True(history.IsBlamePinned);
         Assert.Empty(history.SelectedEntries);
         Assert.Equal($"Commit {commit.ShortSha} from Blame is not listed in this path history.", history.SelectionNotice);
@@ -378,7 +378,7 @@ public sealed class FileHistoryBlamePinTests
         script.Complete();
         await history.OpenAsync(Query);
         await history.SetSelectionAsync([]);
-        await history.ShowBlameCommitAsync(Query, Blame(Sha(88)));
+        await history.ShowBlameCommitAsync(Query, Blame(Sha(88)), TestContext.Current.CancellationToken);
 
         await history.ReturnToHistoryAsync();
 
@@ -401,7 +401,7 @@ public sealed class FileHistoryBlamePinTests
         first.Complete();
         await history.OpenAsync(Query);
         await history.SetSelectionAsync([history.Entries[0]]);
-        await history.ShowBlameCommitAsync(Query, Blame(Sha(88)));
+        await history.ShowBlameCommitAsync(Query, Blame(Sha(88)), TestContext.Current.CancellationToken);
         Assert.True(history.IsBlamePinned);
 
         history.ResetContext();
@@ -426,7 +426,7 @@ public sealed class FileHistoryBlamePinTests
         changedScript.Complete();
         await changed.OpenAsync(Query);
         await changed.SetSelectionAsync([changed.Entries[0]]);
-        await changed.ShowBlameCommitAsync(Query, Blame(Sha(88)));
+        await changed.ShowBlameCommitAsync(Query, Blame(Sha(88)), TestContext.Current.CancellationToken);
         var otherQuery = new PathHistoryQuery("HEAD", "b.txt", IsFolder: false);
         var otherScript = changedSource.AddScript(otherQuery);
         otherScript.Emit(HistoryCommit(5, "b.txt"));
@@ -455,7 +455,7 @@ public sealed class FileHistoryBlamePinTests
         await history.OpenAsync(Query);
         var commit = Blame(Sha(88), string.Empty);
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
 
         Assert.True(history.IsBlamePinned);
         Assert.True(history.CanReturnToHistory);
@@ -478,7 +478,7 @@ public sealed class FileHistoryBlamePinTests
         await history.OpenAsync(Query);
         var commit = Blame(Sha(88), "hist/a.txt", previousPath: "hist/a.txt");
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
 
         var call = Assert.Single(diff.Calls);
         Assert.Equal("hist/a.txt", call.Path);
@@ -496,7 +496,7 @@ public sealed class FileHistoryBlamePinTests
         script.Complete();
         await history.OpenAsync(Query);
         var commit = Blame(Sha(88), "hist/a.txt", "hist/old-a.txt");
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
         Assert.True(history.IsBlamePinned);
         Assert.Single(diff.Calls);
 
@@ -525,7 +525,7 @@ public sealed class FileHistoryBlamePinTests
         first.Complete();
         await history.OpenAsync(Query);
         var commit = Blame(Sha(88), "hist/a.txt");
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
         Assert.True(history.IsBlamePinned);
         Assert.Equal($"Changes in hist/a.txt (file): {commit.ShortSha} {commit.Summary}", history.DiffHeader);
 
@@ -559,7 +559,7 @@ public sealed class FileHistoryBlamePinTests
         diff.BoundedHandler = (_, _, _) => Task.FromResult(new BoundedDiffResult(status, []));
         var commit = Blame(Sha(88), "hist/a.txt");
 
-        await history.ShowBlameCommitAsync(Query, commit);
+        await history.ShowBlameCommitAsync(Query, commit, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, history.DiffHeader);
         Assert.NotNull(history.DiffLines);
@@ -588,8 +588,8 @@ public sealed class FileHistoryBlamePinTests
             started.TrySetResult();
             return gate.Task;
         };
-        var pinTask = history.ShowBlameCommitAsync(Query, Blame(Sha(88), "hist/a.txt"));
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var pinTask = history.ShowBlameCommitAsync(Query, Blame(Sha(88), "hist/a.txt"), TestContext.Current.CancellationToken);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(history.IsBlamePinned);
 
         if (dispose)
@@ -610,7 +610,7 @@ public sealed class FileHistoryBlamePinTests
         gate.SetResult(new BoundedDiffResult(
             BoundedDiffStatus.Complete,
             [TextFile("hist/a.txt", [Added("late")])]));
-        await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await pinTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(history.IsBlamePinned);
         Assert.Null(history.DiffLines);

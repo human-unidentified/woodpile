@@ -29,7 +29,7 @@ public sealed class CommitMessageBytesTests
             repo.Run("add", "new.txt");
         }
 
-        await operations.CommitAsync(repo.RepoPath, shown, amend: true);
+        await operations.CommitAsync(repo.RepoPath, shown, amend: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Cp1251Message, await ReadMessageBytesAsync(repo));
     }
@@ -46,7 +46,7 @@ public sealed class CommitMessageBytesTests
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.CommitAsync(repo.RepoPath, shown + addition, amend: true));
+            () => operations.CommitAsync(repo.RepoPath, shown + addition, amend: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
         Assert.Equal(string.Empty, repo.Run("for-each-ref", "refs/woodpile").StandardOutput);
@@ -60,7 +60,7 @@ public sealed class CommitMessageBytesTests
         using var repo = CreateRepo(configured);
         await CommitRawAsync(repo, Cp1251Message);
 
-        await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, Russian, amend: true);
+        await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, Russian, amend: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Encoding.UTF8.GetBytes(Russian + "\n"), await ReadMessageBytesAsync(repo));
         Assert.DoesNotContain("\nencoding ", repo.Run("cat-file", "commit", "HEAD").StandardOutput);
@@ -75,7 +75,7 @@ public sealed class CommitMessageBytesTests
         var shown = await repo.ReadHeadMessageAsync();
         Assert.StartsWith(Russian, shown);
 
-        await operations.CommitAsync(repo.RepoPath, shown, amend: true);
+        await operations.CommitAsync(repo.RepoPath, shown, amend: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(shown, await repo.ReadHeadMessageAsync());
     }
@@ -91,7 +91,7 @@ public sealed class CommitMessageBytesTests
         var shown = await repo.ReadHeadMessageAsync();
 
         var exception = await Record.ExceptionAsync(
-            () => new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, sha, shown, AppExecutableLocator.Locate()));
+            () => new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, sha, shown, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(configured, exception is null);
         Assert.Equal(Cp1251Message, await ReadMessageBytesAsync(repo));
@@ -116,9 +116,9 @@ public sealed class CommitMessageBytesTests
 
         Assert.Equal(
             CommitMessageRules.SetEncodingFirst(ShortHead(repo)),
-            await operations.ReadHistoryEditBlockAsync(repo.RepoPath, target, action));
+            await operations.ReadHistoryEditBlockAsync(repo.RepoPath, target, action, TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate()));
+            () => operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
     }
 
@@ -132,11 +132,11 @@ public sealed class CommitMessageBytesTests
         repo.Run("add", "a.txt");
         var gitDir = Path.Combine(repo.RepoPath, ".git");
         File.WriteAllBytes(Path.Combine(gitDir, "MERGE_MSG"), Cp1251Message);
-        var shown = await MergeOps.ReadPendingMessageAsync(gitDir);
+        var shown = await MergeOps.ReadPendingMessageAsync(gitDir, TestContext.Current.CancellationToken);
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
 
         var exception = await Record.ExceptionAsync(
-            () => new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, shown!));
+            () => new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, shown!, cancellationToken: TestContext.Current.CancellationToken));
 
         if (configured)
         {
@@ -160,7 +160,7 @@ public sealed class CommitMessageBytesTests
         var operations = new CommitOps(repo.Runner);
         var shown = await repo.ReadHeadMessageAsync();
 
-        await operations.CommitAsync(repo.RepoPath, shown + " now", amend: true);
+        await operations.CommitAsync(repo.RepoPath, shown + " now", amend: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Encoding.UTF8.GetBytes("Show \uFFFD here now\n"), await ReadMessageBytesAsync(repo));
     }
@@ -177,7 +177,7 @@ public sealed class CommitMessageBytesTests
         repo.WriteFile("new.txt", "new");
         repo.Run("add", "new.txt");
 
-        await operations.CommitAsync(repo.RepoPath, shown, amend: true);
+        await operations.CommitAsync(repo.RepoPath, shown, amend: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(message, await ReadMessageBytesAsync(repo));
         Assert.DoesNotContain("\nencoding ", repo.Run("cat-file", "commit", "HEAD").StandardOutput);
@@ -194,7 +194,7 @@ public sealed class CommitMessageBytesTests
         await CommitRawAsync(repo, Encoding.UTF8.GetBytes("Ship \U0001F680\n"));
         var head = ShortHead(repo);
 
-        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, action);
+        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, action, TestContext.Current.CancellationToken);
 
         Assert.NotNull(reason);
         Assert.Contains(head, reason);
@@ -211,7 +211,7 @@ public sealed class CommitMessageBytesTests
         await CommitRawAsync(repo, Cp1251Message);
         await CommitRawAsync(repo, Encoding.UTF8.GetBytes("Ship \U0001F680\n"));
 
-        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, RewriteAction.Drop);
+        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, RewriteAction.Drop, TestContext.Current.CancellationToken);
 
         Assert.NotNull(reason);
         Assert.Contains("mixed encodings", reason);
@@ -232,7 +232,7 @@ public sealed class CommitMessageBytesTests
         var target = CommitFile(repo, "a.txt");
         repo.Run("merge", "--quiet", "--no-ff", "-m", "Merge side", "side");
 
-        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, action);
+        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, action, TestContext.Current.CancellationToken);
 
         Assert.Null(reason);
     }
@@ -244,7 +244,7 @@ public sealed class CommitMessageBytesTests
         var target = CommitFile(repo, "a.txt");
         CommitFile(repo, "b.txt");
 
-        await new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, target, "Ship \U0001F680", AppExecutableLocator.Locate());
+        await new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, target, "Ship \U0001F680", AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             "Ship \U0001F680",
@@ -264,7 +264,7 @@ public sealed class CommitMessageBytesTests
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
 
         var exception = await Record.ExceptionAsync(
-            () => new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, target, message, AppExecutableLocator.Locate()));
+            () => new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, target, message, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(allowed, exception is null);
         Assert.Equal(allowed, head != repo.Run("rev-parse", "HEAD").StandardOutput);

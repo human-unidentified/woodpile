@@ -44,7 +44,7 @@ public sealed class FileHistoryStreamingTests
             }
         };
 
-        await history.OpenAsync(query).WaitAsync(TimeSpan.FromSeconds(5));
+        await history.OpenAsync(query).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(query, Assert.Single(source.Queries));
         Assert.Equal("History: a.txt (file)", history.Header);
@@ -97,7 +97,7 @@ public sealed class FileHistoryStreamingTests
         var script = source.AddScript(query);
         script.Complete();
 
-        await history.OpenAsync(query).WaitAsync(TimeSpan.FromSeconds(5));
+        await history.OpenAsync(query).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedHeader, history.Header);
         Assert.Equal("0 commits", history.Summary);
@@ -117,7 +117,7 @@ public sealed class FileHistoryStreamingTests
         script.EmitRange(MakeCommits(3));
         script.Complete();
 
-        await history.OpenAsync("path.txt").WaitAsync(TimeSpan.FromSeconds(5));
+        await history.OpenAsync("path.txt").WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedQuery, Assert.Single(source.Queries));
         Assert.Equal("History: path.txt", history.Header);
@@ -137,7 +137,7 @@ public sealed class FileHistoryStreamingTests
         var open = history.OpenAsync(Query);
         script.Emit(commits[0]);
 
-        var firstDelay = await delay.NextAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        var firstDelay = await delay.NextAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(TimeSpan.FromMilliseconds(50), Assert.Single(delay.Intervals));
         Assert.Empty(history.Entries);
         Assert.Equal("Loading...", history.Summary);
@@ -154,7 +154,7 @@ public sealed class FileHistoryStreamingTests
         Assert.False(open.IsCompleted);
 
         script.Emit(commits[1]);
-        var secondDelay = await delay.NextAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        var secondDelay = await delay.NextAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(2, delay.Intervals.Count);
         await PublishBatchAsync(ui, secondDelay);
         Assert.Equal("2 commits…", history.Summary);
@@ -163,7 +163,7 @@ public sealed class FileHistoryStreamingTests
 
         ui.Hold = false;
         script.Complete();
-        await open.WaitAsync(TimeSpan.FromSeconds(5));
+        await open.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal("2 commits", history.Summary);
         Assert.False(history.IsLoading);
         Assert.True(history.HasReachedEnd);
@@ -180,7 +180,7 @@ public sealed class FileHistoryStreamingTests
         var script = source.AddScript(Query);
         script.Fail(new InvalidOperationException("boom"));
 
-        await history.OpenAsync(Query).WaitAsync(TimeSpan.FromSeconds(5));
+        await history.OpenAsync(Query).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Empty(history.Entries);
         Assert.Equal(
@@ -195,7 +195,7 @@ public sealed class FileHistoryStreamingTests
         var retryScript = source.AddScript(Query);
         retryScript.EmitRange(MakeCommits(2));
         retryScript.Complete();
-        await history.RetryAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await history.RetryAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, source.Queries.Count);
         Assert.All(source.Queries, query => Assert.Equal(Query, query));
@@ -219,7 +219,7 @@ public sealed class FileHistoryStreamingTests
         script.EmitRange(MakeCommits(count));
         script.Fail(new InvalidOperationException("boom"));
 
-        await history.OpenAsync(Query).WaitAsync(TimeSpan.FromSeconds(5));
+        await history.OpenAsync(Query).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(count, history.Entries.Count);
         Assert.Equal(expectedSummary, history.Summary);
@@ -231,7 +231,7 @@ public sealed class FileHistoryStreamingTests
         var retryScript = source.AddScript(Query);
         retryScript.EmitRange(MakeCommits(2));
         retryScript.Complete();
-        await history.RetryAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await history.RetryAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, history.Entries.Count);
         Assert.Equal("2 commits", history.Summary);
@@ -252,8 +252,8 @@ public sealed class FileHistoryStreamingTests
         script.Complete();
 
         var open = history.OpenAsync(Query);
-        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5));
-        await script.WaitForReadCountAsync(800).WaitAsync(TimeSpan.FromSeconds(5));
+        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await script.WaitForReadCountAsync(800).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(800, script.ReadCount);
         Assert.Empty(history.Entries);
@@ -266,7 +266,7 @@ public sealed class FileHistoryStreamingTests
 
         ui.Hold = false;
         ui.ReleaseAll();
-        await open.WaitAsync(TimeSpan.FromSeconds(5));
+        await open.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(1000, history.Entries.Count);
         Assert.Equal(FinalSummary(1000), history.Summary);
@@ -286,8 +286,8 @@ public sealed class FileHistoryStreamingTests
         script.Complete();
 
         var open = history.OpenAsync(Query);
-        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5));
-        await script.WaitForReadCountAsync(800).WaitAsync(TimeSpan.FromSeconds(5));
+        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await script.WaitForReadCountAsync(800).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         history.Close();
         Assert.False(history.IsOpen);
@@ -298,7 +298,7 @@ public sealed class FileHistoryStreamingTests
 
         ui.Hold = false;
         ui.ReleaseAll();
-        await open.WaitAsync(TimeSpan.FromSeconds(5));
+        await open.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Empty(history.Entries);
         Assert.False(history.IsOpen);
         Assert.False(history.IsLoading);
@@ -324,16 +324,16 @@ public sealed class FileHistoryStreamingTests
         scriptC.Complete();
 
         var openA = history.OpenAsync(queryA);
-        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5));
+        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var openB = history.OpenAsync(queryB);
         var openC = history.OpenAsync(queryC);
         ui.Hold = false;
         ui.ReleaseAll();
 
-        await Task.WhenAll(openA, openB, openC).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(openA, openB, openC).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         // A replaced run completes without its producer, which can still be on its way to the source.
-        await source.WaitForQueriesAsync(3).WaitAsync(TimeSpan.FromSeconds(5));
+        await source.WaitForQueriesAsync(3).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(3, source.Queries.Count);
         Assert.Contains(queryA, source.Queries);
         Assert.Contains(queryB, source.Queries);
@@ -345,7 +345,7 @@ public sealed class FileHistoryStreamingTests
         Assert.False(history.IsLoading);
 
         // The replaced run stopped its read, so nothing of it can come later.
-        await scriptA.ReaderFinished.WaitAsync(TimeSpan.FromSeconds(5));
+        await scriptA.ReaderFinished.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         scriptA.Fail(new InvalidOperationException("late"));
         scriptA.Complete();
         Assert.Equal(2, history.Entries.Count);
@@ -365,12 +365,12 @@ public sealed class FileHistoryStreamingTests
         script.Complete();
 
         var open = history.OpenAsync(Query);
-        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5));
+        await ui.WaitForHeldAsync(1).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         history.Close();
         ui.Hold = false;
         ui.ReleaseAll();
-        await open.WaitAsync(TimeSpan.FromSeconds(5));
+        await open.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Empty(history.Entries);
         Assert.False(history.IsOpen);
         Assert.False(history.IsLoading);

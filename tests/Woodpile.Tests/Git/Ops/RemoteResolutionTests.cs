@@ -13,10 +13,7 @@ public sealed class RemoteResolutionTests
         repo.Run("remote", "add", "alpha", "https://example.invalid/alpha.git");
         repo.Run("remote", "add", "upstream", "https://example.invalid/upstream.git");
 
-        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(
-            repo.RepoPath,
-            preferredRemote: "alpha",
-            upstream: "upstream/topic");
+        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(repo.RepoPath, preferredRemote: "alpha", upstream: "upstream/topic", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("upstream", remote);
     }
@@ -28,10 +25,7 @@ public sealed class RemoteResolutionTests
         repo.Run("remote", "add", "alpha", "https://example.invalid/alpha.git");
         repo.Run("remote", "add", "upstream", "https://example.invalid/upstream.git");
 
-        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(
-            repo.RepoPath,
-            preferredRemote: "upstream",
-            upstream: "missing/topic");
+        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(repo.RepoPath, preferredRemote: "upstream", upstream: "missing/topic", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("upstream", remote);
     }
@@ -43,10 +37,7 @@ public sealed class RemoteResolutionTests
         repo.Run("remote", "add", "origin", "https://example.invalid/origin.git");
         repo.Run("remote", "add", "team/fork", "https://example.invalid/fork.git");
 
-        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(
-            repo.RepoPath,
-            preferredRemote: "origin",
-            upstream: "team/fork/topic");
+        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(repo.RepoPath, preferredRemote: "origin", upstream: "team/fork/topic", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("team/fork", remote);
     }
@@ -58,10 +49,7 @@ public sealed class RemoteResolutionTests
         repo.Run("remote", "add", "zeta", "https://example.invalid/zeta.git");
         repo.Run("remote", "add", "alpha", "https://example.invalid/alpha.git");
 
-        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(
-            repo.RepoPath,
-            preferredRemote: "origin",
-            upstream: "main");
+        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(repo.RepoPath, preferredRemote: "origin", upstream: "main", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("alpha", remote);
     }
@@ -71,7 +59,7 @@ public sealed class RemoteResolutionTests
     {
         using var repo = new TempRepo();
 
-        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(repo.RepoPath);
+        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(remote);
     }
@@ -89,16 +77,16 @@ public sealed class RemoteResolutionTests
             repo.Run("remote", "rename", "origin", "upstream");
             var remoteOps = new RemoteOps(repo.Runner);
             var tagOps = new TagOps(repo.Runner);
-            var remote = await remoteOps.ResolveRemoteAsync(repo.RepoPath, preferredRemote: "origin");
+            var remote = await remoteOps.ResolveRemoteAsync(repo.RepoPath, preferredRemote: "origin", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal("upstream", remote);
 
-            await tagOps.CreateAsync(repo.RepoPath, "v1.0");
-            await tagOps.PushAsync(repo.RepoPath, remote!, "v1.0");
-            var remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
+            await tagOps.CreateAsync(repo.RepoPath, "v1.0", cancellationToken: TestContext.Current.CancellationToken);
+            await tagOps.PushAsync(repo.RepoPath, remote!, "v1.0", cancellationToken: TestContext.Current.CancellationToken);
+            var remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput;
             Assert.Contains("v1.0", remoteTags);
 
-            await tagOps.DeleteRemoteAsync(repo.RepoPath, remote!, "v1.0", repo.Run("rev-parse", "v1.0").StandardOutput.Trim());
-            remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
+            await tagOps.DeleteRemoteAsync(repo.RepoPath, remote!, "v1.0", repo.Run("rev-parse", "v1.0").StandardOutput.Trim(), cancellationToken: TestContext.Current.CancellationToken);
+            remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput;
             Assert.DoesNotContain("v1.0", remoteTags);
         }
         finally

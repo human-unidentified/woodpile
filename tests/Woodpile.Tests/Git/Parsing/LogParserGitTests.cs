@@ -66,12 +66,12 @@ public sealed class LogParserGitTests
         repo.Run("branch", "--quiet", "--set-upstream-to=origin/main");
         repo.Run("update-ref", "-d", "refs/remotes/origin/main");
         var refParser = new RefParser(repo.Runner);
-        var refs = await refParser.ReadRefsAsync(repo.RepoPath);
-        var head = await refParser.ReadHeadAsync(repo.RepoPath);
+        var refs = await refParser.ReadRefsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
+        var head = await refParser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal("refs/remotes/origin/main", Assert.Single(refs).UpstreamRef);
 
         var commits = new List<Commit>();
-        await foreach (var commit in new LogParser(repo.Runner).ReadHistoryAsync(repo.RepoPath, HistoryScope.ForCurrentBranch(refs, head)))
+        await foreach (var commit in new LogParser(repo.Runner).ReadHistoryAsync(repo.RepoPath, HistoryScope.ForCurrentBranch(refs, head), TestContext.Current.CancellationToken))
         {
             commits.Add(commit);
         }
@@ -88,7 +88,7 @@ public sealed class LogParserGitTests
         var parser = new LogParser(repo.Runner);
         var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
-        var body = await parser.ReadBodyAsync(repo.RepoPath, head);
+        var body = await parser.ReadBodyAsync(repo.RepoPath, head, TestContext.Current.CancellationToken);
 
         Assert.Contains("Title line", body);
         Assert.Contains("Body line one", body);
@@ -122,7 +122,7 @@ public sealed class LogParserGitTests
         var parser = new LogParser(repo.Runner);
 
         var entries = new List<FileHistoryCommit>();
-        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, "╨╜╨╛╨▓╤Л╨╣ ╤Д╨░╨╣╨╗.txt"))
+        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, "╨╜╨╛╨▓╤Л╨╣ ╤Д╨░╨╣╨╗.txt", TestContext.Current.CancellationToken))
         {
             entries.Add(entry);
         }
@@ -141,10 +141,7 @@ public sealed class LogParserGitTests
             ["GIT_AUTHOR_DATE"] = "@4102444800 +0000",
             ["GIT_COMMITTER_DATE"] = "@4102444800 +0000",
         };
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["commit", "--quiet", "-m", "Future commit"],
-            new GitOptions { AdditionalEnvironment = environment });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["commit", "--quiet", "-m", "Future commit"], new GitOptions { AdditionalEnvironment = environment }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(0, result.ExitCode);
 
         var commits = await ReadAllAsync(repo);
@@ -168,19 +165,13 @@ public sealed class LogParserGitTests
             ["GIT_AUTHOR_DATE"] = "2026-01-02T10:00:00 +0000",
             ["GIT_COMMITTER_DATE"] = "2026-01-02T10:00:00 +0000",
         };
-        var parent = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["commit", "--quiet", "--allow-empty", "-m", "parent"],
-            new GitOptions { AdditionalEnvironment = environment });
+        var parent = await repo.Runner.RunAsync(repo.RepoPath, ["commit", "--quiet", "--allow-empty", "-m", "parent"], new GitOptions { AdditionalEnvironment = environment }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(0, parent.ExitCode);
         repo.Run("branch", "base");
 
         environment["GIT_AUTHOR_DATE"] = "2026-01-01T10:00:00 +0000";
         environment["GIT_COMMITTER_DATE"] = "2026-01-01T10:00:00 +0000";
-        var child = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["commit", "--quiet", "--allow-empty", "-m", "child"],
-            new GitOptions { AdditionalEnvironment = environment });
+        var child = await repo.Runner.RunAsync(repo.RepoPath, ["commit", "--quiet", "--allow-empty", "-m", "child"], new GitOptions { AdditionalEnvironment = environment }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(0, child.ExitCode);
 
         var commits = await ReadAllAsync(repo);
@@ -201,7 +192,7 @@ public sealed class LogParserGitTests
         var parser = new LogParser(new GitRunner(repo.Runner.ExecutablePath, log));
 
         var commits = new List<Commit>();
-        await foreach (var commit in parser.ReadHistoryAsync(worktreePath, HistoryScope.AllBranches))
+        await foreach (var commit in parser.ReadHistoryAsync(worktreePath, HistoryScope.AllBranches, TestContext.Current.CancellationToken))
         {
             commits.Add(commit);
         }

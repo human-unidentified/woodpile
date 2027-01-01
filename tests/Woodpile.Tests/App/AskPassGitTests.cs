@@ -46,10 +46,7 @@ public sealed class AskPassGitTests : IDisposable
     [Fact]
     public async Task Credential_WithoutACredentialHelper_AsksTheWindow()
     {
-        var result = await _runner.RunAsync(
-            _repo.RepoPath,
-            FillWithoutHelper,
-            new GitOptions { StandardInput = CredentialRequest });
+        var result = await _runner.RunAsync(_repo.RepoPath, FillWithoutHelper, new GitOptions { StandardInput = CredentialRequest }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains("username=tester\n", result.StandardOutput);
         Assert.Contains("password=пароль 1\n", result.StandardOutput);
@@ -60,10 +57,7 @@ public sealed class AskPassGitTests : IDisposable
     [Fact]
     public async Task Credential_FromACredentialHelper_DoesNotAsk()
     {
-        var result = await _runner.RunAsync(
-            _repo.RepoPath,
-            ["-c", "credential.helper=!f() { echo username=stored; echo password=stored; }; f", "credential", "fill"],
-            new GitOptions { StandardInput = CredentialRequest });
+        var result = await _runner.RunAsync(_repo.RepoPath, ["-c", "credential.helper=!f() { echo username=stored; echo password=stored; }; f", "credential", "fill"], new GitOptions { StandardInput = CredentialRequest }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains("username=stored\n", result.StandardOutput);
         Assert.Empty(_questions);
@@ -74,10 +68,7 @@ public sealed class AskPassGitTests : IDisposable
     {
         _answer = (_, _) => Task.FromResult<string?>(null);
 
-        await Assert.ThrowsAsync<GitException>(() => _runner.RunAsync(
-            _repo.RepoPath,
-            FillWithoutHelper,
-            new GitOptions { StandardInput = CredentialRequest }));
+        await Assert.ThrowsAsync<GitException>(() => _runner.RunAsync(_repo.RepoPath, FillWithoutHelper, new GitOptions { StandardInput = CredentialRequest }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Single(_questions);
     }
@@ -89,15 +80,12 @@ public sealed class AskPassGitTests : IDisposable
     {
         var environment = new Dictionary<string, string> { [AskPass.ModeVariable] = AskPass.DenyMode };
 
-        await Assert.ThrowsAsync<GitException>(() => _runner.RunAsync(
-            _repo.RepoPath,
-            FillWithoutHelper,
-            new GitOptions
-            {
-                StandardInput = CredentialRequest,
-                BackgroundRead = backgroundRead,
-                AdditionalEnvironment = backgroundRead ? null : environment,
-            }));
+        await Assert.ThrowsAsync<GitException>(() => _runner.RunAsync(_repo.RepoPath, FillWithoutHelper, new GitOptions
+        {
+            StandardInput = CredentialRequest,
+            BackgroundRead = backgroundRead,
+            AdditionalEnvironment = backgroundRead ? null : environment,
+        }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Empty(_questions);
     }
@@ -111,10 +99,7 @@ public sealed class AskPassGitTests : IDisposable
         _repo.Commit("first");
         _answer = (_, _) => Task.FromResult(answer);
 
-        var result = await _runner.RunAsync(
-            _repo.RepoPath,
-            ["fetch", $"ssh://host.invalid/{_repo.RepoPath.Replace('\\', '/').TrimStart('/')}"],
-            FakeSsh());
+        var result = await _runner.RunAsync(_repo.RepoPath, ["fetch", $"ssh://host.invalid/{_repo.RepoPath.Replace('\\', '/').TrimStart('/')}"], FakeSsh(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(fetched == (result.ExitCode == 0), result.StandardError);
         Assert.True(_questions.Count == 1, result.StandardError);
@@ -140,11 +125,11 @@ public sealed class AskPassGitTests : IDisposable
             ["fetch", "ssh://host.invalid/repo"],
             FakeSsh(),
             cancellationToken: cancellation.Token);
-        await asked.Task.WaitAsync(Limit);
+        await asked.Task.WaitAsync(Limit, TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fetch.WaitAsync(Limit));
-        await closed.Task.WaitAsync(Limit);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fetch.WaitAsync(Limit, TestContext.Current.CancellationToken));
+        await closed.Task.WaitAsync(Limit, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -243,10 +228,7 @@ public sealed class AskPassGitTests : IDisposable
             environment["SSH_ASKPASS"] = sshAskPass;
         }
 
-        var result = await _runner.RunAsync(
-            _repo.RepoPath,
-            ["-c", "alias.environment=!env", "environment"],
-            new GitOptions { AdditionalEnvironment = environment });
+        var result = await _runner.RunAsync(_repo.RepoPath, ["-c", "alias.environment=!env", "environment"], new GitOptions { AdditionalEnvironment = environment }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(ours, result.StandardOutput.Contains("SSH_ASKPASS_REQUIRE=force"));
         Assert.Equal(ours, result.StandardOutput.Contains("WOODPILE_ASKPASS_"));
@@ -257,10 +239,7 @@ public sealed class AskPassGitTests : IDisposable
     public async Task Environment_WithOurOwnInheritedHelper_StillHasOurVariables()
     {
         // A Woodpile that our git started, for example from a hook, inherits SSH_ASKPASS.
-        var result = await _runner.RunAsync(
-            _repo.RepoPath,
-            ["-c", "alias.environment=!env", "environment"],
-            new GitOptions { AdditionalEnvironment = new Dictionary<string, string> { ["SSH_ASKPASS"] = AppExecutableLocator.Locate() } });
+        var result = await _runner.RunAsync(_repo.RepoPath, ["-c", "alias.environment=!env", "environment"], new GitOptions { AdditionalEnvironment = new Dictionary<string, string> { ["SSH_ASKPASS"] = AppExecutableLocator.Locate() } }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains("SSH_ASKPASS_REQUIRE=force", result.StandardOutput);
         Assert.Contains("WOODPILE_ASKPASS_PIPE=", result.StandardOutput);
@@ -273,10 +252,10 @@ public sealed class AskPassGitTests : IDisposable
         // As ssh does with a key phrase, the script asks three times.
         var options = FakeSsh("for try in 1 2 3; do \"$SSH_ASKPASS\" 'Enter passphrase for key x: ' && break; done\nexit 255\n");
 
-        await _runner.RunAsync(_repo.RepoPath, ["fetch", "ssh://host.invalid/repo"], options);
+        await _runner.RunAsync(_repo.RepoPath, ["fetch", "ssh://host.invalid/repo"], options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Single(_questions);
 
-        await _runner.RunAsync(_repo.RepoPath, ["fetch", "ssh://host.invalid/repo"], options);
+        await _runner.RunAsync(_repo.RepoPath, ["fetch", "ssh://host.invalid/repo"], options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, _questions.Count);
     }
 

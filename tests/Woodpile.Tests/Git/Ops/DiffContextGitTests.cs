@@ -29,8 +29,7 @@ public sealed class DiffContextGitTests
         using var repo = CreateRepo(context, interHunk);
         var shown = await ReadDiffAsync(repo, staged: false);
 
-        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(
-            repo.RepoPath, shown, [Select(shown, lines)], unstage: false);
+        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(repo.RepoPath, shown, [Select(shown, lines)], unstage: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(done);
         Assert.Equal(expected, ReadIndex(repo));
@@ -49,8 +48,7 @@ public sealed class DiffContextGitTests
         repo.Run("add", "file.txt");
         var shown = await ReadDiffAsync(repo, staged: true);
 
-        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(
-            repo.RepoPath, shown, [Select(shown, lines)], unstage: true);
+        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(repo.RepoPath, shown, [Select(shown, lines)], unstage: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(done);
         Assert.Equal(expected, ReadIndex(repo));
@@ -68,7 +66,7 @@ public sealed class DiffContextGitTests
         using var repo = CreateRepo(context, interHunk);
         var shown = await ReadDiffAsync(repo, staged: false);
 
-        var done = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, shown, [Select(shown, lines)]);
+        var done = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, shown, [Select(shown, lines)], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(done);
         Assert.Equal(expected, ReadFile(repo));
@@ -93,11 +91,11 @@ public sealed class DiffContextGitTests
         {
             repo.Commit("Edit");
             using var budget = new PatchReadBudget(maxFileBytes: DiffParser.MaxFileDiffBytes);
-            files = (await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "HEAD", budget, whitespace: DiffWhitespace.IgnoreAll)).Files;
+            files = (await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "HEAD", budget, whitespace: DiffWhitespace.IgnoreAll, cancellationToken: TestContext.Current.CancellationToken)).Files;
         }
         else
         {
-            files = await parser.ReadWorkingDiffAsync(repo.RepoPath, "file.txt", whitespace: DiffWhitespace.IgnoreAll);
+            files = await parser.ReadWorkingDiffAsync(repo.RepoPath, "file.txt", whitespace: DiffWhitespace.IgnoreAll, cancellationToken: TestContext.Current.CancellationToken);
         }
 
         var rows = SideBySideBuilder.Build(Assert.Single(Assert.Single(files).Hunks).Lines);
@@ -112,8 +110,7 @@ public sealed class DiffContextGitTests
     {
         using var repo = new TempRepo();
 
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["-c", "alias.show-env=!printf '[%s]' \"${GIT_DIFF_OPTS-not set}\"", "show-env"]);
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["-c", "alias.show-env=!printf '[%s]' \"${GIT_DIFF_OPTS-not set}\"", "show-env"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("[]", result.StandardOutput);
     }

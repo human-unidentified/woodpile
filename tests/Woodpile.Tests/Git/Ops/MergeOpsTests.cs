@@ -18,12 +18,12 @@ public sealed class MergeOpsTests
         repo.Commit("Feature change");
         repo.Checkout("main");
 
-        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", MergeMode.NoFastForward);
+        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", MergeMode.NoFastForward, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         var parents = repo.Run("show", "-s", "--format=%P", "HEAD").StandardOutput.Trim();
         Assert.Equal(2, parents.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
-        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(Woodpile.Git.Model.RepoState.Clean, status.State);
         Assert.Empty(status.Changes);
     }
@@ -43,16 +43,16 @@ public sealed class MergeOpsTests
         repo.Commit("Main change");
 
         var operations = new MergeOps(repo.Runner);
-        var result = await operations.MergeAsync(repo.RepoPath, "feature");
+        var result = await operations.MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, result.ExitCode);
-        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(Woodpile.Git.Model.RepoState.Merging, status.State);
         Assert.Contains(status.Changes, c => c.Path == "file.txt" && c.Status == Woodpile.Git.Model.FileChangeStatus.Unmerged);
 
-        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
         Assert.Equal("main", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
-        await operations.ContinueAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging);
-        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        await operations.ContinueAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
+        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(Woodpile.Git.Model.RepoState.Clean, after.State);
         Assert.Empty(after.Changes);
     }
@@ -72,10 +72,10 @@ public sealed class MergeOpsTests
         repo.Commit("Main change");
 
         var operations = new MergeOps(repo.Runner);
-        var result = await operations.MergeAsync(repo.RepoPath, "feature");
+        var result = await operations.MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, result.ExitCode);
-        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging);
-        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(Woodpile.Git.Model.RepoState.Clean, status.State);
         Assert.Empty(status.Changes);
     }
@@ -93,10 +93,10 @@ public sealed class MergeOpsTests
         repo.Checkout("main");
         repo.WriteFile("file.txt", "main");
         repo.Commit("Main change");
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt"));
+            new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("conflict markers", error.Message);
     }
 
@@ -106,7 +106,7 @@ public sealed class MergeOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("docs.md", "A conflict marker looks like <<<<<<< HEAD in documentation.\n");
 
-        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "docs.md");
+        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "docs.md", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains("docs.md", repo.Run("diff", "--cached", "--name-only").StandardOutput);
     }
@@ -117,7 +117,7 @@ public sealed class MergeOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n");
 
-        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt", allowConflictMarkers: true);
+        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt", allowConflictMarkers: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains("file.txt", repo.Run("diff", "--cached", "--name-only").StandardOutput);
     }
@@ -141,7 +141,7 @@ public sealed class MergeOpsTests
         repo.Run("update-ref", remoteRef, mainSha);
         var originalHead = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
-        await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, remoteRef);
+        await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, remoteRef, cancellationToken: TestContext.Current.CancellationToken);
 
         var backupSha = repo.Run("for-each-ref", "--format=%(objectname)", "refs/woodpile/backup/").StandardOutput.Trim();
         Assert.Equal(originalHead, backupSha);
@@ -165,13 +165,13 @@ public sealed class MergeOpsTests
         var featureSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
         var operations = new MergeOps(repo.Runner);
-        await operations.RebaseAsync(repo.RepoPath, "main");
-        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        await operations.RebaseAsync(repo.RepoPath, "main", cancellationToken: TestContext.Current.CancellationToken);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(Woodpile.Git.Model.RepoState.Rebasing, status.State);
         Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Unmerged);
 
-        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Rebasing);
-        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Rebasing, cancellationToken: TestContext.Current.CancellationToken);
+        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(Woodpile.Git.Model.RepoState.Clean, after.State);
         Assert.Equal(featureSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
     }

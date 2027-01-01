@@ -544,7 +544,7 @@ public sealed class FileHistorySelectionTests
         Assert.Null(history.DiffLines);
         Assert.Null(history.DiffHiddenNotice);
         history.Close();
-        await secondChange.WaitAsync(TimeSpan.FromSeconds(5));
+        await secondChange.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -601,7 +601,7 @@ public sealed class FileHistorySelectionTests
 
         await history.OpenAsync(Query);
         Assert.NotNull(overlayTask);
-        await overlayTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await overlayTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         var selected = Assert.Single(history.SelectedEntries);
         Assert.Same(history.Entries[0], selected);
@@ -891,7 +891,7 @@ public sealed class FileHistorySelectionTests
         var loading = history.SetSelectionAsync([history.Entries[0]]);
         await started.Task;
         history.Close();
-        await loading.WaitAsync(TimeSpan.FromSeconds(5));
+        await loading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal("Select a commit to view changes.", history.DiffHeader);
         Assert.Null(history.DiffLines);
@@ -989,8 +989,8 @@ public sealed class FileHistorySelectionTests
         history.Whitespace = DiffWhitespace.IgnoreAll;
 
         var loading = history.SetSelectionAsync([history.Entries[0]]);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await loading.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await loading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.True(canceled.Task.IsCompleted);
         Assert.NotNull(created);
@@ -1027,9 +1027,9 @@ public sealed class FileHistorySelectionTests
         history.Whitespace = DiffWhitespace.IgnoreAll;
 
         var loading = history.SetSelectionAsync([history.Entries[0]]);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         history.Close();
-        await loading.WaitAsync(TimeSpan.FromSeconds(5));
+        await loading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal("Select a commit to view changes.", history.DiffHeader);
         Assert.Null(history.DiffLines);

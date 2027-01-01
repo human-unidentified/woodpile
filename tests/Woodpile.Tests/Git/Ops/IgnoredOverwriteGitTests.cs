@@ -95,7 +95,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         CommitOnSide("other.txt");
         StopTracking(Secret);
 
-        await _merges.MergeAsync(_repo.RepoPath, "side");
+        await _merges.MergeAsync(_repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Mine, ReadText(_repo, Secret));
         Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "other.txt")));
@@ -129,7 +129,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         StopTracking(Secret);
         var head = Head(_repo);
 
-        await _merges.RebaseAsync(_repo.RepoPath, "side");
+        await _merges.RebaseAsync(_repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Mine, ReadText(_repo, Secret));
         Assert.Equal(head, Head(_repo));
@@ -162,7 +162,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         StopTracking(Secret);
         CommitFile("other.txt", "other\n");
 
-        await _rewrites.DropAsync(_repo.RepoPath, Head(_repo), AppExecutableLocator.Locate());
+        await _rewrites.DropAsync(_repo.RepoPath, Head(_repo), AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Mine, ReadText(_repo, Secret));
         Assert.False(File.Exists(Path.Combine(_repo.RepoPath, "other.txt")));
@@ -200,7 +200,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
             ? _stashes.PopAsync(_repo.RepoPath, "stash@{0}")
             : _stashes.ApplyAsync(_repo.RepoPath, "stash@{0}"));
 
-        Assert.Single(await _stashes.ListAsync(_repo.RepoPath));
+        Assert.Single(await _stashes.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -218,7 +218,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         await AssertRefusedAsync(() => _merges.AbortAsync(_repo.RepoPath, state));
 
         File.Delete(Path.Combine(_repo.RepoPath, Secret));
-        await _merges.AbortAsync(_repo.RepoPath, state);
+        await _merges.AbortAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("tracked\n", ReadText(_repo, Secret));
     }
 
@@ -277,7 +277,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         {
             await AssertRefusedAsync(() => _merges.AbortAsync(_repo.RepoPath, RepoState.Rebasing));
             File.Delete(Path.Combine(_repo.RepoPath, Secret));
-            await _merges.AbortAsync(_repo.RepoPath, RepoState.Rebasing);
+            await _merges.AbortAsync(_repo.RepoPath, RepoState.Rebasing, cancellationToken: TestContext.Current.CancellationToken);
         }
         else
         {
@@ -450,7 +450,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         _repo.Run("switch", "--quiet", "main");
         _repo.WriteFile(Secret, Mine);
 
-        await _merges.RebaseAsync(_repo.RepoPath, "side");
+        await _merges.RebaseAsync(_repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Mine, ReadText(_repo, Secret));
         Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "first.txt")));
@@ -520,7 +520,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         await AssertRefusedAsync(() => _merges.SkipAsync(_repo.RepoPath, state));
 
         File.Delete(Path.Combine(_repo.RepoPath, Secret));
-        await _merges.SkipAsync(_repo.RepoPath, state);
+        await _merges.SkipAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("tracked\n", ReadText(_repo, Secret));
     }
 
@@ -532,7 +532,7 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         File.AppendAllText(Path.Combine(_repo.RepoPath, ".git", "info", "exclude"), "*.local\n");
         _repo.WriteFile("new.local", Mine);
 
-        var error = await Record.ExceptionAsync(() => _merges.MergeAsync(_repo.RepoPath, "side"));
+        var error = await Record.ExceptionAsync(() => _merges.MergeAsync(_repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(Mine, ReadText(_repo, "new.local"));
         Assert.IsType<InvalidOperationException>(error);

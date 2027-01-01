@@ -66,8 +66,8 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         tab.DiffWhitespace = DiffWhitespace.IgnoreAll;
         // The diff that was taken before the option changed must not act any more.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.ApplyHunkAsync(exact, 0));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardHunkAsync(exact, 0));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.ApplyHunkAsync(exact, 0, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardHunkAsync(exact, 0, TestContext.Current.CancellationToken));
         await _ui.WaitForObservedAsync();
 
         Assert.Equal(["TWO"], tab.ChangesDiffLines!.Where(line => line.Kind == DiffLineKind.Added).Select(line => line.Text));
@@ -78,10 +78,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         Assert.Equal(PartialChangeOps.HiddenChangesReason, tab.PartialDiscardBlockedReason);
         Assert.False(tab.CanApplySelectedLines);
         Assert.False(tab.CanDiscardSelectedLines);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.ApplyHunkAsync(shown, 0));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.ApplySelectedLinesAsync(shown));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardHunkAsync(shown, 0));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardSelectedLinesAsync(shown));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.ApplyHunkAsync(shown, 0, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.ApplySelectedLinesAsync(shown, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardHunkAsync(shown, 0, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardSelectedLinesAsync(shown, TestContext.Current.CancellationToken));
         Assert.Empty(_repo.Run("diff", "--cached").StandardOutput);
         Assert.Equal("one  \nTWO\n", Read("a.txt"));
 
@@ -102,8 +102,8 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         Assert.True(file.IgnoresWhitespace);
         Assert.Throws<InvalidOperationException>(() => PatchBuilder.Build(file, groups));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => operations.ApplyToIndexAsync(_repo.RepoPath, file, groups, unstage: false));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => operations.DiscardAsync(_repo.RepoPath, file, groups));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => operations.ApplyToIndexAsync(_repo.RepoPath, file, groups, unstage: false, cancellationToken: TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => operations.DiscardAsync(_repo.RepoPath, file, groups, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(_repo.Run("diff", "--cached").StandardOutput);
         Assert.Equal("one  \nTWO\n", Read("a.txt"));
     });

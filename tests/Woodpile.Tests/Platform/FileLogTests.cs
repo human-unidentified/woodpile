@@ -148,8 +148,8 @@ public sealed class FileLogTests : IDisposable
         var second = new FileLog(_tempDirectory, clock: () => now) { WriteWait = wait };
 
         await Task.WhenAll(
-            Task.Run(() => WriteLines(first, "first")),
-            Task.Run(() => WriteLines(second, "second")));
+            Task.Run(() => WriteLines(first, "first"), cancellationToken: TestContext.Current.CancellationToken),
+            Task.Run(() => WriteLines(second, "second"), cancellationToken: TestContext.Current.CancellationToken));
 
         var lines = File.ReadAllLines(first.CurrentLogPath);
         Assert.Equal(count, lines.Count(line => line.Contains("| first |", StringComparison.Ordinal)));

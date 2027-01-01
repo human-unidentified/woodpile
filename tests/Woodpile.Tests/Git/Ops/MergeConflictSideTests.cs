@@ -55,9 +55,9 @@ public sealed class MergeConflictSideTests
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
         var operations = new MergeOps(repo.Runner);
-        await operations.MergeAsync(repo.RepoPath, "feature");
+        await operations.MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
 
-        var sides = await operations.ReadConflictSidesAsync(repo.RepoPath, "file.txt");
+        var sides = await operations.ReadConflictSidesAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal(new ConflictSides(true, true), sides);
     }
@@ -68,7 +68,7 @@ public sealed class MergeConflictSideTests
         using var repo = new TempRepo();
         var operations = await StartDeleteConflictAsync(repo, deletedByUs: false);
 
-        Assert.Equal(new ConflictSides(true, false), await operations.ReadConflictSidesAsync(repo.RepoPath, "file.txt"));
+        Assert.Equal(new ConflictSides(true, false), await operations.ReadConflictSidesAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class MergeConflictSideTests
         using var repo = new TempRepo();
         var operations = await StartDeleteConflictAsync(repo, deletedByUs: true);
 
-        Assert.Equal(new ConflictSides(false, true), await operations.ReadConflictSidesAsync(repo.RepoPath, "file.txt"));
+        Assert.Equal(new ConflictSides(false, true), await operations.ReadConflictSidesAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -86,11 +86,11 @@ public sealed class MergeConflictSideTests
         using var repo = new TempRepo();
         var operations = await StartDeleteConflictAsync(repo, deletedByUs: false);
 
-        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal("main edit", File.ReadAllText(FilePath(repo)));
         await AssertNoConflictsAsync(repo);
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(RepoState.Clean, await MergeSequencerTestHelpers.ReadStateAsync(repo));
     }
 
@@ -100,11 +100,11 @@ public sealed class MergeConflictSideTests
         using var repo = new TempRepo();
         var operations = await StartDeleteConflictAsync(repo, deletedByUs: false);
 
-        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt");
+        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(FilePath(repo)));
         await AssertNoConflictsAsync(repo);
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(RepoState.Clean, await MergeSequencerTestHelpers.ReadStateAsync(repo));
     }
 
@@ -114,11 +114,11 @@ public sealed class MergeConflictSideTests
         using var repo = new TempRepo();
         var operations = await StartDeleteConflictAsync(repo, deletedByUs: true);
 
-        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(FilePath(repo)));
         await AssertNoConflictsAsync(repo);
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(RepoState.Clean, await MergeSequencerTestHelpers.ReadStateAsync(repo));
     }
 
@@ -128,11 +128,11 @@ public sealed class MergeConflictSideTests
         using var repo = new TempRepo();
         var operations = await StartDeleteConflictAsync(repo, deletedByUs: true);
 
-        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt");
+        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal("feature edit", File.ReadAllText(FilePath(repo)));
         await AssertNoConflictsAsync(repo);
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(RepoState.Clean, await MergeSequencerTestHelpers.ReadStateAsync(repo));
     }
 }

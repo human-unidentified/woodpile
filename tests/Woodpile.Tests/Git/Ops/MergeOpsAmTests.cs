@@ -19,7 +19,7 @@ public sealed class MergeOpsAmTests : IDisposable
         _repo.WriteFile("file.txt", "resolved");
         _repo.Run("add", "file.txt");
 
-        await Ops().ContinueAsync(_repo.RepoPath, state);
+        await Ops().ContinueAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync());
         Assert.Equal("Second patch", Subject("HEAD"));
@@ -31,7 +31,7 @@ public sealed class MergeOpsAmTests : IDisposable
     {
         var state = await StartConflictingAmAsync("other.txt");
 
-        await Ops().SkipAsync(_repo.RepoPath, state);
+        await Ops().SkipAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync());
         Assert.Equal("Second patch", Subject("HEAD"));
@@ -43,7 +43,7 @@ public sealed class MergeOpsAmTests : IDisposable
     {
         var state = await StartConflictingAmAsync("other.txt");
 
-        await Ops().AbortAsync(_repo.RepoPath, state);
+        await Ops().AbortAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync());
         Assert.Equal("Main change", Subject("HEAD"));
@@ -54,7 +54,7 @@ public sealed class MergeOpsAmTests : IDisposable
     {
         var state = await StartConflictingAmAsync("other.txt");
 
-        var status = await new StatusParser(_repo.Runner).ReadStatusAsync(_repo.RepoPath);
+        var status = await new StatusParser(_repo.Runner).ReadStatusAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.ApplyingPatches, state);
         Assert.Equal((1, 2), (status.Operation?.Step, status.Operation?.TotalSteps));
@@ -75,8 +75,7 @@ public sealed class MergeOpsAmTests : IDisposable
         IgnoreAndWrite("secret.env");
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => skip
-            ? Ops().SkipAsync(_repo.RepoPath, state)
-            : Ops().ContinueAsync(_repo.RepoPath, state));
+            ? Ops().SkipAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken) : Ops().ContinueAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("secret.env", exception.Message);
         Assert.Equal("precious", Read("secret.env"));
@@ -97,7 +96,7 @@ public sealed class MergeOpsAmTests : IDisposable
         var state = await ApplyFeatureAsync();
         IgnoreAndWrite("secret.env");
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().AbortAsync(_repo.RepoPath, state));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().AbortAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("secret.env", exception.Message);
         Assert.Equal("precious", Read("secret.env"));
@@ -115,7 +114,7 @@ public sealed class MergeOpsAmTests : IDisposable
             form == "base64" ? EncodeBody : null);
         IgnoreAndWrite("secret.env");
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().SkipAsync(_repo.RepoPath, state));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().SkipAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("secret.env", exception.Message);
         Assert.Equal("precious", Read("secret.env"));
@@ -143,7 +142,7 @@ public sealed class MergeOpsAmTests : IDisposable
         _repo.WriteFile("file.txt", "resolved");
         _repo.Run("add", "file.txt");
 
-        await Ops().ContinueAsync(_repo.RepoPath, state);
+        await Ops().ContinueAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync());
         Assert.Equal("precious", Read("old.cfg"));
@@ -155,7 +154,7 @@ public sealed class MergeOpsAmTests : IDisposable
         var state = await StartConflictingAmAsync("other.txt");
         _repo.Run("checkout", "HEAD", "--", "file.txt");
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().ContinueAsync(_repo.RepoPath, state));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().ContinueAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("Use Skip", exception.Message);
     }
@@ -178,7 +177,7 @@ public sealed class MergeOpsAmTests : IDisposable
         _repo.Run("add", "file.txt");
         _repo.Run("commit", "-qm", "manual");
 
-        await Ops().AbortAsync(_repo.RepoPath, state);
+        await Ops().AbortAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync());
         Assert.Equal("manual", Subject("HEAD"));
@@ -199,7 +198,7 @@ public sealed class MergeOpsAmTests : IDisposable
         _repo.Run("rm", "--quiet", "-rf", ".");
         var state = await ApplyAsync(patches, []);
 
-        await Ops().SkipAsync(_repo.RepoPath, state);
+        await Ops().SkipAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync());
     }
@@ -220,7 +219,7 @@ public sealed class MergeOpsAmTests : IDisposable
         var state = await ApplyFeatureAsync();
         IgnoreAndWrite("secret.env");
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().AbortAsync(_repo.RepoPath, state));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => Ops().AbortAsync(_repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("secret.env", exception.Message);
         Assert.Equal("precious", Read("secret.env"));

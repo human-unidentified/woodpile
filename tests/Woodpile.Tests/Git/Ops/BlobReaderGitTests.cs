@@ -19,8 +19,8 @@ public sealed class BlobReaderGitTests : IDisposable
         var output = new MemoryStream(Encoding.ASCII.GetBytes("aaa missing\nbbb blob 2\nhi\n"));
         var git = new BatchDialog(new MemoryStream(), output);
 
-        var gone = await BlobReader.ReadBlobAsync(git, "contents aaa", default);
-        var next = await BlobReader.ReadBlobAsync(git, "contents bbb", default);
+        var gone = await BlobReader.ReadBlobAsync(git, "contents aaa", TestContext.Current.CancellationToken);
+        var next = await BlobReader.ReadBlobAsync(git, "contents bbb", TestContext.Current.CancellationToken);
 
         Assert.Equal(default, gone);
         Assert.Equal("hi"u8.ToArray(), next.Content);
@@ -43,9 +43,9 @@ public sealed class BlobReaderGitTests : IDisposable
         string[] ids = [Id("HEAD:small.txt"), Id("HEAD:large.txt"), Id("HEAD^{tree}"), new string('1', 40)];
 
         var sizes = new List<long>();
-        var blobs = await reader.ReadAsync(_repo.RepoPath, ids, maxBytes: 50, sizes.Add);
+        var blobs = await reader.ReadAsync(_repo.RepoPath, ids, maxBytes: 50, sizes.Add, cancellationToken: TestContext.Current.CancellationToken);
         var first = log.Entries.Count;
-        await reader.ReadAsync(_repo.RepoPath, ids, maxBytes: 50);
+        await reader.ReadAsync(_repo.RepoPath, ids, maxBytes: 50, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Encoding.UTF8.GetBytes("\uFEFFone\r\n"), blobs[0].Content);
         Assert.Equal(new Blob(null, IsTooLarge: true), blobs[1]);

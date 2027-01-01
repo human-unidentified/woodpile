@@ -17,7 +17,7 @@ public sealed class BackupSafetyTests
         repo.WriteFile("staged.txt", "new\n");
         repo.Run("add", "staged.txt");
 
-        await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, "Amended first", amend: true);
+        await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, "Amended first", amend: true, cancellationToken: TestContext.Current.CancellationToken);
 
         var backup = Assert.Single(Backups(repo));
         Assert.StartsWith("refs/woodpile/backup/", backup.RefName);
@@ -39,7 +39,7 @@ public sealed class BackupSafetyTests
         repo.Commit("Second");
         var second = Head(repo);
 
-        await new RewriteOps(repo.Runner).ResetWithBackupAsync(repo.RepoPath, first, mode);
+        await new RewriteOps(repo.Runner).ResetWithBackupAsync(repo.RepoPath, first, mode, TestContext.Current.CancellationToken);
 
         Assert.Equal(first, Head(repo));
         var backup = Assert.Single(Backups(repo));
@@ -60,17 +60,17 @@ public sealed class BackupSafetyTests
 
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed);
+        var result = await operations.ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed, TestContext.Current.CancellationToken);
 
         Assert.Equal(first, Head(repo));
         var backup = Assert.Single(Backups(repo));
         Assert.Equal(result.RefName, backup.RefName);
         Assert.EndsWith("-main", backup.RefName);
         Assert.Equal(second, backup.Sha);
-        var listed = await operations.ListBackupsAsync(repo.RepoPath);
+        var listed = await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Contains(listed, item => item.RefName == backup.RefName && item.Sha == second);
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(second, Head(repo));
     }
 
@@ -89,11 +89,7 @@ public sealed class BackupSafetyTests
         var missingEditor = Path.Combine(repo.RepoPath, "missing-editor");
 
         var operations = new RewriteOps(repo.Runner);
-        await Assert.ThrowsAsync<GitException>(() => operations.RewordAsync(
-            repo.RepoPath,
-            target,
-            "Rewritten second\n",
-            missingEditor));
+        await Assert.ThrowsAsync<GitException>(() => operations.RewordAsync(repo.RepoPath, target, "Rewritten second\n", missingEditor, cancellationToken: TestContext.Current.CancellationToken));
 
         var backup = Assert.Single(Backups(repo));
         Assert.Equal(originalHead, backup.Sha);

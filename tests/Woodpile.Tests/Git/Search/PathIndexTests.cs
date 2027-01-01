@@ -23,12 +23,12 @@ public sealed class PathIndexTests : IDisposable
 
         Assert.Equal(
             ["1111111111111111111111111111111111111111"],
-            index.Search("app.cs"));
+            index.Search("app.cs", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(
             ["1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"],
-            index.Search("README"));
+            index.Search("README", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(3, index.PathCount);
-        Assert.Empty(index.Search(string.Empty));
+        Assert.Empty(index.Search(string.Empty, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class PathIndexTests : IDisposable
         Assert.Equal(2, loaded.PathCount);
         Assert.Equal(
             ["1111111111111111111111111111111111111111"],
-            loaded.Search("other"));
+            loaded.Search("other", cancellationToken: TestContext.Current.CancellationToken));
 
         var corruptPath = Path.Combine(_tempDirectory, "cache", "corrupt.bin");
         using (var stream = File.Create(corruptPath))

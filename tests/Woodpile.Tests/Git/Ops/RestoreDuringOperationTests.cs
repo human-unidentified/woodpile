@@ -22,15 +22,15 @@ public sealed class RestoreDuringOperationTests
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
         CreateConflictingBranches(repo);
-        await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, [command, "other"]));
-        Assert.Equal(expected, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+        await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, [command, "other"], cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(expected, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         // Made during the operation, so the branch check of the restore does not stop it first.
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("new.txt", "untracked text\n");
         var before = Snapshot(repo);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(RewriteOps.UnfinishedOperationMessage, exception.Message);
         Assert.Equal(before, Snapshot(repo));
@@ -48,19 +48,19 @@ public sealed class RestoreDuringOperationTests
         {
             var patch = Path.Combine(repo.RepoPath, ".git", "other.patch");
             File.WriteAllText(patch, repo.Run("format-patch", "-1", "--stdout", "other").StandardOutput);
-            await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, ["am", patch]));
+            await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, ["am", patch], cancellationToken: TestContext.Current.CancellationToken));
         }
         else
         {
             // A revert of "Base" conflicts, because "Main" changed its line.
             var commit = command == "revert" ? "HEAD~1" : "other";
-            await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, [command, commit]));
+            await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, [command, commit], cancellationToken: TestContext.Current.CancellationToken));
         }
 
-        Assert.Equal(expected, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+        Assert.Equal(expected, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(
             RewriteOps.UnfinishedOperationMessage,
-            await new RewriteOps(repo.Runner).ReadRestoreBlockedReasonAsync(repo.RepoPath));
+            await new RewriteOps(repo.Runner).ReadRestoreBlockedReasonAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -81,14 +81,14 @@ public sealed class RestoreDuringOperationTests
             repo.Run("worktree", "add", "--quiet", "-b", "linked", path, "main");
         }
 
-        await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(path, ["cherry-pick", "other~1", "other"]));
+        await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(path, ["cherry-pick", "other~1", "other"], cancellationToken: TestContext.Current.CancellationToken));
         File.WriteAllText(Path.Combine(path, "file.txt"), "resolved\n");
-        await repo.Runner.RunAsync(path, ["commit", "--quiet", "-am", "resolved"]);
-        Assert.Equal(RepoState.Clean, await new StatusParser(repo.Runner).ReadStateAsync(path));
+        await repo.Runner.RunAsync(path, ["commit", "--quiet", "-am", "resolved"], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(RepoState.Clean, await new StatusParser(repo.Runner).ReadStateAsync(path, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(
             RewriteOps.UnfinishedOperationMessage,
-            await new RewriteOps(repo.Runner).ReadRestoreBlockedReasonAsync(path));
+            await new RewriteOps(repo.Runner).ReadRestoreBlockedReasonAsync(path, TestContext.Current.CancellationToken));
     }
 
     private static void CreateConflictingBranches(TempRepo repo) =>

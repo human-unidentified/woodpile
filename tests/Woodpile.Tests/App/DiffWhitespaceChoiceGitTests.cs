@@ -60,9 +60,9 @@ public sealed class DiffWhitespaceChoiceGitTests : IDisposable
         var group = PatchBuilder.WholeHunk(shown.File, 0);
         Assert.Throws<InvalidOperationException>(() => PatchBuilder.Build(shown.File, [group], staged));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.ApplyToIndexAsync(_repo.RepoPath, shown.File, [group], unstage: staged));
+            () => operations.ApplyToIndexAsync(_repo.RepoPath, shown.File, [group], unstage: staged, cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.DiscardAsync(_repo.RepoPath, shown.File, [group]));
+            () => operations.DiscardAsync(_repo.RepoPath, shown.File, [group], cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(before, State());
     });
 

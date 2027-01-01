@@ -19,7 +19,7 @@ public sealed class FileHistoryRenameTests
         var parser = new LogParser(repo.Runner);
 
         var entries = new List<FileHistoryCommit>();
-        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, "новый файл.txt"))
+        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, "новый файл.txt", TestContext.Current.CancellationToken))
         {
             entries.Add(entry);
         }

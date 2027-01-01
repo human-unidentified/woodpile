@@ -22,8 +22,7 @@ public sealed class RestoreIgnoredFilesTests
         repo.WriteFile("bin/out.txt", "build output\n");
         string? reported = null;
 
-        var stash = await operations.UndoBackupAsync(
-            repo.RepoPath, backup, stashLocalChanges, name => reported = name);
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, name => reported = name, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("old .env\n", Read(repo, ".env"));
         Assert.Equal("my secret\n", ReadStashed(repo, ".env"));
@@ -31,7 +30,7 @@ public sealed class RestoreIgnoredFilesTests
         Assert.Equal("build output\n", Read(repo, "bin/out.txt"));
         Assert.NotNull(stash);
         Assert.Equal(stash, reported);
-        var entry = Assert.Single(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
+        var entry = Assert.Single(await new StashOps(repo.Runner).ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Contains(stash, entry.Message);
         Assert.DoesNotContain("bin/out.txt", StashedPaths(repo));
     }
@@ -45,7 +44,7 @@ public sealed class RestoreIgnoredFilesTests
         repo.WriteFile(".env", "my secret\n");
         repo.WriteFile(".gitignore", ".env\nbin/\n*.tmp\n");
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false);
+        await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("my secret\n", ReadStashed(repo, ".env"));
         Assert.DoesNotContain(".gitignore", StashedPaths(repo));
@@ -58,12 +57,12 @@ public sealed class RestoreIgnoredFilesTests
         var operations = new RewriteOps(repo.Runner);
         repo.WriteFile(".env", "committed\n");
         repo.Commit("First");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         repo.Run("rm", "--cached", "--quiet", ".env");
         repo.WriteFile(".gitignore", ".env\n");
         repo.WriteFile(".env", "my secret\n");
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("my secret\n", ReadStashed(repo, ".env"));
     }
@@ -78,11 +77,11 @@ public sealed class RestoreIgnoredFilesTests
         var backup = CreateBackupWithFilesThatAreIgnoredLater(repo, ".env");
         repo.WriteFile("bin/out.txt", "build output\n");
 
-        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges);
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(stash);
         Assert.Equal("build output\n", Read(repo, "bin/out.txt"));
-        Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
+        Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -98,7 +97,7 @@ public sealed class RestoreIgnoredFilesTests
         File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "index.lock"), string.Empty);
 
         await Assert.ThrowsAsync<GitException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
         Assert.Equal("my secret\n", Read(repo, ".env"));
@@ -116,11 +115,11 @@ public sealed class RestoreIgnoredFilesTests
         repo.WriteFile("new.txt", "untracked\n");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("mine\n", Read(repo, "data/nested/file.txt"));
         Assert.Equal("untracked\n", Read(repo, "new.txt"));
-        Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
+        Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -140,7 +139,7 @@ public sealed class RestoreIgnoredFilesTests
             repo.WriteFile("app.cfg", "my change\n");
         }
 
-        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true);
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("old\n", Read(repo, "app.cfg"));
         Assert.Equal(changed, stash is not null);
@@ -165,7 +164,7 @@ public sealed class RestoreIgnoredFilesTests
         var index = repo.Run("ls-files", "--stage").StandardOutput;
 
         await Assert.ThrowsAsync<GitException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(index, repo.Run("ls-files", "--stage").StandardOutput);
         Assert.Equal("my change\n", Read(repo, "app.cfg"));

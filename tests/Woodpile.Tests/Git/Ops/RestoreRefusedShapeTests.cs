@@ -31,9 +31,9 @@ public sealed class RestoreRefusedShapeTests
         repo.WriteFile("new.txt", "untracked\n");
         var before = Snapshot(repo);
 
-        var scan = await operations.ScanRestoreAsync(repo.RepoPath, backup, stashLocalChanges);
+        var scan = await operations.ScanRestoreAsync(repo.RepoPath, backup, stashLocalChanges, TestContext.Current.CancellationToken);
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(scan.Refusal, exception.Message);
         Assert.Contains(named, exception.Message);
@@ -65,7 +65,7 @@ public sealed class RestoreRefusedShapeTests
             RedirectStandardOutput = true,
         })!)
         {
-            await process.WaitForExitAsync();
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         }
 
         if (ignored)
@@ -76,7 +76,7 @@ public sealed class RestoreRefusedShapeTests
         try
         {
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true));
+                () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken));
 
             Assert.Contains("a/local is a junction", exception.Message);
             Assert.Equal("mine\n", Read(outside, "x.txt"));
@@ -99,13 +99,13 @@ public sealed class RestoreRefusedShapeTests
         var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         repo.Run("update-index", "--add", "--cacheinfo", $"160000,{head},lib");
         repo.Run("commit", "--quiet", "-m", "Add lib");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         repo.Run("rm", "--cached", "--quiet", "lib");
         repo.Run("commit", "--quiet", "-m", "Remove lib");
         Exclude(repo, "lib");
         repo.WriteFile("lib", "mine\n");
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges);
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("mine\n", repo.Run("show", "stash@{0}:lib").StandardOutput);
     }
@@ -129,7 +129,7 @@ public sealed class RestoreRefusedShapeTests
         var before = Snapshot(repo);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.StartsWith("out/local.cfg is outside the sparse checkout.", exception.Message);
         Assert.Equal(before, Snapshot(repo));
@@ -143,10 +143,10 @@ public sealed class RestoreRefusedShapeTests
         var operations = new RewriteOps(repo.Runner);
         var (backup, files) = await CreateManyIgnoredFilesAsync(repo, operations);
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false);
+        await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("mine\n", repo.Run("show", $"stash@{{0}}:{files[^1]}").StandardOutput);
-        Assert.Single(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
+        Assert.Single(await new StashOps(repo.Runner).ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class RestoreRefusedShapeTests
         var before = Snapshot(repo);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(RewriteOps.TooManyFilesMessage, exception.Message);
         Assert.Equal(before, Snapshot(repo));
@@ -173,7 +173,7 @@ public sealed class RestoreRefusedShapeTests
         var operations = new RewriteOps(repo.Runner);
         repo.WriteFile(".env", "committed\n");
         repo.Commit("First");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         repo.Run("rm", "--cached", "--quiet", ".env");
         Exclude(repo, ".env");
         repo.WriteFile(".env", "mine\n");
@@ -182,7 +182,7 @@ public sealed class RestoreRefusedShapeTests
         var before = repo.Run("ls-files", "--stage").StandardOutput;
 
         await Assert.ThrowsAsync<GitException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(before, repo.Run("ls-files", "--stage").StandardOutput);
         Assert.Equal("mine\n", Read(repo, ".env"));
@@ -199,7 +199,7 @@ public sealed class RestoreRefusedShapeTests
         repo.WriteFile("staged.txt", "staged\n");
         repo.Run("add", "staged.txt");
 
-        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false);
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.StartsWith("Woodpile: ignored files and staged changes before restoring ", stash);
     }
@@ -217,7 +217,7 @@ public sealed class RestoreRefusedShapeTests
         var operations = new RewriteOps(repo.Runner);
         repo.WriteFile("local/a.txt", "old\n");
         repo.Commit("First");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("local/a.txt", "newer\n");
         repo.Commit("Second");
         var junction = Path.Combine(repo.RepoPath, "local");
@@ -228,13 +228,13 @@ public sealed class RestoreRefusedShapeTests
             RedirectStandardOutput = true,
         })!)
         {
-            await process.WaitForExitAsync();
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         }
 
         try
         {
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: false));
+                () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: false, cancellationToken: TestContext.Current.CancellationToken));
 
             Assert.StartsWith("local is a junction", exception.Message);
             Assert.Equal("mine\n", Read(outside, "a.txt"));

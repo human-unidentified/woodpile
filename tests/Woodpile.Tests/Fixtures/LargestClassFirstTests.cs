@@ -1,17 +1,14 @@
-using Xunit.Abstractions;
-
 namespace Woodpile.Tests.Fixtures;
 
-public sealed class LargestClassFirstTests(ITestOutputHelper output)
+public sealed class LargestClassFirstTests
 {
     [Fact]
     public void CollectionNameOfThisRun_GivesTheTestsOfTheClass()
     {
-        var test = (ITest)output.GetType()
-            .GetField("test", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(output)!;
+        var collection = TestContext.Current.TestCollection
+            ?? throw new InvalidOperationException("The test runs outside a test collection.");
 
-        Assert.Equal(3, LargestClassFirst.CountTests(test.TestCase.TestMethod.TestClass.TestCollection.DisplayName));
+        Assert.Equal(3, LargestClassFirst.CountTests(collection.TestCollectionDisplayName));
     }
 
     [Theory]

@@ -53,7 +53,7 @@ public sealed class RepoWatcherTests
                 TaskCreationOptions.LongRunning))
             .ToArray();
 
-        Assert.True(writing.Wait(TimeSpan.FromSeconds(30)), "The writers did not start.");
+        Assert.True(writing.Wait(TimeSpan.FromSeconds(30), cancellationToken: TestContext.Current.CancellationToken), "The writers did not start.");
         for (var i = 0; i < OpenCount; i++)
         {
             using IDisposable watcher = worktreeWatcher ? new WorktreeWatcher(repo.RepoPath) : CreateWatcher(repo);

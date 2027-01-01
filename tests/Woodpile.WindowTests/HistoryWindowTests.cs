@@ -10,7 +10,6 @@ using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
-using Xunit.Abstractions;
 
 namespace Woodpile.WindowTests;
 

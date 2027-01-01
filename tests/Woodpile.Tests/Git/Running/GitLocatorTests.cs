@@ -147,7 +147,7 @@ public sealed class GitLocatorTests
     {
         var locator = new GitLocator(new FakeFileSystem(), new FakeEnvironment { IsWindows = true });
 
-        var error = await Assert.ThrowsAsync<GitNotFoundException>(() => locator.LocateConfiguredAsync(@"c:\"));
+        var error = await Assert.ThrowsAsync<GitNotFoundException>(() => locator.LocateConfiguredAsync(@"c:\", TestContext.Current.CancellationToken));
 
         Assert.Equal(@"File not found: c:\", error.Message);
     }
@@ -157,7 +157,7 @@ public sealed class GitLocatorTests
     {
         var locator = new GitLocator(new FakeFileSystem(), new FakeEnvironment { IsLinux = true });
 
-        var error = await Assert.ThrowsAsync<GitNotFoundException>(() => locator.LocateAsync());
+        var error = await Assert.ThrowsAsync<GitNotFoundException>(() => locator.LocateAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("not found", error.Message, StringComparison.OrdinalIgnoreCase);
     }

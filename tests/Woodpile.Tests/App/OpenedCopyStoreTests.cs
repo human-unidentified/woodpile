@@ -42,7 +42,7 @@ public sealed class OpenedCopyStoreTests : IDisposable
         var payload = (await WriteCopyAsync(store, first, OpenedCopyStore.MetadataName, "payload", Now)).PayloadPath;
 
         Assert.True(File.Exists(payload));
-        Assert.Equal("payload", await File.ReadAllTextAsync(payload));
+        Assert.Equal("payload", await File.ReadAllTextAsync(payload, TestContext.Current.CancellationToken));
         Assert.Equal(OpenedCopyStore.MetadataName, Path.GetFileName(payload));
         Assert.Equal(OpenedCopyStore.PayloadFolderName, Path.GetFileName(Path.GetDirectoryName(payload)));
         Assert.True(File.Exists(Path.Combine(first, OpenedCopyStore.MetadataName)));
@@ -241,10 +241,8 @@ public sealed class OpenedCopyStoreTests : IDisposable
         var foreign = Path.Combine(store.OpenedRoot, foreignGuid);
         Directory.CreateDirectory(Path.Combine(foreign, OpenedCopyStore.PayloadFolderName));
         File.Copy(written.PayloadPath, Path.Combine(foreign, OpenedCopyStore.PayloadFolderName, "a.txt"));
-        var metadataText = await File.ReadAllTextAsync(written.MetadataPath);
-        await File.WriteAllTextAsync(
-            Path.Combine(foreign, OpenedCopyStore.MetadataName),
-            metadataText.Replace(owned.Split(Path.DirectorySeparatorChar)[^1], foreignGuid, StringComparison.Ordinal));
+        var metadataText = await File.ReadAllTextAsync(written.MetadataPath, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(foreign, OpenedCopyStore.MetadataName), metadataText.Replace(owned.Split(Path.DirectorySeparatorChar)[^1], foreignGuid, StringComparison.Ordinal), TestContext.Current.CancellationToken);
 
         var deleted = store.Cleanup(Now);
 
@@ -278,9 +276,7 @@ public sealed class OpenedCopyStoreTests : IDisposable
         var store = CreateStore();
         var sidecarFolder = store.CreateCopyFolder();
         var sidecarCopy = await WriteCopyAsync(store, sidecarFolder, "a.txt", "data", Now - TimeSpan.FromDays(30));
-        await File.WriteAllTextAsync(
-            sidecarCopy.MetadataPath,
-            (await File.ReadAllTextAsync(sidecarCopy.MetadataPath)).Replace("token=", "token=changed", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(sidecarCopy.MetadataPath, (await File.ReadAllTextAsync(sidecarCopy.MetadataPath, TestContext.Current.CancellationToken)).Replace("token=", "token=changed", StringComparison.Ordinal), TestContext.Current.CancellationToken);
         var payloadFolder = store.CreateCopyFolder();
         var payloadCopy = await WriteCopyAsync(store, payloadFolder, "b.txt", "data", Now - TimeSpan.FromDays(30));
         File.Delete(payloadCopy.PayloadPath);
@@ -305,7 +301,7 @@ public sealed class OpenedCopyStoreTests : IDisposable
         var payloadDirectory = store.CreatePayloadDirectory(folder);
         var payloadPath = Path.Combine(payloadDirectory, "a.txt");
         File.WriteAllText(payloadPath, "data");
-        var copy = await store.TrackPayloadAsync(folder, payloadPath);
+        var copy = await store.TrackPayloadAsync(folder, payloadPath, TestContext.Current.CancellationToken);
         store.AfterMetadataWriteForTests = (created, _) =>
         {
             File.Delete(created.MetadataPath);
@@ -313,10 +309,10 @@ public sealed class OpenedCopyStoreTests : IDisposable
             throw new IOException("metadata write failed");
         };
 
-        await Assert.ThrowsAsync<IOException>(() => store.WriteMetadataAsync(copy));
+        await Assert.ThrowsAsync<IOException>(() => store.WriteMetadataAsync(copy, TestContext.Current.CancellationToken));
 
-        Assert.Equal("foreign sidecar", await File.ReadAllTextAsync(copy.MetadataPath));
-        Assert.Equal("data", await File.ReadAllTextAsync(copy.PayloadPath));
+        Assert.Equal("foreign sidecar", await File.ReadAllTextAsync(copy.MetadataPath, TestContext.Current.CancellationToken));
+        Assert.Equal("data", await File.ReadAllTextAsync(copy.PayloadPath, TestContext.Current.CancellationToken));
     }
 
     [NeedsTheory(MachineAbility.SymbolicLink)]
@@ -355,10 +351,10 @@ public sealed class OpenedCopyStoreTests : IDisposable
         var payloadDirectory = store.CreatePayloadDirectory(folder);
         var payloadPath = Path.Combine(payloadDirectory, "a.txt");
         File.WriteAllText(payloadPath, "data");
-        var copy = await store.TrackPayloadAsync(folder, payloadPath);
+        var copy = await store.TrackPayloadAsync(folder, payloadPath, TestContext.Current.CancellationToken);
         store.BeforeMetadataWriteForTests = _ => throw new OperationCanceledException();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.WriteMetadataAsync(copy));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.WriteMetadataAsync(copy, TestContext.Current.CancellationToken));
 
         Assert.False(File.Exists(copy.MetadataPath));
         Assert.True(File.Exists(copy.PayloadPath));

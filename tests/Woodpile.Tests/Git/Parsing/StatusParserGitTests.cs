@@ -22,7 +22,7 @@ public sealed class StatusParserGitTests
         repo.WriteFile("новая папка/файл.txt", "untracked");
 
         var parser = new StatusParser(repo.Runner);
-        var status = await parser.ReadStatusAsync(repo.RepoPath);
+        var status = await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("main", status.Branch);
         Assert.Equal(RepoState.Clean, status.State);
@@ -30,7 +30,7 @@ public sealed class StatusParserGitTests
         Assert.Contains(status.Changes, c => c.Path == "added.txt" && c.Status == FileChangeStatus.Added && c.IsStaged);
         Assert.Contains(status.Changes, c => c.Path == "новая папка/" && c.Status == FileChangeStatus.Untracked);
 
-        var untracked = await parser.ReadUntrackedFilesAsync(repo.RepoPath, "новая папка/");
+        var untracked = await parser.ReadUntrackedFilesAsync(repo.RepoPath, "новая папка/", TestContext.Current.CancellationToken);
         Assert.Equal(["новая папка/файл.txt"], untracked);
     }
 
@@ -47,7 +47,7 @@ public sealed class StatusParserGitTests
         File.WriteAllText(Path.Combine(gitDir, "MERGE_HEAD"), Sha + "\n");
 
         var parser = new StatusParser(repo.Runner);
-        var state = await parser.ReadStateAsync(repo.RepoPath);
+        var state = await parser.ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Rebasing, state);
     }
@@ -61,7 +61,7 @@ public sealed class StatusParserGitTests
         File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "MERGE_HEAD"), Sha + "\n");
 
         var parser = new StatusParser(repo.Runner);
-        var state = await parser.ReadStateAsync(repo.RepoPath);
+        var state = await parser.ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Merging, state);
     }
@@ -76,7 +76,7 @@ public sealed class StatusParserGitTests
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
         var parser = new StatusParser(runner);
 
-        var status = await parser.ReadStatusAsync(repo.RepoPath, gitDir: Path.Combine(repo.RepoPath, ".git"));
+        var status = await parser.ReadStatusAsync(repo.RepoPath, gitDir: Path.Combine(repo.RepoPath, ".git"), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("main", status.Branch);
         Assert.Equal(RepoState.Clean, status.State);
@@ -95,12 +95,12 @@ public sealed class StatusParserGitTests
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
         var parser = new StatusParser(runner);
 
-        await parser.ReadStatusAsync(repo.RepoPath, ignoreDirtySubmodules: true);
+        await parser.ReadStatusAsync(repo.RepoPath, ignoreDirtySubmodules: true, cancellationToken: TestContext.Current.CancellationToken);
 
         var ignoredEntry = log.Entries.Last(entry => entry.Arguments.Contains("status"));
         Assert.Contains("--ignore-submodules=dirty", ignoredEntry.Arguments);
 
-        await parser.ReadStatusAsync(repo.RepoPath);
+        await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         var defaultEntry = log.Entries.Last(entry => entry.Arguments.Contains("status"));
         Assert.DoesNotContain("--ignore-submodules=dirty", defaultEntry.Arguments);

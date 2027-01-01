@@ -18,7 +18,7 @@ public sealed class MergeOpsSequencerTests
         repo.WriteFile("main.txt", "main");
         repo.Commit("Main change");
 
-        await new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, featureTip);
+        await new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, featureTip, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("Feature change", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
         Assert.NotEqual(featureTip, Head(repo, "HEAD"));
@@ -33,10 +33,10 @@ public sealed class MergeOpsSequencerTests
         using var repo = new TempRepo();
         var tip = CreateConflictingCommit(repo, "feature");
 
-        await new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, tip);
+        await new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, tip, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.CherryPicking, await ReadStateAsync(repo));
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == FileChangeStatus.Unmerged);
     }
 
@@ -47,7 +47,7 @@ public sealed class MergeOpsSequencerTests
         var tip = CreateFeatureCommit(repo, "file.txt", "feature");
         repo.WriteFile("file.txt", "local edit");
 
-        await Assert.ThrowsAsync<GitException>(() => new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, tip));
+        await Assert.ThrowsAsync<GitException>(() => new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, tip, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
         Assert.Equal("local edit", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
@@ -60,9 +60,9 @@ public sealed class MergeOpsSequencerTests
         var tip = CreateConflictingCommit(repo, "feature");
         var mainHead = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await operations.CherryPickAsync(repo.RepoPath, tip);
+        await operations.CherryPickAsync(repo.RepoPath, tip, cancellationToken: TestContext.Current.CancellationToken);
 
-        await operations.AbortAsync(repo.RepoPath, RepoState.CherryPicking);
+        await operations.AbortAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
         Assert.Equal(mainHead, Head(repo, "HEAD"));
@@ -76,10 +76,10 @@ public sealed class MergeOpsSequencerTests
         var tip = CreateConflictingCommit(repo, "feature");
         var mainHead = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await operations.CherryPickAsync(repo.RepoPath, tip);
+        await operations.CherryPickAsync(repo.RepoPath, tip, cancellationToken: TestContext.Current.CancellationToken);
 
-        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt");
-        await operations.ContinueAsync(repo.RepoPath, RepoState.CherryPicking);
+        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
         Assert.Equal(mainHead, Head(repo, "HEAD~1"));
@@ -94,11 +94,11 @@ public sealed class MergeOpsSequencerTests
         using var repo = new TempRepo();
         var tip = CreateConflictingCommit(repo, "feature");
         var operations = new MergeOps(repo.Runner);
-        await operations.CherryPickAsync(repo.RepoPath, tip);
-        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        await operations.CherryPickAsync(repo.RepoPath, tip, cancellationToken: TestContext.Current.CancellationToken);
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+            () => operations.ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("Skip", exception.Message);
         Assert.Equal(RepoState.CherryPicking, await ReadStateAsync(repo));
@@ -111,10 +111,10 @@ public sealed class MergeOpsSequencerTests
         var tip = CreateConflictingCommit(repo, "feature");
         var headBefore = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await operations.CherryPickAsync(repo.RepoPath, tip);
-        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        await operations.CherryPickAsync(repo.RepoPath, tip, cancellationToken: TestContext.Current.CancellationToken);
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
-        await operations.SkipAsync(repo.RepoPath, RepoState.CherryPicking);
+        await operations.SkipAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
         Assert.Equal(headBefore, Head(repo, "HEAD"));
@@ -125,14 +125,14 @@ public sealed class MergeOpsSequencerTests
         using var repo = new TempRepo();
         CreateConflictingCommit(repo, "feature");
         var operations = new MergeOps(repo.Runner);
-        await operations.MergeAsync(repo.RepoPath, "feature");
+        await operations.MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
 
-        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt");
+        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(status.Changes, change => change.Status == FileChangeStatus.Unmerged);
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
     }
 
@@ -146,13 +146,10 @@ public sealed class MergeOpsSequencerTests
         repo.WriteFile("file.txt", "two");
         repo.Commit("Second");
 
-        await new MergeOps(repo.Runner).CheckoutDetachedAsync(repo.RepoPath, first);
+        await new MergeOps(repo.Runner).CheckoutDetachedAsync(repo.RepoPath, first, TestContext.Current.CancellationToken);
 
         Assert.Equal(first, Head(repo, "HEAD"));
-        var symbolic = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["symbolic-ref", "-q", "HEAD"],
-            new GitOptions { ThrowOnError = false });
+        var symbolic = await repo.Runner.RunAsync(repo.RepoPath, ["symbolic-ref", "-q", "HEAD"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, symbolic.ExitCode);
         Assert.Equal("one", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
     }
@@ -165,6 +162,6 @@ public sealed class MergeOpsSequencerTests
         repo.Commit("First");
 
         await Assert.ThrowsAsync<GitException>(() =>
-            new MergeOps(repo.Runner).CheckoutDetachedAsync(repo.RepoPath, "0123456789abcdef0123456789abcdef01234567"));
+            new MergeOps(repo.Runner).CheckoutDetachedAsync(repo.RepoPath, "0123456789abcdef0123456789abcdef01234567", TestContext.Current.CancellationToken));
     }
 }

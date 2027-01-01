@@ -31,14 +31,14 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
     public async Task CommitThatNoRefHas_IsKeptAsABranchBackup()
     {
         var head = CommitInWorktree();
-        Assert.Equal(head, await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path));
+        Assert.Equal(head, await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
 
-        var backup = await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false);
+        var backup = await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(_path));
         Assert.Equal((BackupKind.Branch, head, "detached-review-1-2"), (backup!.Kind, backup.Sha, backup.Branch));
-        Assert.Equal(backup.RefName, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath)).RefName);
-        await _backups.RestoreRefBackupAsync(_repo.RepoPath, backup.RefName);
+        Assert.Equal(backup.RefName, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).RefName);
+        await _backups.RestoreRefBackupAsync(_repo.RepoPath, backup.RefName, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(head, Sha("refs/heads/detached-review-1-2"));
     }
 
@@ -61,7 +61,7 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
                 _repo.Run("tag", "-a", "-m", "Kept", "kept", head);
                 break;
             case "backup":
-                await _backups.CreateRefBackupAsync(_repo.RepoPath, BackupKind.Branch, head, "kept");
+                await _backups.CreateRefBackupAsync(_repo.RepoPath, BackupKind.Branch, head, "kept", TestContext.Current.CancellationToken);
                 break;
             case "later branch":
                 CommitInWorktree();
@@ -73,11 +73,11 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
                 break;
         }
 
-        var before = (await _backups.ListBackupsAsync(_repo.RepoPath)).Count;
+        var before = (await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).Count;
 
-        Assert.Null(await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path));
-        Assert.Null(await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false));
-        Assert.Equal(before, (await _backups.ListBackupsAsync(_repo.RepoPath)).Count);
+        Assert.Null(await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
+        Assert.Null(await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(before, (await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).Count);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
         var head = CommitInWorktree();
         _repo.Run("update-ref", "refs/bisect/bad", head);
 
-        Assert.Equal(head, await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path));
+        Assert.Equal(head, await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -104,8 +104,7 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
             _repo.Run("branch", "kept", head);
         }
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _worktrees.RemoveAsync(
-            _repo.RepoPath, _path, force: true, beforeRemove: _ =>
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: true, beforeRemove: _ =>
             {
                 if (tag)
                 {
@@ -116,12 +115,12 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
                     _repo.Run("branch", "-D", "kept");
                 }
                 return Task.CompletedTask;
-            }));
+            }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("Nothing was deleted", error.Message);
         Assert.True(Directory.Exists(_path));
         Assert.Equal(head, Sha("HEAD", _path));
-        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath));
+        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -130,25 +129,24 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
         CommitInWorktree();
         File.WriteAllText(Path.Combine(_path, "new.txt"), "mine");
 
-        await Assert.ThrowsAsync<GitException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false));
+        await Assert.ThrowsAsync<GitException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(File.Exists(Path.Combine(_path, "new.txt")));
-        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath));
+        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task FinalCheckRunsAfterBackupAndCanRefuseRemoval()
     {
         var head = CommitInWorktree();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _worktrees.RemoveAsync(
-            _repo.RepoPath, _path, force: true, beforeRemove: async token =>
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: true, beforeRemove: async token =>
             {
                 Assert.Equal(head, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath, token)).Sha);
                 throw new InvalidOperationException("refused");
-            }));
+            }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(Directory.Exists(_path));
-        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath));
+        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(head, Sha("HEAD", _path));
     }
 
@@ -178,7 +176,7 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
             _ => error is IOException,
         });
         Assert.True(Directory.Exists(_path));
-        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath));
+        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(head, Sha("HEAD", _path));
     }
 
@@ -194,22 +192,21 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
                 return Task.CompletedTask;
             }, cancellationToken: source.Token));
         Assert.True(Directory.Exists(_path));
-        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath));
+        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task FailedFinalCheck_KeepsBackupWhenDetachedHeadMoved()
     {
         var head = CommitInWorktree();
-        await Assert.ThrowsAsync<IOException>(() => _worktrees.RemoveAsync(
-            _repo.RepoPath, _path, force: true, beforeRemove: _ =>
+        await Assert.ThrowsAsync<IOException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: true, beforeRemove: _ =>
             {
                 _repo.Run("-C", _path, "switch", "--quiet", "--detach", "HEAD^");
                 throw new IOException("check failed");
-            }));
+            }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(Directory.Exists(_path));
-        Assert.Equal(head, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath)).Sha);
+        Assert.Equal(head, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).Sha);
     }
 
     [Theory]
@@ -222,12 +219,11 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
             CommitInWorktree();
         }
         string? laterHead = null;
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _worktrees.RemoveAsync(
-            _repo.RepoPath, _path, force: true, beforeRemove: _ =>
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: true, beforeRemove: _ =>
             {
                 laterHead = CommitInWorktree();
                 return Task.CompletedTask;
-            }));
+            }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("detached HEAD changed", error.Message);
         Assert.True(Directory.Exists(_path));
@@ -253,12 +249,12 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
         {
             _repo.Run("-C", _path, "switch", "--quiet", "--detach", original);
             return Task.CompletedTask;
-        });
+        }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(changed);
         Assert.NotNull(backup);
         Assert.Equal(original, backup.Sha);
-        Assert.Equal(original, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath)).Sha);
+        Assert.Equal(original, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).Sha);
     }
 
     [Theory]
@@ -273,18 +269,18 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
         }
 
         TestDirectory.Delete(_path);
-        Assert.Equal(head, await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path));
+        Assert.Equal(head, await _worktrees.ReadLostHeadAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
 
         if (locked)
         {
-            await Assert.ThrowsAsync<GitException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false));
-            Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath));
+            await Assert.ThrowsAsync<GitException>(() => _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
             return;
         }
 
-        Assert.Equal(head, (await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false))!.Sha);
-        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath));
-        Assert.Equal(head, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath)).Sha);
+        Assert.Equal(head, (await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken))!.Sha);
+        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
+        Assert.Equal(head, Assert.Single(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).Sha);
     }
 
     [Fact]
@@ -294,8 +290,8 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
         _repo.Run("-C", _path, "switch", "--quiet", "-c", "kept");
         TestDirectory.Delete(_path);
 
-        Assert.Null(await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false));
-        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath));
+        Assert.Null(await _worktrees.RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     private sealed class CallbackLog(Action<CommandLogEntry> callback) : ICommandLog

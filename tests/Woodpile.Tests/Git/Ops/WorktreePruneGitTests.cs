@@ -40,10 +40,10 @@ public sealed class WorktreePruneGitTests : IDisposable
             TestDirectory.Delete(_path);
         }
 
-        await _worktrees.PruneAsync(_repo.RepoPath);
+        await _worktrees.PruneAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath));
-        var backup = Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
+        var backup = Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal((BackupKind.Branch, head, "detached-review"), (backup.Kind, backup.Sha, backup.Branch));
     }
 
@@ -78,10 +78,10 @@ public sealed class WorktreePruneGitTests : IDisposable
             TestDirectory.Delete(_path);
         }
 
-        await _worktrees.PruneAsync(_repo.RepoPath);
+        await _worktrees.PruneAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(reason is "existing folder" or "locked" ? 2 : 1, (await _worktrees.ListAsync(_repo.RepoPath)).Count);
-        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+        Assert.Equal(reason is "existing folder" or "locked" ? 2 : 1, (await _worktrees.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).Count);
+        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -94,9 +94,9 @@ public sealed class WorktreePruneGitTests : IDisposable
         TestDirectory.Delete(_path);
         TestDirectory.Delete(broken);
 
-        Assert.Equal(head, Assert.Single(await _worktrees.PruneAsync(_repo.RepoPath)).Sha);
+        Assert.Equal(head, Assert.Single(await _worktrees.PruneAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).Sha);
 
-        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath));
+        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -116,10 +116,10 @@ public sealed class WorktreePruneGitTests : IDisposable
             File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
-        await Assert.ThrowsAsync<GitException>(() => _worktrees.PruneAsync(_repo.RepoPath));
+        await Assert.ThrowsAsync<GitException>(() => _worktrees.PruneAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
-        Assert.Equal(2, (await _worktrees.ReadLostPruneHeadsAsync(_repo.RepoPath)).Count);
+        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
+        Assert.Equal(2, (await _worktrees.ReadLostPruneHeadsAsync(_repo.RepoPath, TestContext.Current.CancellationToken)).Count);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class WorktreePruneGitTests : IDisposable
         Assert.Single(await worktrees.PruneAsync(_repo.RepoPath, cancellationToken: cancellation.Token));
 
         Assert.True(cancellation.IsCancellationRequested);
-        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath));
+        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     private string CommitInWorktree()

@@ -15,8 +15,8 @@ public sealed class BranchOpsTests
         repo.Commit("Base commit");
         var operations = new BranchOps(repo.Runner);
 
-        await operations.CreateAsync(repo.RepoPath, "feature/demo");
-        await operations.CheckoutAsync(repo.RepoPath, "feature/demo");
+        await operations.CreateAsync(repo.RepoPath, "feature/demo", cancellationToken: TestContext.Current.CancellationToken);
+        await operations.CheckoutAsync(repo.RepoPath, "feature/demo", TestContext.Current.CancellationToken);
 
         var head = repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim();
         Assert.Equal("feature/demo", head);
@@ -33,7 +33,7 @@ public sealed class BranchOpsTests
         repo.Commit("Second commit");
         var operations = new BranchOps(repo.Runner);
 
-        await operations.CreateAndCheckoutAsync(repo.RepoPath, "feature/demo", first);
+        await operations.CreateAndCheckoutAsync(repo.RepoPath, "feature/demo", first, TestContext.Current.CancellationToken);
 
         Assert.Equal("feature/demo", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
         Assert.Equal(first, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
@@ -50,7 +50,7 @@ public sealed class BranchOpsTests
         repo.Commit("Second commit");
         var operations = new BranchOps(repo.Runner);
 
-        await operations.CreateAsync(repo.RepoPath, "from-first", first);
+        await operations.CreateAsync(repo.RepoPath, "from-first", first, TestContext.Current.CancellationToken);
 
         var branchSha = repo.Run("rev-parse", "from-first").StandardOutput.Trim();
         Assert.Equal(first, branchSha);
@@ -64,10 +64,10 @@ public sealed class BranchOpsTests
         repo.Commit("Base commit");
         var operations = new BranchOps(repo.Runner);
 
-        Assert.True(await operations.IsValidNameAsync(repo.RepoPath, "feature/demo"));
-        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad..name"));
-        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad name"));
-        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, " "));
+        Assert.True(await operations.IsValidNameAsync(repo.RepoPath, "feature/demo", TestContext.Current.CancellationToken));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad..name", TestContext.Current.CancellationToken));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad name", TestContext.Current.CancellationToken));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, " ", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class BranchOpsTests
         repo.Commit("Base commit");
         var operations = new BranchOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "bad..name"));
+        await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "bad..name", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -91,19 +91,13 @@ public sealed class BranchOpsTests
         repo.Run("update-ref", "refs/remotes/origin/main", "HEAD");
         var operations = new BranchOps(repo.Runner);
 
-        await operations.TrackAsync(repo.RepoPath, "main", "origin/main");
-        var tracked = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["rev-parse", "--abbrev-ref", "main@{u}"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false });
+        await operations.TrackAsync(repo.RepoPath, "main", "origin/main", cancellationToken: TestContext.Current.CancellationToken);
+        var tracked = await repo.Runner.RunAsync(repo.RepoPath, ["rev-parse", "--abbrev-ref", "main@{u}"], new GitOptions { BackgroundRead = true, ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(0, tracked.ExitCode);
         Assert.Equal("origin/main", tracked.StandardOutput.Trim());
 
-        await operations.UntrackAsync(repo.RepoPath, "main");
-        var untracked = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["rev-parse", "--abbrev-ref", "main@{u}"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false });
+        await operations.UntrackAsync(repo.RepoPath, "main", cancellationToken: TestContext.Current.CancellationToken);
+        var untracked = await repo.Runner.RunAsync(repo.RepoPath, ["rev-parse", "--abbrev-ref", "main@{u}"], new GitOptions { BackgroundRead = true, ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, untracked.ExitCode);
     }
 
@@ -114,7 +108,7 @@ public sealed class BranchOpsTests
         var barePath = Directory.CreateTempSubdirectory("woodpile-branchbare-").FullName;
         try
         {
-            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
+            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
             repo.WriteFile("file.txt", "content");
             repo.Commit("Base commit");
             repo.Run("remote", "add", "origin", barePath);
@@ -125,13 +119,10 @@ public sealed class BranchOpsTests
             repo.Run("fetch", "--quiet", "origin");
             var operations = new BranchOps(repo.Runner);
 
-            await operations.CheckoutRemoteAsLocalAsync(repo.RepoPath, "feature-local", "origin/feature/demo");
+            await operations.CheckoutRemoteAsLocalAsync(repo.RepoPath, "feature-local", "origin/feature/demo", cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal("feature-local", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
-            var tracked = await repo.Runner.RunAsync(
-                repo.RepoPath,
-                ["rev-parse", "--abbrev-ref", "feature-local@{u}"],
-                new GitOptions { BackgroundRead = true, ThrowOnError = false });
+            var tracked = await repo.Runner.RunAsync(repo.RepoPath, ["rev-parse", "--abbrev-ref", "feature-local@{u}"], new GitOptions { BackgroundRead = true, ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(0, tracked.ExitCode);
             Assert.Equal("origin/feature/demo", tracked.StandardOutput.Trim());
         }
@@ -148,7 +139,7 @@ public sealed class BranchOpsTests
         var barePath = Directory.CreateTempSubdirectory("woodpile-branchbare-").FullName;
         try
         {
-            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
+            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
             repo.WriteFile("file.txt", "content");
             repo.Commit("Base commit");
             repo.Run("remote", "add", "origin", barePath);
@@ -159,13 +150,10 @@ public sealed class BranchOpsTests
             repo.Run("fetch", "--quiet", "origin");
             var operations = new BranchOps(repo.Runner);
 
-            await operations.CheckoutRemoteAsLocalAsync(repo.RepoPath, "feature-local", "origin/feature/demo", track: false);
+            await operations.CheckoutRemoteAsLocalAsync(repo.RepoPath, "feature-local", "origin/feature/demo", track: false, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal("feature-local", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
-            var tracked = await repo.Runner.RunAsync(
-                repo.RepoPath,
-                ["rev-parse", "--abbrev-ref", "feature-local@{u}"],
-                new GitOptions { BackgroundRead = true, ThrowOnError = false });
+            var tracked = await repo.Runner.RunAsync(repo.RepoPath, ["rev-parse", "--abbrev-ref", "feature-local@{u}"], new GitOptions { BackgroundRead = true, ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.NotEqual(0, tracked.ExitCode);
         }
         finally
@@ -187,7 +175,7 @@ public sealed class BranchOpsTests
         repo.Checkout("main");
         var operations = new BranchOps(repo.Runner);
 
-        var error = await Assert.ThrowsAsync<GitException>(() => operations.DeleteAsync(repo.RepoPath, "topic"));
+        var error = await Assert.ThrowsAsync<GitException>(() => operations.DeleteAsync(repo.RepoPath, "topic", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("not fully merged", error.StandardError, StringComparison.Ordinal);
         Assert.Contains("topic", repo.Run("branch", "--list", "topic").StandardOutput);
@@ -205,7 +193,7 @@ public sealed class BranchOpsTests
         repo.Commit("Topic commit");
         repo.Checkout("main");
 
-        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "topic", force: true);
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "topic", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("topic", repo.Run("branch", "--list", "topic").StandardOutput);
     }
@@ -219,11 +207,11 @@ public sealed class BranchOpsTests
         repo.Branch("old-name");
         var branches = new BranchOps(repo.Runner);
 
-        await branches.RenameAsync(repo.RepoPath, "old-name", "new-name");
+        await branches.RenameAsync(repo.RepoPath, "old-name", "new-name", cancellationToken: TestContext.Current.CancellationToken);
         var renamed = repo.Run("branch", "--list", "new-name").StandardOutput;
         Assert.Contains("new-name", renamed);
 
-        await branches.DeleteAsync(repo.RepoPath, "new-name");
+        await branches.DeleteAsync(repo.RepoPath, "new-name", cancellationToken: TestContext.Current.CancellationToken);
         var deleted = repo.Run("branch", "--list", "new-name").StandardOutput;
         Assert.DoesNotContain("new-name", deleted);
     }

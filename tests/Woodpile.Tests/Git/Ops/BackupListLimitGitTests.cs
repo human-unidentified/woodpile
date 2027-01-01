@@ -49,7 +49,7 @@ public sealed class BackupListLimitGitTests : IDisposable
     [Fact]
     public async Task ListBackupsAsync_ReadsOnlyAFewLabelsAtOnce()
     {
-        var listing = _operations.ListBackupsAsync(_repo.RepoPath);
+        var listing = _operations.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken);
         await WaitForReadsAsync();
 
         _gate.SetResult();

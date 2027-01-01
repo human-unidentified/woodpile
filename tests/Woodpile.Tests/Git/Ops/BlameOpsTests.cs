@@ -93,7 +93,7 @@ public sealed class BlameOpsTests
         var second = CommitAs(repo, "Bob", "second");
 
         var entries = await StreamAsync(repo, second, "папка/файл с пробелом.txt");
-        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, second, "папка/файл с пробелом.txt");
+        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, second, "папка/файл с пробелом.txt", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal([sha, second], ShaPerLine(entries, 2));
         Assert.Equal("папка/файл с пробелом.txt", entries[0].Commit.Path);

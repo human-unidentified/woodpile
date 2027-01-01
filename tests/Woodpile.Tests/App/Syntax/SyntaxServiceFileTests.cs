@@ -18,7 +18,7 @@ public sealed class SyntaxServiceFileTests
     [Fact]
     public async Task LoadBlob_ReturnsColorsOfTheNewSide()
     {
-        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, default);
+        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, TestContext.Current.CancellationToken);
 
         var call = await _loader.NextCallAsync();
         Assert.Equal(("a.cs", 0, 12), (call.Path, call.OldLines, call.NewLines));
@@ -34,7 +34,7 @@ public sealed class SyntaxServiceFileTests
     {
         _service.Use(SyntaxPreferences.Default with { Enabled = false });
 
-        var colors = await _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, default);
+        var colors = await _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, TestContext.Current.CancellationToken);
 
         Assert.Null(colors);
         Assert.Empty(_loader.Calls);
@@ -43,16 +43,16 @@ public sealed class SyntaxServiceFileTests
     [Fact]
     public async Task LoadBlob_RejectsMissingInputWithoutARead()
     {
-        Assert.Null(await _service.LoadBlobAsync(Repository, "", "oid1", 12, default));
-        Assert.Null(await _service.LoadBlobAsync(Repository, "a.cs", "", 12, default));
-        Assert.Null(await _service.LoadBlobAsync(Repository, "a.cs", "oid1", 0, default));
+        Assert.Null(await _service.LoadBlobAsync(Repository, "", "oid1", 12, TestContext.Current.CancellationToken));
+        Assert.Null(await _service.LoadBlobAsync(Repository, "a.cs", "", 12, TestContext.Current.CancellationToken));
+        Assert.Null(await _service.LoadBlobAsync(Repository, "a.cs", "oid1", 0, TestContext.Current.CancellationToken));
         Assert.Empty(_loader.Calls);
     }
 
     [Fact]
     public async Task LoadBlob_TurnedOffDuringALoad_CancelsItAndReturnsNothing()
     {
-        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, default);
+        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, TestContext.Current.CancellationToken);
         var call = await _loader.NextCallAsync();
 
         _service.Use(SyntaxPreferences.Default with { Enabled = false });
@@ -67,7 +67,7 @@ public sealed class SyntaxServiceFileTests
     public async Task LoadBlob_NewSizeLimit_CancelsTheOldLoadAndDoesNotPublishIt()
     {
         _service.Use(SyntaxPreferences.Default);
-        var oldLoad = _service.LoadBlobAsync(Repository, "a.cs", "old", 12, default);
+        var oldLoad = _service.LoadBlobAsync(Repository, "a.cs", "old", 12, TestContext.Current.CancellationToken);
         var oldCall = await _loader.NextCallAsync();
 
         _service.Use(SyntaxPreferences.Default with { MaxFileMegabytes = 3 });
@@ -75,7 +75,7 @@ public sealed class SyntaxServiceFileTests
         oldCall.Complete();
         Assert.Null(await oldLoad);
 
-        var newLoad = _service.LoadBlobAsync(Repository, "a.cs", "new", 12, default);
+        var newLoad = _service.LoadBlobAsync(Repository, "a.cs", "new", 12, TestContext.Current.CancellationToken);
         var newCall = await _loader.NextCallAsync();
         newCall.Complete();
         Assert.NotNull(await newLoad);
@@ -88,7 +88,7 @@ public sealed class SyntaxServiceFileTests
         _service.Use(SyntaxPreferences.Default);
         var changes = 0;
         _service.SettingsChanged += () => changes++;
-        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, default);
+        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, TestContext.Current.CancellationToken);
         var call = await _loader.NextCallAsync();
 
         _service.Use(SyntaxPreferences.Default with { DarkTheme = "Dracula" });
@@ -103,7 +103,7 @@ public sealed class SyntaxServiceFileTests
     [Fact]
     public async Task LoadBlob_Error_ReturnsNullAndWarns()
     {
-        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, default);
+        var load = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 12, TestContext.Current.CancellationToken);
         var call = await _loader.NextCallAsync();
 
         call.Result.SetException(new IOException("locked"));
@@ -134,7 +134,7 @@ public sealed class SyntaxServiceFileTests
         _ui.Timers[0].Tick();
         var diffCall = await _loader.NextCallAsync();
 
-        var fileLoad = _service.LoadBlobAsync(Repository, "b.cs", "oid2", 4, default);
+        var fileLoad = _service.LoadBlobAsync(Repository, "b.cs", "oid2", 4, TestContext.Current.CancellationToken);
         Assert.Single(_loader.Calls);
         diffCall.Complete();
         await _ui.WaitForObservedAsync();
@@ -150,7 +150,7 @@ public sealed class SyntaxServiceFileTests
     [Fact]
     public async Task Diff_WaitsForAFileLoadOnTheSameWorker()
     {
-        var fileLoad = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 4, default);
+        var fileLoad = _service.LoadBlobAsync(Repository, "a.cs", "oid1", 4, TestContext.Current.CancellationToken);
         var fileCall = await _loader.NextCallAsync();
         var diff = Attach("b.cs");
         var invokes = _ui.ResultInvokes;

@@ -16,11 +16,7 @@ public sealed class RewordTests
         var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.RewordAsync(
-            repo.RepoPath,
-            target,
-            "Second rewritten\n",
-            AppExecutableLocator.Locate());
+        var result = await operations.RewordAsync(repo.RepoPath, target, "Second rewritten\n", AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.HasConflicts);
         Assert.Equal(["First", "Second rewritten", "Third", "Fourth"], Subjects(repo));
@@ -30,7 +26,7 @@ public sealed class RewordTests
             .StandardOutput
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal([$"{result.Backup.RefName} {originalHead}"], backupRefs);
-        await operations.UndoBackupAsync(repo.RepoPath, result.Backup.RefName, stashLocalChanges: true);
+        await operations.UndoBackupAsync(repo.RepoPath, result.Backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(originalHead, Head(repo));
     }
 
@@ -42,11 +38,7 @@ public sealed class RewordTests
         var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.RewordAsync(
-            repo.RepoPath,
-            target,
-            "Second rewritten\n\n#123 fixes the bug\n",
-            AppExecutableLocator.Locate());
+        var result = await operations.RewordAsync(repo.RepoPath, target, "Second rewritten\n\n#123 fixes the bug\n", AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.HasConflicts);
         Assert.Equal(["First", "Second rewritten", "Third", "Fourth"], Subjects(repo));
@@ -64,11 +56,7 @@ public sealed class RewordTests
         repo.WriteFile("notes.txt", "untracked\n");
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.RewordAsync(
-            repo.RepoPath,
-            target,
-            "Second rewritten\n",
-            AppExecutableLocator.Locate());
+        var result = await operations.RewordAsync(repo.RepoPath, target, "Second rewritten\n", AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.HasConflicts);
         Assert.Null(result.AutostashConflictMessage);
@@ -86,11 +74,7 @@ public sealed class RewordTests
         var root = repo.Run("rev-list", "--max-parents=0", "HEAD").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.RewordAsync(
-            repo.RepoPath,
-            root,
-            "First rewritten\n",
-            AppExecutableLocator.Locate());
+        var result = await operations.RewordAsync(repo.RepoPath, root, "First rewritten\n", AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.HasConflicts);
         Assert.Equal(["First rewritten", "Second", "Third", "Fourth"], Subjects(repo));

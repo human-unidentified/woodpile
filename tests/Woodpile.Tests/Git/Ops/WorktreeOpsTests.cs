@@ -20,7 +20,7 @@ public sealed class WorktreeOpsTests
         repo.Run("worktree", "add", "--quiet", "-b", "feature/one", linkPath, "HEAD");
         var operations = new WorktreeOps(repo.Runner);
 
-        var worktrees = await operations.ListAsync(repo.RepoPath);
+        var worktrees = await operations.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, worktrees.Count);
         Assert.True(worktrees[0].IsMain);
@@ -30,7 +30,7 @@ public sealed class WorktreeOpsTests
         Assert.Equal(Path.GetFullPath(linkPath), Path.GetFullPath(worktrees[1].Path));
         Assert.Equal("feature/one", worktrees[1].Branch);
 
-        var status = await operations.ReadStatusAsync(linkPath);
+        var status = await operations.ReadStatusAsync(linkPath, TestContext.Current.CancellationToken);
         Assert.Equal("feature/one", status.Branch);
         Assert.Empty(status.Changes);
     }
@@ -41,7 +41,7 @@ public sealed class WorktreeOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "content");
         repo.Commit("Base commit");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new WorktreeOps(repo.Runner);
 
         var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "feature/demo");
@@ -54,14 +54,14 @@ public sealed class WorktreeOpsTests
             Path.GetFullPath(Path.Combine(repo.RepoPath, "..", $"{repoName}-wt", "feature-demo")),
             WorktreeOps.BuildWorktreePath(repo.RepoPath + Path.DirectorySeparatorChar, "feature/demo", "../{repo}-wt/{branch}"));
 
-        Assert.True(await operations.EnsureExcludeAsync(session.CommonDir));
-        Assert.False(await operations.EnsureExcludeAsync(session.CommonDir));
+        Assert.True(await operations.EnsureExcludeAsync(session.CommonDir, TestContext.Current.CancellationToken));
+        Assert.False(await operations.EnsureExcludeAsync(session.CommonDir, TestContext.Current.CancellationToken));
         var excludePath = Path.Combine(session.CommonDir, "info", "exclude");
         Assert.Contains("/.worktrees/", File.ReadAllLines(excludePath));
 
-        await operations.AddAsync(repo.RepoPath, "feature/demo", path, "HEAD", existingBranch: false);
+        await operations.AddAsync(repo.RepoPath, "feature/demo", path, "HEAD", existingBranch: false, cancellationToken: TestContext.Current.CancellationToken);
 
-        var worktrees = await operations.ListAsync(repo.RepoPath);
+        var worktrees = await operations.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal(2, worktrees.Count);
         var linked = Assert.Single(worktrees, worktree => !worktree.IsMain);
         Assert.Equal(Path.GetFullPath(path), Path.GetFullPath(linked.Path));
@@ -79,16 +79,16 @@ public sealed class WorktreeOpsTests
         repo.WriteFile("file.txt", "content");
         repo.Commit("Base commit");
         repo.Branch("existing");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new WorktreeOps(repo.Runner);
         var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "existing");
-        await operations.EnsureExcludeAsync(session.CommonDir);
+        await operations.EnsureExcludeAsync(session.CommonDir, TestContext.Current.CancellationToken);
 
-        await operations.AddAsync(repo.RepoPath, "existing", path, basePoint: null, existingBranch: true);
+        await operations.AddAsync(repo.RepoPath, "existing", path, basePoint: null, existingBranch: true, cancellationToken: TestContext.Current.CancellationToken);
 
-        var status = await operations.ReadStatusAsync(path);
+        var status = await operations.ReadStatusAsync(path, TestContext.Current.CancellationToken);
         Assert.Equal("existing", status.Branch);
-        var mainStatus = await operations.ReadStatusAsync(repo.RepoPath);
+        var mainStatus = await operations.ReadStatusAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal("main", mainStatus.Branch);
     }
 
@@ -98,11 +98,11 @@ public sealed class WorktreeOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "content");
         repo.Commit("Base commit");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new WorktreeOps(repo.Runner);
         var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "feature/meta");
-        await operations.EnsureExcludeAsync(session.CommonDir);
-        await operations.AddAsync(repo.RepoPath, "feature/meta", path, "HEAD", existingBranch: false);
+        await operations.EnsureExcludeAsync(session.CommonDir, TestContext.Current.CancellationToken);
+        await operations.AddAsync(repo.RepoPath, "feature/meta", path, "HEAD", existingBranch: false, cancellationToken: TestContext.Current.CancellationToken);
 
         await operations.WriteMetadataAsync(path, new WorktreeMetadata
         {
@@ -110,23 +110,23 @@ public sealed class WorktreeOpsTests
             Task = "Add feature",
             Note = "WIP",
             CreatedAt = "2026-12-18T10:00:00.0000000+00:00",
-        });
-        await operations.SetBranchDescriptionAsync(path, "feature/meta", "Add feature");
+        }, TestContext.Current.CancellationToken);
+        await operations.SetBranchDescriptionAsync(path, "feature/meta", "Add feature", TestContext.Current.CancellationToken);
 
-        var loaded = await operations.ReadMetadataAsync(path);
+        var loaded = await operations.ReadMetadataAsync(path, TestContext.Current.CancellationToken);
         Assert.Equal("claude", loaded.Agent);
         Assert.Equal("Add feature", loaded.Task);
         Assert.Equal("WIP", loaded.Note);
         Assert.Equal("2026-12-18T10:00:00.0000000+00:00", loaded.CreatedAt);
-        var json = await File.ReadAllTextAsync(await operations.GetMetadataPathAsync(path));
+        var json = await File.ReadAllTextAsync(await operations.GetMetadataPathAsync(path, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
         Assert.Contains("\"agent\": \"claude\"", json);
         Assert.Contains("\"task\": \"Add feature\"", json);
         Assert.Contains("\"statusAt\": \"\"", json);
 
-        var updated = await operations.UpdateStatusAsync(path, "running tests");
+        var updated = await operations.UpdateStatusAsync(path, "running tests", TestContext.Current.CancellationToken);
         Assert.Equal("running tests", updated.Status);
         Assert.False(string.IsNullOrEmpty(updated.StatusAt));
-        var reloaded = await operations.ReadMetadataAsync(path);
+        var reloaded = await operations.ReadMetadataAsync(path, TestContext.Current.CancellationToken);
         Assert.Equal("claude", reloaded.Agent);
         Assert.Equal("running tests", reloaded.Status);
 
@@ -142,16 +142,16 @@ public sealed class WorktreeOpsTests
         repo.Commit("First commit");
         var operations = new WorktreeOps(repo.Runner);
 
-        var cleanStatus = await operations.ReadStatusAsync(repo.RepoPath);
-        var commitTime = await operations.GetInitialActivityAsync(repo.RepoPath, cleanStatus.Changes);
+        var cleanStatus = await operations.ReadStatusAsync(repo.RepoPath, TestContext.Current.CancellationToken);
+        var commitTime = await operations.GetInitialActivityAsync(repo.RepoPath, cleanStatus.Changes, TestContext.Current.CancellationToken);
         Assert.NotNull(commitTime);
         Assert.True(Math.Abs((DateTimeOffset.UtcNow - commitTime!.Value).TotalMinutes) < 5);
 
         var timestamp = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
         repo.WriteFile("file.txt", "two");
         File.SetLastWriteTimeUtc(Path.Combine(repo.RepoPath, "file.txt"), timestamp);
-        var dirtyStatus = await operations.ReadStatusAsync(repo.RepoPath);
-        var fileTime = await operations.GetInitialActivityAsync(repo.RepoPath, dirtyStatus.Changes);
+        var dirtyStatus = await operations.ReadStatusAsync(repo.RepoPath, TestContext.Current.CancellationToken);
+        var fileTime = await operations.GetInitialActivityAsync(repo.RepoPath, dirtyStatus.Changes, TestContext.Current.CancellationToken);
         Assert.Equal(new DateTimeOffset(timestamp, TimeSpan.Zero), fileTime);
     }
 
@@ -163,7 +163,7 @@ public sealed class WorktreeOpsTests
         repo.Commit("First commit");
         var operations = new WorktreeOps(repo.Runner);
         repo.WriteFile("file.txt", "two");
-        var status = await operations.ReadStatusAsync(repo.RepoPath);
+        var status = await operations.ReadStatusAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -196,8 +196,8 @@ public sealed class WorktreeOpsTests
         File.WriteAllText(newer, "x");
         File.SetLastWriteTimeUtc(newer, newTime);
 
-        var status = await operations.ReadStatusAsync(repo.RepoPath);
-        var activity = await operations.GetInitialActivityAsync(repo.RepoPath, status.Changes);
+        var status = await operations.ReadStatusAsync(repo.RepoPath, TestContext.Current.CancellationToken);
+        var activity = await operations.GetInitialActivityAsync(repo.RepoPath, status.Changes, TestContext.Current.CancellationToken);
 
         Assert.Equal(new DateTimeOffset(2026, 2, expectedDay, 4, 5, 6, TimeSpan.Zero), activity);
     }
@@ -208,18 +208,18 @@ public sealed class WorktreeOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "content");
         repo.Commit("Base commit");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new WorktreeOps(repo.Runner);
         var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "remove-me");
-        await operations.EnsureExcludeAsync(session.CommonDir);
-        await operations.AddAsync(repo.RepoPath, "remove-me", path, "HEAD", existingBranch: false);
-        await File.WriteAllTextAsync(Path.Combine(path, "dirty.txt"), "dirty");
+        await operations.EnsureExcludeAsync(session.CommonDir, TestContext.Current.CancellationToken);
+        await operations.AddAsync(repo.RepoPath, "remove-me", path, "HEAD", existingBranch: false, cancellationToken: TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(path, "dirty.txt"), "dirty", TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<GitException>(() => operations.RemoveAsync(repo.RepoPath, path, force: false));
-        await operations.RemoveAsync(repo.RepoPath, path, force: true);
+        await Assert.ThrowsAsync<GitException>(() => operations.RemoveAsync(repo.RepoPath, path, force: false, cancellationToken: TestContext.Current.CancellationToken));
+        await operations.RemoveAsync(repo.RepoPath, path, force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(path));
-        var worktrees = await operations.ListAsync(repo.RepoPath);
+        var worktrees = await operations.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Single(worktrees);
         Assert.True(worktrees[0].IsMain);
     }
@@ -230,22 +230,22 @@ public sealed class WorktreeOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "content");
         repo.Commit("Base commit");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new WorktreeOps(repo.Runner);
         var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "locked");
-        await operations.EnsureExcludeAsync(session.CommonDir);
-        await operations.AddAsync(repo.RepoPath, "locked", path, "HEAD", existingBranch: false);
+        await operations.EnsureExcludeAsync(session.CommonDir, TestContext.Current.CancellationToken);
+        await operations.AddAsync(repo.RepoPath, "locked", path, "HEAD", existingBranch: false, cancellationToken: TestContext.Current.CancellationToken);
 
-        await operations.LockAsync(repo.RepoPath, path);
-        var locked = (await operations.ListAsync(repo.RepoPath)).Single(worktree => !worktree.IsMain);
+        await operations.LockAsync(repo.RepoPath, path, cancellationToken: TestContext.Current.CancellationToken);
+        var locked = (await operations.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken)).Single(worktree => !worktree.IsMain);
         Assert.True(locked.IsLocked);
-        await operations.UnlockAsync(repo.RepoPath, path);
-        var unlocked = (await operations.ListAsync(repo.RepoPath)).Single(worktree => !worktree.IsMain);
+        await operations.UnlockAsync(repo.RepoPath, path, cancellationToken: TestContext.Current.CancellationToken);
+        var unlocked = (await operations.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken)).Single(worktree => !worktree.IsMain);
         Assert.False(unlocked.IsLocked);
 
         Directory.Delete(path, recursive: true);
-        await operations.PruneAsync(repo.RepoPath);
-        var remaining = await operations.ListAsync(repo.RepoPath);
+        await operations.PruneAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        var remaining = await operations.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Single(remaining);
         Assert.True(remaining[0].IsMain);
     }
@@ -263,10 +263,10 @@ public sealed class WorktreeOpsTests
         repo.Checkout("main");
         var operations = new WorktreeOps(repo.Runner);
 
-        Assert.True(await operations.IsBranchMergedAsync(repo.RepoPath, "merged", "main"));
-        Assert.False(await operations.IsBranchMergedAsync(repo.RepoPath, "feature", "main"));
+        Assert.True(await operations.IsBranchMergedAsync(repo.RepoPath, "merged", "main", TestContext.Current.CancellationToken));
+        Assert.False(await operations.IsBranchMergedAsync(repo.RepoPath, "feature", "main", TestContext.Current.CancellationToken));
 
-        var diff = await operations.ReadBranchDiffAsync(repo.RepoPath, "main", "feature");
+        var diff = await operations.ReadBranchDiffAsync(repo.RepoPath, "main", "feature", cancellationToken: TestContext.Current.CancellationToken);
         var file = Assert.Single(diff);
         Assert.Equal("feature.txt", file.NewPath);
     }

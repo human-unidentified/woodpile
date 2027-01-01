@@ -14,9 +14,9 @@ public sealed class SubmoduleOpsTests
         using var parent = CreateParentWithSubmodule(child);
         var operations = new SubmoduleOps(parent.Runner);
 
-        Assert.True(await operations.IsSubmoduleAsync(parent.RepoPath, SubmodulePath));
-        Assert.False(await operations.IsSubmoduleAsync(parent.RepoPath, "file.txt"));
-        Assert.False(await operations.IsSubmoduleAsync(parent.RepoPath, "missing"));
+        Assert.True(await operations.IsSubmoduleAsync(parent.RepoPath, SubmodulePath, TestContext.Current.CancellationToken));
+        Assert.False(await operations.IsSubmoduleAsync(parent.RepoPath, "file.txt", TestContext.Current.CancellationToken));
+        Assert.False(await operations.IsSubmoduleAsync(parent.RepoPath, "missing", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class SubmoduleOpsTests
         holder.Run("clone", "--quiet", parent.RepoPath, clonePath);
         Assert.False(File.Exists(Path.Combine(clonePath, "libs", "child", "child.txt")));
 
-        await new SubmoduleOps(holder.Runner).UpdateAsync(clonePath);
+        await new SubmoduleOps(holder.Runner).UpdateAsync(clonePath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("one", File.ReadAllText(Path.Combine(clonePath, "libs", "child", "child.txt")));
     }

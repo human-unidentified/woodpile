@@ -20,7 +20,7 @@ public sealed class AutoFetchGitTests : IDisposable
     public async Task Run_WithAMissingRemote_KeepsTheErrorUntilAFetchSucceeds()
     {
         _repo.Run("remote", "add", "origin", Path.Combine(_repo.RepoPath, "missing"));
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var state = _coordinator.StateOf(session.CommonDir);
 
         await AutoFetch.RunAsync(session, _coordinator);
@@ -44,7 +44,7 @@ public sealed class AutoFetchGitTests : IDisposable
         _repo.Run("remote", "add", "origin", "ssh://host.invalid/repo");
         var askPass = new AskPass("unused", "unused", "unused");
         var runner = new GitRunner(_repo.Runner.ExecutablePath, askPass: askPass);
-        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         await AutoFetch.RunAsync(session, _coordinator);
         await AutoFetch.RunAsync(session, _coordinator);
@@ -64,7 +64,7 @@ public sealed class AutoFetchGitTests : IDisposable
         _repo.Run("config", "http.proxy", $"http://bob:old@127.0.0.1:{((IPEndPoint)proxy.LocalEndpoint).Port}");
         _repo.Run("config", "credential.helper", string.Empty);
         _repo.Run("remote", "add", "origin", url);
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         await AutoFetch.RunAsync(session, _coordinator);
         proxy.Stop();
@@ -103,17 +103,17 @@ public sealed class AutoFetchGitTests : IDisposable
         var started = Path.Combine(_repo.RepoPath, ".git", "ssh-started");
         _repo.Run("config", "core.sshCommand", ": > .git/ssh-started; sleep 30 #");
         _repo.Run("config", "ssh.variant", "simple");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         var fetch = AutoFetch.RunAsync(session, _coordinator);
         while (!File.Exists(started))
         {
             Assert.False(fetch.IsCompleted, "The fetch ended before ssh started.");
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         _coordinator.CancelRunning(session.CommonDir);
-        await fetch.WaitAsync(TimeSpan.FromSeconds(20));
+        await fetch.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
         Assert.False(_coordinator.StateOf(session.CommonDir).HasFailed);
     }

@@ -15,7 +15,7 @@ public sealed class AmendDraftGitTests : IAsyncLifetime
     private readonly InlineUiDispatcher _ui = new();
     private MainWindowViewModel _viewModel = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         SharedStart.CopyTo(_repo, nameof(AmendDraftGitTests), repo =>
         {
@@ -28,7 +28,7 @@ public sealed class AmendDraftGitTests : IAsyncLifetime
         await Task.CompletedTask;
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         foreach (var tab in _viewModel.Tabs.ToList())
         {
@@ -37,7 +37,7 @@ public sealed class AmendDraftGitTests : IAsyncLifetime
 
         _repo.Dispose();
         TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     [Fact]

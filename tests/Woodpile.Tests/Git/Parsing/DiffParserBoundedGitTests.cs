@@ -24,30 +24,26 @@ public sealed class DiffParserBoundedGitTests
 
         using (var budget = new PatchReadBudget())
         {
-            var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, second, budget);
+            var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, second, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
-            var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, second);
+            var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, second, cancellationToken: TestContext.Current.CancellationToken);
             AssertSameFiles(legacy, bounded.Files);
         }
 
         using (var budget = new PatchReadBudget())
         {
-            var bounded = await parser.ReadComparisonDiffBoundedAsync(repo.RepoPath, first, second, budget);
+            var bounded = await parser.ReadComparisonDiffBoundedAsync(repo.RepoPath, first, second, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
-            var legacy = await parser.ReadComparisonDiffAsync(repo.RepoPath, first, second);
+            var legacy = await parser.ReadComparisonDiffAsync(repo.RepoPath, first, second, cancellationToken: TestContext.Current.CancellationToken);
             AssertSameFiles(legacy, bounded.Files);
         }
 
         using (var budget = new PatchReadBudget())
         {
-            var bounded = await parser.ReadCommitDiffBoundedAsync(
-                repo.RepoPath,
-                second,
-                budget,
-                whitespace: DiffWhitespace.IgnoreAll);
+            var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, second, budget, whitespace: DiffWhitespace.IgnoreAll, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
             Assert.All(bounded.Files, file => Assert.True(file.IgnoresWhitespace));
-            var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, second, whitespace: DiffWhitespace.IgnoreAll);
+            var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, second, whitespace: DiffWhitespace.IgnoreAll, cancellationToken: TestContext.Current.CancellationToken);
             AssertSameFiles(legacy, bounded.Files);
         }
     }
@@ -61,11 +57,11 @@ public sealed class DiffParserBoundedGitTests
         repo.Commit("Root");
         var root = Sha(repo, "HEAD");
         var parser = new DiffParser(repo.Runner);
-        var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, root);
+        var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, root, cancellationToken: TestContext.Current.CancellationToken);
 
         using (var budget = new PatchReadBudget())
         {
-            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, root, budget);
+            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, root, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, result.Status);
             AssertSameFiles(legacy, result.Files);
             Assert.Equal(2, result.Files.Count);
@@ -73,7 +69,7 @@ public sealed class DiffParserBoundedGitTests
 
         using (var budget = new PatchReadBudget())
         {
-            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, root, budget, path: string.Empty);
+            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, root, budget, path: string.Empty, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, result.Status);
             AssertSameFiles(legacy, result.Files);
         }
@@ -94,32 +90,21 @@ public sealed class DiffParserBoundedGitTests
 
         using (var budget = new PatchReadBudget())
         {
-            var bounded = await parser.ReadCommitDiffBoundedAsync(
-                repo.RepoPath,
-                second,
-                budget,
-                "new name.txt",
-                "old name.txt");
+            var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, second, budget, "new name.txt", "old name.txt", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
             var file = Assert.Single(bounded.Files);
             Assert.True(file.IsRenamed);
             Assert.Equal("old name.txt", file.OldPath);
             Assert.Equal("new name.txt", file.NewPath);
-            var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, second, "new name.txt", "old name.txt");
+            var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, second, "new name.txt", "old name.txt", cancellationToken: TestContext.Current.CancellationToken);
             AssertSameFiles(legacy, bounded.Files);
         }
 
         using (var budget = new PatchReadBudget())
         {
-            var bounded = await parser.ReadComparisonDiffBoundedAsync(
-                repo.RepoPath,
-                first,
-                second,
-                budget,
-                "new name.txt",
-                "old name.txt");
+            var bounded = await parser.ReadComparisonDiffBoundedAsync(repo.RepoPath, first, second, budget, "new name.txt", "old name.txt", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
-            var legacy = await parser.ReadComparisonDiffAsync(repo.RepoPath, first, second, "new name.txt", "old name.txt");
+            var legacy = await parser.ReadComparisonDiffAsync(repo.RepoPath, first, second, "new name.txt", "old name.txt", cancellationToken: TestContext.Current.CancellationToken);
             AssertSameFiles(legacy, bounded.Files);
         }
     }
@@ -141,10 +126,10 @@ public sealed class DiffParserBoundedGitTests
         var parser = new DiffParser(repo.Runner);
         using var budget = new PatchReadBudget();
 
-        var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, merge, budget);
+        var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, merge, budget, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
-        var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, merge);
+        var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, merge, cancellationToken: TestContext.Current.CancellationToken);
         AssertSameFiles(legacy, bounded.Files);
         var file = Assert.Single(bounded.Files);
         Assert.Equal("a.txt", file.NewPath);
@@ -175,10 +160,10 @@ public sealed class DiffParserBoundedGitTests
         var parser = new DiffParser(repo.Runner);
         using var budget = new PatchReadBudget();
 
-        var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+        var bounded = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
-        var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, head);
+        var legacy = await parser.ReadCommitDiffAsync(repo.RepoPath, head, cancellationToken: TestContext.Current.CancellationToken);
         AssertSameFiles(legacy, bounded.Files);
         Assert.True(bounded.Files.Single(file => file.NewPath == "image.bin").IsBinary);
         var crlfFile = bounded.Files.Single(file => file.NewPath == "crlf.txt");
@@ -206,7 +191,7 @@ public sealed class DiffParserBoundedGitTests
 
         using (var budget = new PatchReadBudget(maxOutputBytes: length))
         {
-            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, result.Status);
             Assert.NotEmpty(result.Files);
             Assert.Equal(length, budget.UsedOutputBytes);
@@ -214,7 +199,7 @@ public sealed class DiffParserBoundedGitTests
 
         using (var budget = new PatchReadBudget(maxOutputBytes: length - 1))
         {
-            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+            var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.LimitExceeded, result.Status);
             Assert.Empty(result.Files);
             Assert.True(budget.IsExhausted);
@@ -222,11 +207,11 @@ public sealed class DiffParserBoundedGitTests
 
         using (var budget = new PatchReadBudget(maxOutputBytes: length + 1))
         {
-            var first = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+            var first = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, first.Status);
             Assert.False(budget.IsExhausted);
 
-            var second = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+            var second = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.LimitExceeded, second.Status);
             Assert.Empty(second.Files);
             Assert.True(budget.IsExhausted);
@@ -245,7 +230,7 @@ public sealed class DiffParserBoundedGitTests
         var parser = new DiffParser(repo.Runner);
         using var budget = new PatchReadBudget(maxOutputBytes: 1024 * 1024, maxLineBytes: 128);
 
-        var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+        var result = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(BoundedDiffStatus.LimitExceeded, result.Status);
         Assert.Empty(result.Files);
@@ -266,13 +251,13 @@ public sealed class DiffParserBoundedGitTests
         var parser = new DiffParser(new GitRunner(repo.Runner.ExecutablePath, log));
         using var budget = new PatchReadBudget(maxOutputBytes: 16, maxLineBytes: 4096);
 
-        var first = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+        var first = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(BoundedDiffStatus.LimitExceeded, first.Status);
         Assert.Empty(first.Files);
         Assert.True(budget.IsExhausted);
         Assert.Equal("Diff input limit exceeded", Assert.Single(log.Entries).Error);
 
-        var second = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget);
+        var second = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, head, budget, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(BoundedDiffStatus.LimitExceeded, second.Status);
         Assert.Empty(second.Files);
         Assert.Single(log.Entries);
@@ -289,12 +274,12 @@ public sealed class DiffParserBoundedGitTests
         using var budget = new PatchReadBudget(timeout: TimeSpan.FromMilliseconds(50));
         await WaitForTimeoutAsync(budget);
 
-        var first = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "HEAD", budget);
+        var first = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "HEAD", budget, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(BoundedDiffStatus.TimedOut, first.Status);
         Assert.Empty(first.Files);
         Assert.True(budget.IsTimedOut);
 
-        var second = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "HEAD", budget);
+        var second = await parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "HEAD", budget, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(BoundedDiffStatus.TimedOut, second.Status);
         Assert.Empty(second.Files);
         Assert.Empty(log.Entries);
@@ -337,10 +322,7 @@ public sealed class DiffParserBoundedGitTests
         using var budget = new PatchReadBudget();
 
         var exception = await Assert.ThrowsAsync<GitException>(
-            () => parser.ReadCommitDiffBoundedAsync(
-                repo.RepoPath,
-                "0000000000000000000000000000000000000000",
-                budget));
+            () => parser.ReadCommitDiffBoundedAsync(repo.RepoPath, "0000000000000000000000000000000000000000", budget, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.NotEqual(0, exception.ExitCode);
     }

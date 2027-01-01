@@ -8,7 +8,7 @@ public sealed class RepoBrowserFilterTests
     [Fact]
     public void Match_NoMatch_ReturnsNoRows()
     {
-        var result = RepoFileFilter.Match(["src/a.cs", "docs/b.md"], "missing");
+        var result = RepoFileFilter.Match(["src/a.cs", "docs/b.md"], "missing", TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Matches);
         Assert.Equal(0, result.TotalMatches);
@@ -18,7 +18,7 @@ public sealed class RepoBrowserFilterTests
     [Fact]
     public void Match_OneMatch_ReturnsItsFullPath()
     {
-        var result = RepoFileFilter.Match(["src/a.cs", "docs/b.md"], "B.MD");
+        var result = RepoFileFilter.Match(["src/a.cs", "docs/b.md"], "B.MD", TestContext.Current.CancellationToken);
 
         var match = Assert.Single(result.Matches);
         Assert.Equal("docs/b.md", match.Path);
@@ -32,9 +32,9 @@ public sealed class RepoBrowserFilterTests
     {
         var paths = new[] { "src/App/Program.cs", "docs/readme.md", "src/app/appsettings.json" };
 
-        var byName = RepoFileFilter.Match(paths, "PROGRAM");
-        var byFolder = RepoFileFilter.Match(paths, "SRC/APP");
-        var byMiddle = RepoFileFilter.Match(paths, "pp/app");
+        var byName = RepoFileFilter.Match(paths, "PROGRAM", TestContext.Current.CancellationToken);
+        var byFolder = RepoFileFilter.Match(paths, "SRC/APP", TestContext.Current.CancellationToken);
+        var byMiddle = RepoFileFilter.Match(paths, "pp/app", TestContext.Current.CancellationToken);
 
         Assert.Equal(["src/App/Program.cs"], byName.Matches.Select(match => match.Path));
         Assert.Equal(["src/App/Program.cs", "src/app/appsettings.json"], byFolder.Matches.Select(match => match.Path));
@@ -50,7 +50,7 @@ public sealed class RepoBrowserFilterTests
     {
         var paths = Enumerable.Range(0, matching).Select(index => $"dir/match-{index:D4}.txt").ToArray();
 
-        var result = RepoFileFilter.Match(paths, "match-");
+        var result = RepoFileFilter.Match(paths, "match-", TestContext.Current.CancellationToken);
 
         Assert.Equal(shown, result.Matches.Count);
         Assert.Equal(matching, result.TotalMatches);
@@ -66,8 +66,8 @@ public sealed class RepoBrowserFilterTests
     {
         var paths = new[] { "z/a.cs", "A/a.cs", "b/a.cs", "a/A.cs" };
 
-        var first = RepoFileFilter.Match(paths, "a.cs");
-        var second = RepoFileFilter.Match(paths, "a.cs");
+        var first = RepoFileFilter.Match(paths, "a.cs", TestContext.Current.CancellationToken);
+        var second = RepoFileFilter.Match(paths, "a.cs", TestContext.Current.CancellationToken);
 
         Assert.Equal(paths, first.Matches.Select(match => match.Path));
         Assert.Equal(first.Matches.Select(match => match.Path), second.Matches.Select(match => match.Path));
@@ -85,7 +85,7 @@ public sealed class RepoBrowserFilterTests
             "ctl\u0001файл.txt",
         };
 
-        var result = RepoFileFilter.Match(paths, "ФАЙЛ");
+        var result = RepoFileFilter.Match(paths, "ФАЙЛ", TestContext.Current.CancellationToken);
 
         Assert.Equal(paths, result.Matches.Select(match => match.Path));
         Assert.Equal("папка/ф файл.txt", result.Matches[0].DisplayPath);
@@ -99,15 +99,15 @@ public sealed class RepoBrowserFilterTests
             Assert.Equal(match.DisplayPath, match.ToString());
             Assert.DoesNotContain(match.DisplayPath, character => character < ' ');
         });
-        Assert.Equal(["папка/ф файл.txt"], RepoFileFilter.Match(paths, "ф файл").Matches.Select(match => match.Path));
-        Assert.Equal(["tab\tфайл.txt"], RepoFileFilter.Match(paths, "\t").Matches.Select(match => match.Path));
-        Assert.Equal(["line\nфайл.txt"], RepoFileFilter.Match(paths, "\n").Matches.Select(match => match.Path));
+        Assert.Equal(["папка/ф файл.txt"], RepoFileFilter.Match(paths, "ф файл", TestContext.Current.CancellationToken).Matches.Select(match => match.Path));
+        Assert.Equal(["tab\tфайл.txt"], RepoFileFilter.Match(paths, "\t", TestContext.Current.CancellationToken).Matches.Select(match => match.Path));
+        Assert.Equal(["line\nфайл.txt"], RepoFileFilter.Match(paths, "\n", TestContext.Current.CancellationToken).Matches.Select(match => match.Path));
     }
 
     [Fact]
     public void Match_SameNameInDifferentFolders_ShowsBothFullPaths()
     {
-        var result = RepoFileFilter.Match(["docs/readme.md", "src/readme.md"], "readme");
+        var result = RepoFileFilter.Match(["docs/readme.md", "src/readme.md"], "readme", TestContext.Current.CancellationToken);
 
         Assert.Equal(["docs/readme.md", "src/readme.md"], result.Matches.Select(match => match.Path));
         Assert.Equal(["docs/readme.md", "src/readme.md"], result.Matches.Select(match => match.DisplayPath));
@@ -117,7 +117,7 @@ public sealed class RepoBrowserFilterTests
     public void Match_EscapesBackslashesControlsAndFormattingWithoutChangingPaths()
     {
         var paths = new[] { "tab\t.txt", "tab\\t.txt", "c1\u0085.txt", "bidi\u202E.txt" };
-        var matches = RepoFileFilter.Match(paths, ".txt").Matches;
+        var matches = RepoFileFilter.Match(paths, ".txt", TestContext.Current.CancellationToken).Matches;
 
         Assert.Equal(paths, matches.Select(match => match.Path));
         Assert.Equal(["tab\\t.txt", "tab\\\\t.txt", "c1\\u0085.txt", "bidi\\u202E.txt"],
@@ -147,8 +147,8 @@ public sealed class RepoBrowserFilterTests
             return Task.FromResult(firstPaths);
         }
 
-        var first = await cache.GetPathListAsync("tree-1", Load);
-        var second = await cache.GetPathListAsync("tree-1", Load);
+        var first = await cache.GetPathListAsync("tree-1", Load, TestContext.Current.CancellationToken);
+        var second = await cache.GetPathListAsync("tree-1", Load, TestContext.Current.CancellationToken);
 
         Assert.Same(firstPaths, first);
         Assert.Same(first, second);
@@ -171,13 +171,13 @@ public sealed class RepoBrowserFilterTests
             return gate.Task;
         }
 
-        var first = cache.GetPathListAsync("tree", Load);
-        var second = cache.GetPathListAsync("tree", Load);
+        var first = cache.GetPathListAsync("tree", Load, TestContext.Current.CancellationToken);
+        var second = cache.GetPathListAsync("tree", Load, TestContext.Current.CancellationToken);
         Assert.Equal(1, calls);
         gate.SetResult(paths);
 
-        Assert.Same(paths, await first.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.Same(paths, await second.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Same(paths, await first.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.Same(paths, await second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(1, calls);
         Assert.Equal(1, cache.PathListCount);
     }
@@ -198,11 +198,11 @@ public sealed class RepoBrowserFilterTests
             return Task.FromResult(paths);
         }
 
-        await Assert.ThrowsAsync<IOException>(() => cache.GetPathListAsync("tree", Load));
+        await Assert.ThrowsAsync<IOException>(() => cache.GetPathListAsync("tree", Load, TestContext.Current.CancellationToken));
         Assert.Equal(0, cache.PathListCount);
         Assert.False(cache.TryGetPathList("tree", out _));
 
-        var result = await cache.GetPathListAsync("tree", Load);
+        var result = await cache.GetPathListAsync("tree", Load, TestContext.Current.CancellationToken);
         Assert.Same(paths, result);
         Assert.Equal(2, calls);
         Assert.Equal(1, cache.PathListCount);
@@ -251,10 +251,10 @@ public sealed class RepoBrowserFilterTests
 
         using var cancellation = new CancellationTokenSource();
         var load = cache.GetPathListAsync("tree", Load, cancellation.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.True(loadToken.IsCancellationRequested);
         Assert.Equal(0, cache.PathListCount);
         Assert.False(cache.TryGetPathList("tree", out _));
@@ -276,16 +276,16 @@ public sealed class RepoBrowserFilterTests
 
         using var firstCancellation = new CancellationTokenSource();
         var first = cache.GetPathListAsync("tree", Load, firstCancellation.Token);
-        var second = cache.GetPathListAsync("tree", Load);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var second = cache.GetPathListAsync("tree", Load, TestContext.Current.CancellationToken);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         firstCancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.False(loadToken.IsCancellationRequested);
 
         var paths = (IReadOnlyList<string>)["kept.cs"];
         gate.SetResult(paths);
 
-        Assert.Same(paths, await second.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Same(paths, await second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(1, cache.PathListCount);
     }
 
@@ -303,13 +303,13 @@ public sealed class RepoBrowserFilterTests
             return await gate.Task;
         }
 
-        var load = cache.GetPathListAsync("tree", Load);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var load = cache.GetPathListAsync("tree", Load, TestContext.Current.CancellationToken);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         cache.Clear();
         Assert.True(loadToken.IsCancellationRequested);
 
         gate.SetResult(["late.cs"]);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(0, cache.PathListCount);
         Assert.False(cache.TryGetPathList("tree", out _));
     }

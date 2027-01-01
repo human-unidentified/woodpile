@@ -155,12 +155,10 @@ public sealed class SingleInstanceTests
             });
 
             var target = Path.Combine(folder, "моя папка с пробелами");
-            var opened = await SingleInstance.WaitForFirstInstanceAsync(settings, target, TimeSpan.FromSeconds(10))
-                .WaitAsync(Limit);
+            var opened = await SingleInstance.WaitForFirstInstanceAsync(settings, target, TimeSpan.FromSeconds(10), cancellationToken: TestContext.Current.CancellationToken).WaitAsync(Limit, TestContext.Current.CancellationToken);
             Assert.Equal(SingleInstanceWaitStatus.Sent, opened.Status);
 
-            var activated = await SingleInstance.WaitForFirstInstanceAsync(settings, null, TimeSpan.FromSeconds(10))
-                .WaitAsync(Limit);
+            var activated = await SingleInstance.WaitForFirstInstanceAsync(settings, null, TimeSpan.FromSeconds(10), cancellationToken: TestContext.Current.CancellationToken).WaitAsync(Limit, TestContext.Current.CancellationToken);
             Assert.Equal(SingleInstanceWaitStatus.Sent, activated.Status);
 
             List<string> received;
@@ -185,9 +183,7 @@ public sealed class SingleInstanceTests
         try
         {
             File.WriteAllText(Path.Combine(folder, "instance.txt"), "gone-pipe\nold-token\n999999\n");
-            var result = await SingleInstance.WaitForFirstInstanceAsync(
-                    SettingsPath(folder), null, TimeSpan.FromSeconds(5))
-                .WaitAsync(Limit);
+            var result = await SingleInstance.WaitForFirstInstanceAsync(SettingsPath(folder), null, TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken).WaitAsync(Limit, TestContext.Current.CancellationToken);
 
             Assert.Equal(SingleInstanceWaitStatus.Acquired, result.Status);
             result.Instance?.Dispose();
@@ -215,8 +211,7 @@ public sealed class SingleInstanceTests
             });
 
             var watch = Stopwatch.StartNew();
-            var result = await SingleInstance.WaitForFirstInstanceAsync(settings, null, TimeSpan.FromMilliseconds(700))
-                .WaitAsync(Limit);
+            var result = await SingleInstance.WaitForFirstInstanceAsync(settings, null, TimeSpan.FromMilliseconds(700), cancellationToken: TestContext.Current.CancellationToken).WaitAsync(Limit, TestContext.Current.CancellationToken);
             watch.Stop();
 
             Assert.Equal(SingleInstanceWaitStatus.NoAnswer, result.Status);
@@ -249,12 +244,11 @@ public sealed class SingleInstanceTests
             });
 
             var address = Path.Combine(folder, "instance.txt");
-            var lines = (await File.ReadAllTextAsync(address)).Split('\n');
+            var lines = (await File.ReadAllTextAsync(address, TestContext.Current.CancellationToken)).Split('\n');
             lines[1] = "wrong-token";
-            await File.WriteAllTextAsync(address, string.Join('\n', lines));
+            await File.WriteAllTextAsync(address, string.Join('\n', lines), TestContext.Current.CancellationToken);
 
-            var result = await SingleInstance.WaitForFirstInstanceAsync(settings, null, TimeSpan.FromMilliseconds(700))
-                .WaitAsync(Limit);
+            var result = await SingleInstance.WaitForFirstInstanceAsync(settings, null, TimeSpan.FromMilliseconds(700), cancellationToken: TestContext.Current.CancellationToken).WaitAsync(Limit, TestContext.Current.CancellationToken);
 
             Assert.Equal(SingleInstanceWaitStatus.NoAnswer, result.Status);
             Assert.Equal(0, asked);

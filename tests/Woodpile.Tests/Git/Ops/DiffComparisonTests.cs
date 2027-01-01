@@ -19,9 +19,9 @@ public sealed class DiffComparisonTests
         repo.WriteFile("added.txt", "new file\n");
         repo.Commit("Second");
         var second = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        var changes = await session.ReadComparisonFileChangesAsync(first, second);
+        var changes = await session.ReadComparisonFileChangesAsync(first, second, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, changes.Count);
         var modified = Assert.Single(changes, change => change.Path == "changed.txt");
@@ -29,7 +29,7 @@ public sealed class DiffComparisonTests
         var added = Assert.Single(changes, change => change.Path == "added.txt");
         Assert.Equal(FileChangeStatus.Added, added.Status);
 
-        var files = await session.ReadComparisonDiffAsync(first, second, "changed.txt");
+        var files = await session.ReadComparisonDiffAsync(first, second, "changed.txt", cancellationToken: TestContext.Current.CancellationToken);
         var diffFile = Assert.Single(files);
         Assert.Equal("changed.txt", diffFile.NewPath);
         var lines = diffFile.Hunks.SelectMany(hunk => hunk.Lines).ToList();
@@ -37,6 +37,6 @@ public sealed class DiffComparisonTests
         Assert.Contains(lines, line => line.Kind == DiffLineKind.Removed && line.Text == "one");
         Assert.DoesNotContain(lines, line => line.Text == "new file");
 
-        Assert.Empty(await session.ReadComparisonFileChangesAsync(second, second));
+        Assert.Empty(await session.ReadComparisonFileChangesAsync(second, second, TestContext.Current.CancellationToken));
     }
 }

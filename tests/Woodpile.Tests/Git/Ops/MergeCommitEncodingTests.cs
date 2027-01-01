@@ -23,7 +23,7 @@ public sealed class MergeCommitEncodingTests
     {
         using var repo = Diverged(conflict: false);
 
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, Branch, mode);
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, Branch, mode, cancellationToken: TestContext.Current.CancellationToken);
 
         AssertUtf8(repo, $"Merge branch '{Branch}'\n");
     }
@@ -34,7 +34,7 @@ public sealed class MergeCommitEncodingTests
         using var repo = Diverged(conflict: false);
         repo.Run("branch", "-m", Branch, "feature");
 
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains("\nencoding windows-1251\n", ReadCommit(repo));
     }
@@ -64,11 +64,11 @@ public sealed class MergeCommitEncodingTests
         {
             repo.Run("config", "branch.main.remote", ".");
             repo.Run("config", "branch.main.merge", "refs/heads/feature");
-            await new RemoteOps(runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
+            await new RemoteOps(runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions(), cancellationToken: TestContext.Current.CancellationToken);
         }
         else
         {
-            await new MergeOps(runner).MergeAsync(repo.RepoPath, "feature");
+            await new MergeOps(runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         }
 
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains(Override));
@@ -86,7 +86,7 @@ public sealed class MergeCommitEncodingTests
         repo.Run("config", setting, setting == "merge.log" ? "true" : "--log");
         var log = new MemoryCommandLog();
 
-        await new MergeOps(new GitRunner(repo.Runner.ExecutablePath, log)).MergeAsync(repo.RepoPath, Branch);
+        await new MergeOps(new GitRunner(repo.Runner.ExecutablePath, log)).MergeAsync(repo.RepoPath, Branch, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains(Override));
         Assert.True(ReadCommitBytes(repo).AsSpan().IndexOf(Raw) >= 0);
@@ -97,10 +97,10 @@ public sealed class MergeCommitEncodingTests
     {
         using var repo = Diverged(conflict: true);
         var operations = new MergeOps(repo.Runner);
-        await operations.MergeAsync(repo.RepoPath, Branch);
+        await operations.MergeAsync(repo.RepoPath, Branch, cancellationToken: TestContext.Current.CancellationToken);
         Resolve(repo);
 
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
 
         AssertUtf8(repo, $"Merge branch '{Branch}'\n");
     }
@@ -119,9 +119,9 @@ public sealed class MergeCommitEncodingTests
             Path.Combine(gitDir, "MERGE_MSG"),
             [.. Raw, .. Encoding.ASCII.GetBytes($"\n{comment} Conflicts:\n{comment}\tfile.txt\n")]);
         Resolve(repo);
-        var shown = keptInTheBox ? await MergeOps.ReadPendingMessageAsync(gitDir) : null;
+        var shown = keptInTheBox ? await MergeOps.ReadPendingMessageAsync(gitDir, TestContext.Current.CancellationToken) : null;
 
-        await new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Merging, message: shown);
+        await new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Merging, message: shown, cancellationToken: TestContext.Current.CancellationToken);
 
         var bytes = ReadCommitBytes(repo);
         Assert.Contains("\nencoding windows-1251\n", Encoding.Latin1.GetString(bytes));
@@ -182,11 +182,11 @@ public sealed class MergeCommitEncodingTests
 
         if (withOptions)
         {
-            await operations.PullWithOptionsAsync(repo.RepoPath, new PullOptions(".", Branch));
+            await operations.PullWithOptionsAsync(repo.RepoPath, new PullOptions(".", Branch), cancellationToken: TestContext.Current.CancellationToken);
         }
         else
         {
-            await operations.PullWithOptionsAsync(repo.RepoPath, new PullOptions());
+            await operations.PullWithOptionsAsync(repo.RepoPath, new PullOptions(), cancellationToken: TestContext.Current.CancellationToken);
         }
 
         AssertUtf8(repo, $"Merge branch '{Branch}'\n");
@@ -207,7 +207,7 @@ public sealed class MergeCommitEncodingTests
             repo.Run("config", "i18n.commitEncoding", "windows-1251");
             var log = new MemoryCommandLog();
 
-            await new RemoteOps(new GitRunner(repo.Runner.ExecutablePath, log)).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
+            await new RemoteOps(new GitRunner(repo.Runner.ExecutablePath, log)).PullWithOptionsAsync(repo.RepoPath, new PullOptions(), cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains(Override));
         }

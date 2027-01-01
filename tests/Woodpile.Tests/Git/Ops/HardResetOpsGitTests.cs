@@ -16,7 +16,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
     private readonly FakeBin _bin = new();
     private HardResetOps _operations = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         SharedStart.CopyTo(_repo, nameof(HardResetOpsGitTests), repo =>
         {
@@ -28,10 +28,10 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _operations = new HardResetOps(await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath), _bin);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _repo.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     // Each case: the target commit has "target". The user has the file "disk", and git has no copy of it.
@@ -56,17 +56,17 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
 
         _repo.WriteFile(disk, Mine);
 
-        var scan = await _operations.ScanAsync(commit);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
         Assert.Equal([named], scan.Files);
         Assert.Null(scan.Refusal);
         Assert.Equal(Mine, Read(disk));
 
-        await _operations.ResetAsync(commit, scan.Files);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal(Mine, _bin.Files[inBin]);
         Assert.Equal("target\n", Read(target));
         Assert.Equal(commit, Sha("HEAD"));
-        Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+        Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -76,11 +76,11 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.Run("config", "status.showUntrackedFiles", "no");
         _repo.WriteFile("new.txt", Mine);
 
-        var scan = await _operations.ScanAsync(commit);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
         Assert.Equal(["new.txt"], scan.Files);
 
         _repo.WriteFile("late.txt", Mine);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, scan.Files));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken));
         Assert.Equal(Mine, Read("late.txt"));
     }
 
@@ -92,8 +92,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.WriteFile("dir/env.local", Mine);
         _repo.WriteFile("dir/folder/x.txt", Mine);
 
-        var scan = await _operations.ScanAsync(commit);
-        await _operations.ResetAsync(commit, scan.Files);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal(["dir/env.local", "dir/folder/", "dir/new.txt"], scan.Files);
         Assert.Equal(["env.local", "folder/x.txt", "new.txt"], _bin.Files.Keys.Order(StringComparer.Ordinal));
@@ -113,8 +113,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
 
         _repo.WriteFile(disk, Mine);
 
-        var scan = await _operations.ScanAsync("HEAD");
-        await _operations.ResetAsync("HEAD", scan.Files);
+        var scan = await _operations.ScanAsync("HEAD", TestContext.Current.CancellationToken);
+        await _operations.ResetAsync("HEAD", scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal([named], scan.Files);
         Assert.Equal(Mine, Assert.Single(_bin.Files).Value);
@@ -142,8 +142,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         var file = how == "rm" ? "kept.txt" : "new.txt";
         _repo.WriteFile(file, Mine);
 
-        var scan = await _operations.ScanAsync(commit);
-        await _operations.ResetAsync(commit, scan.Files);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal([file], scan.Files);
         Assert.Equal(Mine, _bin.Files[file]);
@@ -158,8 +158,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.WriteFile("build/other.txt", Mine);
         _repo.WriteFile("kept.txt", "edited\n");
 
-        var scan = await _operations.ScanAsync(commit);
-        await _operations.ResetAsync(commit, scan.Files);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Empty(scan.Files);
         Assert.Empty(_bin.Files);
@@ -177,8 +177,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.WriteFile("dir/new.txt", Mine);
         _repo.WriteFile("outside/new.txt", Mine);
 
-        var scan = await _operations.ScanAsync(commit);
-        await _operations.ResetAsync(commit, scan.Files);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal(["dir/new.txt"], scan.Files);
         Assert.False(scan.MayKeepSome);
@@ -194,8 +194,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.WriteFile("outside/new.txt", Mine);
         _repo.Run("add", "-N", "--sparse", "outside/new.txt");
 
-        var scan = await _operations.ScanAsync(commit);
-        await _operations.ResetAsync(commit, scan.Files);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal(["outside/new.txt"], scan.Files);
         Assert.Equal(Mine, _bin.Files["new.txt"]);
@@ -209,7 +209,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         File.Delete(FullPath(".git/info/sparse-checkout"));
         _repo.WriteFile("outside/new.txt", Mine);
 
-        var scan = await _operations.ScanAsync(commit);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
 
         Assert.Equal(["outside/new.txt"], scan.Files);
         Assert.True(scan.MayKeepSome);
@@ -223,8 +223,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         File.Delete(FullPath("later.txt"));
         _repo.WriteFile("later.txt/mine.txt", Mine);
 
-        var scan = await _operations.ScanAsync("HEAD^");
-        await _operations.ResetAsync("HEAD^", scan.Files);
+        var scan = await _operations.ScanAsync("HEAD^", TestContext.Current.CancellationToken);
+        await _operations.ResetAsync("HEAD^", scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Empty(scan.Files);
         Assert.Equal(Mine, Read("later.txt/mine.txt"));
@@ -244,8 +244,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.WriteFile("one", Mine);
         _repo.WriteFile("two/new.txt", Mine);
 
-        var scan = await _operations.ScanAsync(commit);
-        await _operations.ResetAsync(commit, scan.Files);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal(["one"], scan.Files);
         Assert.Equal(Mine, Read("two/new.txt"));
@@ -261,8 +261,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.Run("commit", "--quiet", "-m", "Add lib");
         _repo.WriteFile("lib/new.txt", Mine);
 
-        var scan = await _operations.ScanAsync(commit);
-        await _operations.ResetAsync(commit, scan.Files);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+        await _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken);
 
         Assert.Equal(["lib/"], scan.Files);
         Assert.Equal(Mine, _bin.Files["lib/new.txt"]);
@@ -276,7 +276,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.WriteFile("NOTES.txt", Mine);
         var isSameFile = File.Exists(FullPath("notes.TXT"));
 
-        var scan = await _operations.ScanAsync(commit);
+        var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
 
         Assert.Equal(isSameFile ? ["NOTES.txt"] : [], scan.Files);
     }
@@ -287,7 +287,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.Run("mv", "kept.txt", "KEPT.txt");
         _repo.Run("commit", "--quiet", "-m", "Rename");
 
-        Assert.Empty((await _operations.ScanAsync("HEAD^")).Files);
+        Assert.Empty((await _operations.ScanAsync("HEAD^", TestContext.Current.CancellationToken)).Files);
     }
 
     [Theory]
@@ -298,7 +298,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
     {
         var commit = CommitAndGoBack("new.txt", "other.txt");
         _repo.WriteFile("new.txt", Mine);
-        var shown = (await _operations.ScanAsync(commit)).Files;
+        var shown = (await _operations.ScanAsync(commit, TestContext.Current.CancellationToken)).Files;
         if (change == "appeared")
         {
             _repo.WriteFile("other.txt", Mine);
@@ -313,12 +313,12 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         }
 
         var head = Sha("HEAD");
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, shown));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, shown, TestContext.Current.CancellationToken));
 
         Assert.StartsWith("Nothing was reset. The untracked files that the reset would overwrite changed", error.Message);
         Assert.Equal(head, Sha("HEAD"));
         Assert.Empty(_bin.Files);
-        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -328,7 +328,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.WriteFile("new.txt", Mine);
         _repo.WriteFile(".git/index.lock", string.Empty);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["new.txt"]));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["new.txt"], TestContext.Current.CancellationToken));
 
         Assert.StartsWith("Nothing was reset. Another git process is running", error.Message);
         Assert.Empty(_bin.Files);
@@ -349,7 +349,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
             }
         };
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["a.txt", "b.txt"]));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["a.txt", "b.txt"], TestContext.Current.CancellationToken));
 
         Assert.Equal(
             $"The reset did not finish. 1 of 2 untracked files are in the {PlatformShell.TrashName}. The bin is full.",
@@ -366,7 +366,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         // Another program saves a new file while the bin works.
         _bin.BeforeDelete = _ => _repo.WriteFile("b.txt", Mine);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["a.txt"]));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["a.txt"], TestContext.Current.CancellationToken));
 
         Assert.EndsWith("b.txt is still on disk.", error.Message);
         Assert.Equal(Mine, Read("b.txt"));
@@ -388,13 +388,13 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
             RedirectStandardOutput = true,
         })!)
         {
-            await process.WaitForExitAsync();
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         }
 
         try
         {
-            var scan = await _operations.ScanAsync(commit);
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, scan.Files));
+            var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken));
 
             Assert.Equal("link is a junction to another folder. Move it, then try again.", scan.Refusal);
             Assert.Equal($"Nothing was reset. {scan.Refusal}", error.Message);
@@ -415,8 +415,8 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         _repo.Run("config", "submodule.recurse", recurse ? "true" : "false");
         _repo.WriteFile("sub/inner.txt", Mine);
 
-        var lost = await _operations.ReadLostChangesAsync("HEAD");
-        await _operations.ResetAsync("HEAD", []);
+        var lost = await _operations.ReadLostChangesAsync("HEAD", TestContext.Current.CancellationToken);
+        await _operations.ResetAsync("HEAD", [], TestContext.Current.CancellationToken);
 
         Assert.Equal(recurse ? ["sub"] : [], lost.Select(change => change.Path));
         Assert.Equal(recurse ? "one\n" : Mine, Read("sub/inner.txt").ReplaceLineEndings("\n"));
@@ -433,7 +433,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         AddSubmodule();
         _repo.WriteFile("sub/inner.txt", Mine);
 
-        var lost = await _operations.ReadLostChangesAsync(commit);
+        var lost = await _operations.ReadLostChangesAsync(commit, TestContext.Current.CancellationToken);
 
         Assert.Equal(["sub"], lost.Select(change => change.Path));
     }
@@ -445,7 +445,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
         TestDirectory.Delete(FullPath("sub"));
         _repo.WriteFile("sub", Mine);
 
-        var lost = await _operations.ReadLostChangesAsync("HEAD");
+        var lost = await _operations.ReadLostChangesAsync("HEAD", TestContext.Current.CancellationToken);
 
         Assert.Equal(["sub"], lost.Select(change => change.Path));
     }

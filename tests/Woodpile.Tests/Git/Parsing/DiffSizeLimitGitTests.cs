@@ -28,7 +28,7 @@ public sealed class DiffSizeLimitGitTests : IDisposable
     {
         StageThreeFiles();
 
-        var files = await _parser.ReadWorkingDiffAsync(_repo.RepoPath, staged: true, maxFileBytes: Limit);
+        var files = await _parser.ReadWorkingDiffAsync(_repo.RepoPath, staged: true, maxFileBytes: Limit, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["a.txt", "b.txt"], files.Select(file => file.NewPath));
         Assert.False(files[0].IsTooLarge);
@@ -44,7 +44,7 @@ public sealed class DiffSizeLimitGitTests : IDisposable
     {
         StageThreeFiles();
 
-        var files = await _parser.ReadWorkingDiffAsync(_repo.RepoPath, staged: true);
+        var files = await _parser.ReadWorkingDiffAsync(_repo.RepoPath, staged: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, files.Count);
         Assert.DoesNotContain(files, file => file.IsTooLarge);
@@ -60,8 +60,7 @@ public sealed class DiffSizeLimitGitTests : IDisposable
         _repo.Run("add", "-A");
         var patch = _repo.Run("diff", "--cached", "--full-index", "--", "a.txt").StandardOutput;
 
-        var files = await _parser.ReadWorkingDiffAsync(
-            _repo.RepoPath, staged: true, maxFileBytes: Encoding.UTF8.GetByteCount(patch) + difference);
+        var files = await _parser.ReadWorkingDiffAsync(_repo.RepoPath, staged: true, maxFileBytes: Encoding.UTF8.GetByteCount(patch) + difference, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(tooLarge, files[0].IsTooLarge);
         Assert.Equal(tooLarge ? 1 : 2, files.Count);
@@ -73,7 +72,7 @@ public sealed class DiffSizeLimitGitTests : IDisposable
         _repo.WriteFile("min.js", new string('x', 4 * Limit));
         _repo.Run("add", "-A");
 
-        var file = Assert.Single(await _parser.ReadWorkingDiffAsync(_repo.RepoPath, "min.js", staged: true, maxFileBytes: Limit));
+        var file = Assert.Single(await _parser.ReadWorkingDiffAsync(_repo.RepoPath, "min.js", staged: true, maxFileBytes: Limit, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(file.IsTooLarge);
         Assert.Equal("min.js", file.NewPath);
@@ -87,18 +86,18 @@ public sealed class DiffSizeLimitGitTests : IDisposable
         _repo.Run("branch", "base");
         _repo.WriteFile("big.txt", Text(5000));
         _repo.Run("stash", "push");
-        var stash = await new StashOps(_repo.Runner).ReadDiffAsync(_repo.RepoPath, "stash@{0}", Limit);
+        var stash = await new StashOps(_repo.Runner).ReadDiffAsync(_repo.RepoPath, "stash@{0}", Limit, cancellationToken: TestContext.Current.CancellationToken);
         _repo.Run("stash", "pop");
         _repo.WriteFile("other.txt", "other\n");
-        var unstaged = await _parser.ReadFileDiffAsync(_repo.RepoPath, "other.txt", "big.txt", Limit);
+        var unstaged = await _parser.ReadFileDiffAsync(_repo.RepoPath, "other.txt", "big.txt", Limit, TestContext.Current.CancellationToken);
         File.Delete(Path.Combine(_repo.RepoPath, "other.txt"));
         _repo.Commit("Large");
 
-        var commit = await _parser.ReadCommitDiffAsync(_repo.RepoPath, "HEAD", "big.txt", maxFileBytes: Limit);
-        var comparison = await _parser.ReadComparisonDiffAsync(_repo.RepoPath, "base", "HEAD", "big.txt", maxFileBytes: Limit);
-        var branch = await new WorktreeOps(_repo.Runner).ReadBranchDiffAsync(_repo.RepoPath, "base", "HEAD", Limit);
+        var commit = await _parser.ReadCommitDiffAsync(_repo.RepoPath, "HEAD", "big.txt", maxFileBytes: Limit, cancellationToken: TestContext.Current.CancellationToken);
+        var comparison = await _parser.ReadComparisonDiffAsync(_repo.RepoPath, "base", "HEAD", "big.txt", maxFileBytes: Limit, cancellationToken: TestContext.Current.CancellationToken);
+        var branch = await new WorktreeOps(_repo.Runner).ReadBranchDiffAsync(_repo.RepoPath, "base", "HEAD", Limit, cancellationToken: TestContext.Current.CancellationToken);
         using var budget = new PatchReadBudget(maxFileBytes: Limit);
-        var bounded = await _parser.ReadCommitDiffBoundedAsync(_repo.RepoPath, "HEAD", budget);
+        var bounded = await _parser.ReadCommitDiffBoundedAsync(_repo.RepoPath, "HEAD", budget, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.All(
             new[] { stash, unstaged, commit, comparison, branch, bounded.Files },
@@ -110,7 +109,7 @@ public sealed class DiffSizeLimitGitTests : IDisposable
     public async Task PatchBuilder_RefusesADiffThatIsNotReadInFull()
     {
         StageThreeFiles();
-        var file = (await _parser.ReadWorkingDiffAsync(_repo.RepoPath, "b.txt", staged: true, maxFileBytes: Limit)).Single();
+        var file = (await _parser.ReadWorkingDiffAsync(_repo.RepoPath, "b.txt", staged: true, maxFileBytes: Limit, cancellationToken: TestContext.Current.CancellationToken)).Single();
 
         var error = Assert.Throws<InvalidOperationException>(
             () => PatchBuilder.Build(file, 0, new HashSet<int> { 1 }));

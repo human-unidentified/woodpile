@@ -22,20 +22,20 @@ public sealed class StaleViewGitTests
         repo.Commit("Second");
         var head = Head(repo);
         var operations = new RewriteOps(repo.Runner);
-        Assert.True((await operations.CheckEligibilityAsync(repo.RepoPath, head)).CanRewrite);
+        Assert.True((await operations.CheckEligibilityAsync(repo.RepoPath, head, TestContext.Current.CancellationToken)).CanRewrite);
         repo.Run("update-ref", "refs/remotes/origin/main", head);
 
         var executable = AppExecutableLocator.Locate();
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => action switch
         {
-            "reword" => operations.RewordAsync(repo.RepoPath, head, "New", executable),
-            "fixup" => operations.FixupAsync(repo.RepoPath, head, executable),
-            _ => operations.DropAsync(repo.RepoPath, head, executable),
+            "reword" => operations.RewordAsync(repo.RepoPath, head, "New", executable, cancellationToken: TestContext.Current.CancellationToken),
+            "fixup" => operations.FixupAsync(repo.RepoPath, head, executable, cancellationToken: TestContext.Current.CancellationToken),
+            _ => operations.DropAsync(repo.RepoPath, head, executable, cancellationToken: TestContext.Current.CancellationToken),
         });
 
         Assert.Equal("Already pushed to a remote. Reword, Fixup and Drop are unavailable.", error.Message);
         Assert.Equal(head, Head(repo));
-        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class StaleViewGitTests
         var head = Head(repo);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Merging, message: "Merge branch 'side'"));
+            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Merging, message: "Merge branch 'side'", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(head, Head(repo));
     }

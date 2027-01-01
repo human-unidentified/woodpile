@@ -27,10 +27,10 @@ public sealed class DiscardBackupGitTests
         repo.WriteFile("ignored.log", "ignored\n");
         var head = Head(repo);
         var indexBefore = repo.Run("ls-files", "--stage").StandardOutput;
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var shell = new RecordingShell();
 
-        await new DiscardOps(session, shell).DiscardAsync(["a.txt"], [], []);
+        await new DiscardOps(session, shell).DiscardAsync(["a.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("base\n", Read(repo, "a.txt"));
         Assert.Equal(indexBefore, repo.Run("ls-files", "--stage").StandardOutput);
@@ -39,7 +39,7 @@ public sealed class DiscardBackupGitTests
         Assert.Equal("untracked\n", Read(repo, "untracked.txt"));
         Assert.Equal("ignored\n", Read(repo, "ignored.log"));
         Assert.Empty(shell.Deleted);
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(BackupKind.Discard, backup.Kind);
         Assert.StartsWith("refs/woodpile/backup/discard/", backup.RefName);
         Assert.Equal("main", backup.Branch);
@@ -64,14 +64,14 @@ public sealed class DiscardBackupGitTests
         repo.WriteFile("a.txt", "edited a\n");
         repo.WriteFile("b.txt", "edited b\n");
         repo.WriteFile("c.txt", "edited c\n");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["a.txt", "b.txt"], [], []);
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["a.txt", "b.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("base a\n", Read(repo, "a.txt"));
         Assert.Equal("base b\n", Read(repo, "b.txt"));
         Assert.Equal("edited c\n", Read(repo, "c.txt"));
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(["a.txt", "b.txt"], TreePaths(repo, backup.RefName));
         Assert.Equal("edited a\n", repo.Run("show", $"{backup.RefName}:a.txt").StandardOutput);
         Assert.Equal("edited b\n", repo.Run("show", $"{backup.RefName}:b.txt").StandardOutput);
@@ -89,18 +89,18 @@ public sealed class DiscardBackupGitTests
         repo.WriteFile("added.txt", "new tracked\n");
         repo.Run("add", "added.txt");
         repo.WriteFile("untracked.txt", "keep\n");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var shell = new RecordingShell();
         var ops = new DiscardOps(session, shell);
         var paths = new[] { "a.txt", "added.txt" };
-        var newFiles = await ops.ReadNewFilesAsync(paths);
+        var newFiles = await ops.ReadNewFilesAsync(paths, TestContext.Current.CancellationToken);
 
-        await ops.DiscardAllAsync(paths, newFiles);
+        await ops.DiscardAllAsync(paths, newFiles, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["added.txt=new tracked\n"], shell.Deleted);
         Assert.Equal("base\n", Read(repo, "a.txt"));
         Assert.Equal("keep\n", Read(repo, "untracked.txt"));
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(BackupKind.Discard, backup.Kind);
         Assert.Equal(["a.txt"], TreePaths(repo, backup.RefName));
         Assert.Equal("edited\n", repo.Run("show", $"{backup.RefName}:a.txt").StandardOutput);
@@ -115,14 +115,14 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         File.Delete(Path.Combine(repo.RepoPath, "deleted.txt"));
         repo.WriteFile("new.txt", "new\n");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var shell = new RecordingShell();
         var ops = new DiscardOps(session, shell);
 
-        await ops.DiscardAsync([], ["new.txt"], []);
-        await ops.DiscardAsync(["deleted.txt"], [], []);
+        await ops.DiscardAsync([], ["new.txt"], [], cancellationToken: TestContext.Current.CancellationToken);
+        await ops.DiscardAsync(["deleted.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, "new.txt")));
         Assert.Equal("base\n", Read(repo, "deleted.txt"));
         Assert.Equal(["new.txt=new\n"], shell.Deleted);
@@ -143,7 +143,7 @@ public sealed class DiscardBackupGitTests
         repo.Run("add", "staged-new.txt");
         var before = repo.Run("status", "--porcelain").StandardOutput;
         var indexBefore = repo.Run("ls-files", "--stage").StandardOutput;
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var shell = new RecordingShell();
         var backups = new RewriteOps(repo.Runner)
         {
@@ -152,8 +152,7 @@ public sealed class DiscardBackupGitTests
         var ops = new DiscardOps(session, shell, backups);
 
         var error = await Assert.ThrowsAsync<DiscardException>(() => all
-            ? ops.DiscardAllAsync(["a.txt", "new.txt", "staged-new.txt"], ["new.txt", "staged-new.txt"])
-            : ops.DiscardAsync(["a.txt"], ["new.txt"], [], ["staged-new.txt"]));
+            ? ops.DiscardAllAsync(["a.txt", "new.txt", "staged-new.txt"], ["new.txt", "staged-new.txt"], cancellationToken: TestContext.Current.CancellationToken) : ops.DiscardAsync(["a.txt"], ["new.txt"], [], ["staged-new.txt"], cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.StartsWith("Nothing was discarded. The edits could not be backed up first.\nBackup failed.", error.Message);
         Assert.Equal("edited\n", Read(repo, "a.txt"));
@@ -162,7 +161,7 @@ public sealed class DiscardBackupGitTests
         Assert.Empty(shell.Deleted);
         Assert.Equal(before, repo.Run("status", "--porcelain").StandardOutput);
         Assert.Equal(indexBefore, repo.Run("ls-files", "--stage").StandardOutput);
-        Assert.Empty(await backups.ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await backups.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -185,16 +184,16 @@ public sealed class DiscardBackupGitTests
         }
 
         repo.WriteFile("script.sh", "echo edited\n");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["script.sh"], [], []);
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["script.sh"], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.StartsWith("100755 ", repo.Run("ls-tree", backup.RefName, "--", "script.sh").StandardOutput);
         Assert.Equal("echo edited\n", repo.Run("show", $"{backup.RefName}:script.sh").StandardOutput);
         Assert.Equal("echo base\n", Read(repo, "script.sh"));
 
-        await new RewriteOps(repo.Runner).RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+        await new RewriteOps(repo.Runner).RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken);
 
         Assert.Equal("echo edited\n", Read(repo, "script.sh"));
         if (!OperatingSystem.IsWindows())
@@ -255,7 +254,7 @@ public sealed class DiscardBackupGitTests
             repo.Run("update-ref", refName, "HEAD");
         };
 
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotNull(backup);
         Assert.NotNull(competingRef);
@@ -274,7 +273,7 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         repo.WriteFile("a.txt", "newer\n");
         repo.WriteFile("b.txt", "staged b\n");
@@ -284,7 +283,7 @@ public sealed class DiscardBackupGitTests
         var head = Head(repo);
         var indexBefore = repo.Run("ls-files", "--stage").StandardOutput;
 
-        var count = await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+        var count = await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, count);
         Assert.Equal("edited\n", Read(repo, "a.txt"));
@@ -294,7 +293,7 @@ public sealed class DiscardBackupGitTests
         Assert.Equal(head, Head(repo));
         Assert.Equal("keep\n", Read(repo, "untracked.txt"));
         Assert.Equal("ignored\n", Read(repo, "ignored.log"));
-        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        var backups = await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal(2, backups.Count);
         Assert.All(backups, item => Assert.Equal(BackupKind.Discard, item.Kind));
         Assert.Contains(backups, item => item.RefName == backup.RefName);
@@ -313,20 +312,20 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "first\n");
         var operations = new RewriteOps(repo.Runner);
-        var first = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var first = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(first);
         repo.WriteFile("a.txt", "second\n");
 
-        await operations.RestoreDiscardBackupAsync(repo.RepoPath, first.RefName);
+        await operations.RestoreDiscardBackupAsync(repo.RepoPath, first.RefName, TestContext.Current.CancellationToken);
 
         Assert.Equal("first\n", Read(repo, "a.txt"));
-        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName != first.RefName);
+        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken), item => item.RefName != first.RefName);
         Assert.Equal("second\n", repo.Run("show", $"{safety.RefName}:a.txt").StandardOutput);
 
-        await operations.RestoreDiscardBackupAsync(repo.RepoPath, safety.RefName);
+        await operations.RestoreDiscardBackupAsync(repo.RepoPath, safety.RefName, TestContext.Current.CancellationToken);
 
         Assert.Equal("second\n", Read(repo, "a.txt"));
-        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        var backups = await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal(3, backups.Count);
         Assert.All(backups, item => Assert.Equal(BackupKind.Discard, item.Kind));
         var latest = Assert.Single(backups, item => item.RefName != first.RefName && item.RefName != safety.RefName);
@@ -341,17 +340,17 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         File.Delete(Path.Combine(repo.RepoPath, "a.txt"));
         repo.WriteFile("a.txt/inner.txt", "folder work\n");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
 
         Assert.Contains("'a.txt'", error.Message);
         Assert.Equal("folder work\n", Read(repo, "a.txt/inner.txt"));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -363,17 +362,17 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("d/a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["d/a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["d/a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         Directory.Delete(Path.Combine(repo.RepoPath, "d"), recursive: true);
         repo.WriteFile("d", "file in the way\n");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
 
         Assert.Contains("'d'", error.Message);
         Assert.Equal("file in the way\n", Read(repo, "d"));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -422,15 +421,15 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         File.Delete(Path.Combine(repo.RepoPath, "a.txt"));
 
-        var count = await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+        var count = await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, count);
         Assert.Equal("edited\n", Read(repo, "a.txt"));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -444,19 +443,19 @@ public sealed class DiscardBackupGitTests
         var path = Path.Combine(repo.RepoPath, "mixed.txt");
         var working = "one\r\ntwo\nthree\r\n\r\n"u8.ToArray();
         File.WriteAllBytes(path, working);
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new RewriteOps(repo.Runner);
 
-        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["mixed.txt"], [], []);
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["mixed.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(working, await ReadObjectBytesAsync(repo, $"{backup.RefName}:mixed.txt"));
         var other = "other\r\nbytes\n"u8.ToArray();
         File.WriteAllBytes(path, other);
 
-        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
         Assert.Equal(working, File.ReadAllBytes(path));
-        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName != backup.RefName);
+        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken), item => item.RefName != backup.RefName);
         Assert.Equal(other, await ReadObjectBytesAsync(repo, $"{safety.RefName}:mixed.txt"));
         AssertNoTempIndex(repo);
     }
@@ -476,19 +475,19 @@ public sealed class DiscardBackupGitTests
         var path = Path.Combine(repo.RepoPath, "filtered.txt");
         var working = Encoding.UTF8.GetBytes("  keep spaces  \r\n\nlast line\t\r\n\r\n");
         File.WriteAllBytes(path, working);
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new RewriteOps(repo.Runner);
 
-        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["filtered.txt"], [], []);
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["filtered.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(working, await ReadObjectBytesAsync(repo, $"{backup.RefName}:filtered.txt"));
         var other = Encoding.UTF8.GetBytes("  other  \r\n\r\n");
         File.WriteAllBytes(path, other);
 
-        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
         Assert.Equal(working, File.ReadAllBytes(path));
-        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName != backup.RefName);
+        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken), item => item.RefName != backup.RefName);
         Assert.Equal(other, await ReadObjectBytesAsync(repo, $"{safety.RefName}:filtered.txt"));
         AssertNoTempIndex(repo);
     }
@@ -501,7 +500,7 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         var outside = Directory.CreateTempSubdirectory("woodpile-hardlink-").FullName;
         try
@@ -512,12 +511,12 @@ public sealed class DiscardBackupGitTests
             File.Delete(path);
             CreateHardLink(path, alias);
 
-            var count = await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+            var count = await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken);
 
             Assert.Equal(1, count);
             Assert.Equal("edited\n", Read(repo, "a.txt"));
             Assert.Equal("alias old\n", File.ReadAllText(alias));
-            var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName != backup.RefName);
+            var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken), item => item.RefName != backup.RefName);
             Assert.Equal("alias old\n", repo.Run("show", $"{safety.RefName}:a.txt").StandardOutput);
         }
         finally
@@ -572,19 +571,19 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("Vendor/Lib/a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["Vendor/Lib/a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["Vendor/Lib/a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         Directory.Delete(Path.Combine(repo.RepoPath, "Vendor"), recursive: true);
         repo.Run("rm", "--quiet", "--cached", "-r", "-f", "Vendor");
         repo.Run("update-index", "--add", "--cacheinfo", $"160000,{libraryHead},vendor/lib");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
 
         Assert.Contains("'vendor/lib'", error.Message);
         Assert.Contains("submodule", error.Message);
         Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, "Vendor")));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -600,19 +599,19 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("vendor/lib/a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["vendor/lib/a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["vendor/lib/a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         Directory.Delete(Path.Combine(repo.RepoPath, "vendor"), recursive: true);
         repo.Run("rm", "--quiet", "--cached", "-r", "-f", "vendor");
         repo.Run("update-index", "--add", "--cacheinfo", $"160000,{libraryHead},vendor/lib");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
 
         Assert.Contains("'vendor/lib'", error.Message);
         Assert.Contains("submodule", error.Message);
         Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, "vendor")));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -626,18 +625,18 @@ public sealed class DiscardBackupGitTests
         var binary = new byte[] { 0, 1, 2, 0, 13, 10, 255, 254, 0 };
         File.WriteAllBytes(Path.Combine(repo.RepoPath, "bin.dat"), binary);
         File.WriteAllBytes(Path.Combine(repo.RepoPath, "empty.txt"), []);
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new RewriteOps(repo.Runner);
 
-        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["bin.dat", "empty.txt"], [], []);
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["bin.dat", "empty.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(binary, await ReadObjectBytesAsync(repo, $"{backup.RefName}:bin.dat"));
         Assert.Empty(await ReadObjectBytesAsync(repo, $"{backup.RefName}:empty.txt"));
         File.WriteAllBytes(Path.Combine(repo.RepoPath, "bin.dat"), [9, 0, 8]);
         File.WriteAllBytes(Path.Combine(repo.RepoPath, "empty.txt"), [1]);
 
-        Assert.Equal(2, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal(2, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
         Assert.Equal(binary, File.ReadAllBytes(Path.Combine(repo.RepoPath, "bin.dat")));
         Assert.Empty(File.ReadAllBytes(Path.Combine(repo.RepoPath, "empty.txt")));
         AssertNoTempIndex(repo);
@@ -660,7 +659,7 @@ public sealed class DiscardBackupGitTests
         }
 
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, paths);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, paths, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotNull(backup);
         var listed = TreePaths(repo, backup.RefName);
@@ -684,16 +683,16 @@ public sealed class DiscardBackupGitTests
         repo.WriteFile(name, "base\n");
         repo.Commit("base");
         repo.WriteFile(name, "edited\n");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var operations = new RewriteOps(repo.Runner);
 
-        await new DiscardOps(session, new RecordingShell()).DiscardAsync([name], [], []);
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync([name], [], [], cancellationToken: TestContext.Current.CancellationToken);
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal([name], TreePaths(repo, backup.RefName));
         repo.WriteFile(name, "other\n");
 
-        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
         Assert.Equal("edited\n", Read(repo, name));
         AssertNoTempIndex(repo);
     }
@@ -716,7 +715,7 @@ public sealed class DiscardBackupGitTests
             Path.Combine(repo.RepoPath, "script.sh"),
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["plain.txt", "script.sh"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["plain.txt", "script.sh"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         var plain = Path.Combine(repo.RepoPath, "plain.txt");
         var script = Path.Combine(repo.RepoPath, "script.sh");
@@ -725,7 +724,7 @@ public sealed class DiscardBackupGitTests
         File.SetUnixFileMode(plain, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
-        await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken);
 
         Assert.Equal("edited\n", File.ReadAllText(plain));
         Assert.Equal("edited\n", File.ReadAllText(script));
@@ -746,19 +745,19 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("lib/a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["lib/a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["lib/a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         repo.Run("rm", "--quiet", "-r", "-f", "lib");
         repo.Run("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library.RepoPath, "lib");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
 
         Assert.Contains("'lib'", error.Message);
         Assert.Contains("submodule", error.Message);
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, "lib", "a.txt")));
         Assert.Equal("lib\n", File.ReadAllText(Path.Combine(repo.RepoPath, "lib", "lib.txt")).ReplaceLineEndings("\n"));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -770,22 +769,19 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "first\n");
         var operations = new RewriteOps(repo.Runner);
-        var first = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var first = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(first);
         repo.WriteFile("a.txt", "second\n");
-        var second = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var second = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(second);
         Assert.NotEqual(first.Sha, second.Sha);
         repo.Run("update-ref", first.RefName, second.Sha);
 
-        await Assert.ThrowsAsync<GitException>(() => operations.DeleteBackupAsync(repo.RepoPath, first.RefName, first.Sha));
+        await Assert.ThrowsAsync<GitException>(() => operations.DeleteBackupAsync(repo.RepoPath, first.RefName, first.Sha, TestContext.Current.CancellationToken));
 
         Assert.Equal(second.Sha, Sha(repo, first.RefName));
-        await operations.DeleteBackupAsync(repo.RepoPath, first.RefName, second.Sha);
-        var remaining = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["show-ref", "--verify", "--quiet", first.RefName],
-            new GitOptions { ThrowOnError = false });
+        await operations.DeleteBackupAsync(repo.RepoPath, first.RefName, second.Sha, TestContext.Current.CancellationToken);
+        var remaining = await repo.Runner.RunAsync(repo.RepoPath, ["show-ref", "--verify", "--quiet", first.RefName], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, remaining.ExitCode);
     }
 
@@ -798,7 +794,7 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         repo.Run("switch", "--quiet", "-c", "side");
         repo.WriteFile("c.txt", "side\n");
@@ -806,14 +802,14 @@ public sealed class DiscardBackupGitTests
         repo.Checkout("main");
         repo.WriteFile("c.txt", "main\n");
         repo.Commit("main");
-        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false });
+        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
 
         Assert.Equal(RewriteOps.UnfinishedOperationMessage, error.Message);
         Assert.Equal("edited\n", Read(repo, "a.txt"));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -825,26 +821,26 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var headBackup = await operations.CreateBackupAsync(repo.RepoPath);
-        var discard = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var headBackup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        var discard = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(discard);
 
         var wrongKind = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, headBackup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, headBackup.RefName, TestContext.Current.CancellationToken));
         var missing = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, "refs/woodpile/backup/discard/20990101-000000"));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, "refs/woodpile/backup/discard/20990101-000000", TestContext.Current.CancellationToken));
         var foreign = await Assert.ThrowsAsync<ArgumentException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, "refs/heads/main"));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, "refs/heads/main", TestContext.Current.CancellationToken));
         var asRef = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreRefBackupAsync(repo.RepoPath, discard.RefName));
+            () => operations.RestoreRefBackupAsync(repo.RepoPath, discard.RefName, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("not a backup of discarded edits", wrongKind.Message);
         Assert.Contains("not found", missing.Message);
         Assert.Contains("refs/woodpile/backup/", foreign.Message);
         Assert.Contains("not a deleted branch or a dropped stash", asRef.Message);
         Assert.Equal("edited\n", Read(repo, "a.txt"));
-        Assert.Equal(2, (await operations.ListBackupsAsync(repo.RepoPath)).Count);
-        Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
+        Assert.Equal(2, (await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken)).Count);
+        Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -855,18 +851,18 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.WriteFile("a.txt", "edited\n");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(backup);
         repo.WriteFile("a.txt", "newer\n");
         operations.BeforeCreateDiscardBackupForTests = () => throw new InvalidOperationException("No backup.");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName, TestContext.Current.CancellationToken));
 
         Assert.StartsWith("Nothing was restored.", error.Message);
         Assert.Contains("No backup.", error.Message);
         Assert.Equal("newer\n", Read(repo, "a.txt"));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 

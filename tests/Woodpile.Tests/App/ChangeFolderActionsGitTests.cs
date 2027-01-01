@@ -17,7 +17,7 @@ public sealed class ChangeFolderActionsGitTests
         var (session, trees) = await OpenAsync(repo);
         var files = FilesOfFolder(trees, isStaged: false, "work dir");
 
-        await new IndexOps(repo.Runner).StageAsync(repo.RepoPath, files.Select(file => file.Path).ToList());
+        await new IndexOps(repo.Runner).StageAsync(repo.RepoPath, files.Select(file => file.Path).ToList(), cancellationToken: TestContext.Current.CancellationToken);
 
         var staged = (await ReadAsync(session)).Where(change => change.IsStaged).Select(change => change.Path).ToList();
         Assert.Equal(["outside.txt"], staged.Where(path => !path.StartsWith("work dir/", StringComparison.Ordinal)));
@@ -36,7 +36,7 @@ public sealed class ChangeFolderActionsGitTests
         var before = await ReadAsync(session);
         var files = FilesOfFolder(trees, isStaged: true, "work dir");
 
-        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(files));
+        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(files), cancellationToken: TestContext.Current.CancellationToken);
 
         var staged = (await ReadAsync(session)).Where(change => change.IsStaged).Select(change => change.Path);
         Assert.Equal(
@@ -59,7 +59,7 @@ public sealed class ChangeFolderActionsGitTests
         var (_, trees) = await OpenAsync(repo);
         var files = FilesOfFolder(trees, isStaged: true, "core");
 
-        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(files));
+        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(files), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Empty(repo.Run("diff", "--cached", "--name-only", "HEAD").StandardOutput);
         Assert.Equal("1", Read(repo, "core/one.cs"));
@@ -75,7 +75,7 @@ public sealed class ChangeFolderActionsGitTests
         // Appears while the dialog is open.
         repo.WriteFile("work dir/later.txt", "later");
 
-        await new DiscardOps(session, new DeletingShell()).DiscardAsync(selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders);
+        await new DiscardOps(session, new DeletingShell()).DiscardAsync(selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("original", Read(repo, "work dir/изменён.txt"));
         Assert.Equal("original", Read(repo, "work dir/deleted.txt"));
@@ -115,13 +115,13 @@ public sealed class ChangeFolderActionsGitTests
         var paths = FilesOfFolder(trees, false, "big").Select(file => file.Path).ToList();
         Assert.Equal(2000, paths.Count);
 
-        await ops.StageAsync(repo.RepoPath, paths);
+        await ops.StageAsync(repo.RepoPath, paths, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(["other.txt"], await UnstagedPathsAsync(session));
 
-        await ops.UnstageAsync(repo.RepoPath, paths);
+        await ops.UnstageAsync(repo.RepoPath, paths, cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(await ReadAsync(session), change => change.IsStaged);
 
-        await new DiscardOps(session, new DeletingShell()).DiscardAsync(paths, [], []);
+        await new DiscardOps(session, new DeletingShell()).DiscardAsync(paths, [], [], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(["other.txt"], (await ReadAsync(session)).Select(change => change.Path));
         Assert.Equal("changed", Read(repo, "other.txt"));
     }

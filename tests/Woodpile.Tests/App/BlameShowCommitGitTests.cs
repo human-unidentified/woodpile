@@ -17,7 +17,7 @@ public sealed class BlameShowCommitGitTests
         using var repo = new TempRepo();
         repo.WriteFile("a.txt", "alpha\n");
         repo.Commit("One");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var ui = new InlineUiDispatcher();
         var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var shaCalls = new List<string>();
@@ -62,7 +62,7 @@ public sealed class BlameShowCommitGitTests
         using var repo = new TempRepo();
         repo.WriteFile("a.txt", "alpha\n");
         repo.Commit("One");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var ui = new InlineUiDispatcher();
         var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var shaCalls = new List<string>();

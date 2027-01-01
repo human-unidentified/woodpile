@@ -81,7 +81,7 @@ public sealed class GitRunnerStandardInputTests
         repo.Run("add", "new.txt");
         using var openInput = new OpenStandardInput();
 
-        await operations.CommitAsync(repo.RepoPath, shown, amend: true).WaitAsync(TimeSpan.FromSeconds(30));
+        await operations.CommitAsync(repo.RepoPath, shown, amend: true, cancellationToken: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.NotEqual(head, repo.Run("rev-parse", "HEAD").StandardOutput);
     }

@@ -17,7 +17,7 @@ public sealed class BlameContentTests
         repo.WriteFile("f.txt", "one\r\ntwo\r\nthree\r\n");
         CommitAs(repo, "Ann", "first");
 
-        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, null, "f.txt");
+        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, null, "f.txt", cancellationToken: TestContext.Current.CancellationToken);
         var entries = await StreamAsync(repo, null, "f.txt");
 
         Assert.Equal(BlameContentKind.Text, content.Kind);
@@ -34,7 +34,7 @@ public sealed class BlameContentTests
         var sha = CommitAs(repo, "Ann", "first");
         repo.WriteFile("f.txt", "changed\n");
 
-        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, sha, "f.txt");
+        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, sha, "f.txt", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(BlameContentKind.Text, content.Kind);
         Assert.Equal(["один", "two"], content.Lines);
@@ -49,8 +49,8 @@ public sealed class BlameContentTests
         var log = new RecordingLog();
         var ops = new BlameOps(new GitRunner(repo.Runner.ExecutablePath, log));
 
-        var committed = await ops.ReadContentAsync(repo.RepoPath, sha, "b.bin");
-        var onDisk = await ops.ReadContentAsync(repo.RepoPath, null, "b.bin");
+        var committed = await ops.ReadContentAsync(repo.RepoPath, sha, "b.bin", cancellationToken: TestContext.Current.CancellationToken);
+        var onDisk = await ops.ReadContentAsync(repo.RepoPath, null, "b.bin", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(BlameContentKind.Binary, committed.Kind);
         Assert.Equal(BlameContentKind.Binary, onDisk.Kind);
@@ -65,8 +65,8 @@ public sealed class BlameContentTests
         var sha = CommitAs(repo, "Ann", "empty");
         var ops = new BlameOps(repo.Runner);
 
-        Assert.Equal(BlameContentKind.Empty, (await ops.ReadContentAsync(repo.RepoPath, sha, "e.txt")).Kind);
-        Assert.Equal(BlameContentKind.Empty, (await ops.ReadContentAsync(repo.RepoPath, null, "e.txt")).Kind);
+        Assert.Equal(BlameContentKind.Empty, (await ops.ReadContentAsync(repo.RepoPath, sha, "e.txt", cancellationToken: TestContext.Current.CancellationToken)).Kind);
+        Assert.Equal(BlameContentKind.Empty, (await ops.ReadContentAsync(repo.RepoPath, null, "e.txt", cancellationToken: TestContext.Current.CancellationToken)).Kind);
         Assert.Empty(await StreamAsync(repo, sha, "e.txt"));
     }
 
@@ -77,7 +77,7 @@ public sealed class BlameContentTests
         repo.WriteFile("f.txt", "one\ntwo");
         var sha = CommitAs(repo, "Ann", "first");
 
-        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, sha, "f.txt");
+        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, sha, "f.txt", cancellationToken: TestContext.Current.CancellationToken);
         var entries = await StreamAsync(repo, sha, "f.txt");
 
         Assert.Equal(["one", "two"], content.Lines);
@@ -91,8 +91,8 @@ public sealed class BlameContentTests
         repo.WriteFile("big.txt", string.Concat(Enumerable.Repeat("x\n", BlameOps.MaxLines + 1)));
         var ops = new BlameOps(repo.Runner);
 
-        var limited = await ops.ReadContentAsync(repo.RepoPath, null, "big.txt");
-        var allowed = await ops.ReadContentAsync(repo.RepoPath, null, "big.txt", allowLarge: true);
+        var limited = await ops.ReadContentAsync(repo.RepoPath, null, "big.txt", cancellationToken: TestContext.Current.CancellationToken);
+        var allowed = await ops.ReadContentAsync(repo.RepoPath, null, "big.txt", allowLarge: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(BlameContentKind.TooLarge, limited.Kind);
         Assert.Equal(BlameOps.MaxLines + 1, limited.LineCount);
@@ -111,8 +111,8 @@ public sealed class BlameContentTests
         var head = CommitAs(repo, "Bob", "second");
         var ops = new BlameOps(repo.Runner);
 
-        var porcelain = await ops.ReadPorcelainAsync(repo.RepoPath, head, "f.txt");
-        var content = await ops.ReadContentAsync(repo.RepoPath, head, "f.txt");
+        var porcelain = await ops.ReadPorcelainAsync(repo.RepoPath, head, "f.txt", cancellationToken: TestContext.Current.CancellationToken);
+        var content = await ops.ReadContentAsync(repo.RepoPath, head, "f.txt", cancellationToken: TestContext.Current.CancellationToken);
         var streamed = await StreamAsync(repo, head, "f.txt");
 
         Assert.Equal(content.Lines, porcelain.Lines);

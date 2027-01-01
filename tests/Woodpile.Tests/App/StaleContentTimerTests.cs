@@ -14,17 +14,17 @@ public sealed class StaleContentTimerTests
     [Fact]
     public void WithNoLimitThatRuns_NothingWaits()
     {
-        Assert.True(_timer.LimitFor(default).IsCompleted);
+        Assert.True(_timer.LimitFor(TestContext.Current.CancellationToken).IsCompleted);
         _timer.Start();
         _timer.Stop();
-        Assert.True(_timer.LimitFor(default).IsCompleted);
+        Assert.True(_timer.LimitFor(TestContext.Current.CancellationToken).IsCompleted);
     }
 
     [Fact]
     public void AtTheLimit_ALoadThatHasItsContent_ReplacesTheOldOne()
     {
         _timer.Start();
-        var limit = _timer.LimitFor(default);
+        var limit = _timer.LimitFor(TestContext.Current.CancellationToken);
         Assert.False(limit.IsCompleted);
 
         _ui.Timers[0].Tick();
@@ -60,7 +60,7 @@ public sealed class StaleContentTimerTests
     public void Stop_EndsTheWait()
     {
         _timer.Start();
-        var limit = _timer.LimitFor(default);
+        var limit = _timer.LimitFor(TestContext.Current.CancellationToken);
 
         _timer.Stop();
 

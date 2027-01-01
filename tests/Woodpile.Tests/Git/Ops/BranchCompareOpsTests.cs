@@ -27,9 +27,9 @@ public sealed class BranchCompareOpsTests
         var mainSha = Head(repo);
         var ops = new BranchCompareOps(repo.Runner);
 
-        Assert.Equal(mainSha, await ops.ResolveCommitAsync(repo.RepoPath, "main"));
-        Assert.Equal(featureSha, await ops.ResolveCommitAsync(repo.RepoPath, "feature"));
-        Assert.Equal(baseSha, await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, featureSha));
+        Assert.Equal(mainSha, await ops.ResolveCommitAsync(repo.RepoPath, "main", TestContext.Current.CancellationToken));
+        Assert.Equal(featureSha, await ops.ResolveCommitAsync(repo.RepoPath, "feature", TestContext.Current.CancellationToken));
+        Assert.Equal(baseSha, await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, featureSha, TestContext.Current.CancellationToken));
 
         var commits = await ReadCommitsAsync(ops, repo.RepoPath, mainSha, featureSha);
 
@@ -53,20 +53,13 @@ public sealed class BranchCompareOpsTests
             Commit.Subject: "Feature two",
         });
 
-        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, baseSha, featureSha);
+        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, baseSha, featureSha, TestContext.Current.CancellationToken);
         var added = Assert.Single(changes);
         Assert.Equal("feature.txt", added.Path);
         Assert.Equal(FileChangeStatus.Added, added.Status);
 
         using var budget = new PatchReadBudget();
-        var bounded = await ops.ReadFileDiffAsync(
-            repo.RepoPath,
-            baseSha,
-            featureSha,
-            "feature.txt",
-            null,
-            DiffWhitespace.Exact,
-            budget);
+        var bounded = await ops.ReadFileDiffAsync(repo.RepoPath, baseSha, featureSha, "feature.txt", null, DiffWhitespace.Exact, budget, TestContext.Current.CancellationToken);
         Assert.Equal(BoundedDiffStatus.Complete, bounded.Status);
         var file = Assert.Single(bounded.Files);
         var lines = file.Hunks.SelectMany(hunk => hunk.Lines).ToList();
@@ -114,9 +107,9 @@ public sealed class BranchCompareOpsTests
         Assert.Equal(2, equivalents.Count);
         Assert.Contains(equivalents, commit => commit.Side == BranchCompareSide.Current && commit.Commit.Sha == mainCherryPickSha);
         Assert.Contains(equivalents, commit => commit.Side == BranchCompareSide.Selected && commit.Commit.Sha == featureSharedSha);
-        Assert.Equal(baseSha, await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, featureSha));
+        Assert.Equal(baseSha, await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, featureSha, TestContext.Current.CancellationToken));
 
-        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, baseSha, featureSha);
+        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, baseSha, featureSha, TestContext.Current.CancellationToken);
         Assert.Contains(changes, change => change.Path == "shared.txt" && change.Status == FileChangeStatus.Added);
         Assert.Contains(changes, change => change.Path == "feature-only.txt" && change.Status == FileChangeStatus.Added);
         Assert.DoesNotContain(changes, change => change.Path == "main-only.txt");
@@ -162,9 +155,9 @@ public sealed class BranchCompareOpsTests
         var sha = Head(repo);
         var ops = new BranchCompareOps(repo.Runner);
 
-        Assert.Equal(sha, await ops.ReadMergeBaseAsync(repo.RepoPath, sha, sha));
+        Assert.Equal(sha, await ops.ReadMergeBaseAsync(repo.RepoPath, sha, sha, TestContext.Current.CancellationToken));
         Assert.Empty(await ReadCommitsAsync(ops, repo.RepoPath, sha, sha));
-        Assert.Empty(await ops.ReadFileChangesAsync(repo.RepoPath, sha, sha));
+        Assert.Empty(await ops.ReadFileChangesAsync(repo.RepoPath, sha, sha, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -184,7 +177,7 @@ public sealed class BranchCompareOpsTests
         var featureSha = Head(repo);
         var ops = new BranchCompareOps(repo.Runner);
 
-        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, baseSha, featureSha);
+        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, baseSha, featureSha, TestContext.Current.CancellationToken);
 
         var renamed = Assert.Single(changes, change => change.Status == FileChangeStatus.Renamed);
         Assert.Equal("новое имя.txt", renamed.Path);
@@ -193,26 +186,12 @@ public sealed class BranchCompareOpsTests
         Assert.Contains(changes, change => change.Path == "image.bin" && change.Status == FileChangeStatus.Modified);
 
         using var budget = new PatchReadBudget();
-        var binary = await ops.ReadFileDiffAsync(
-            repo.RepoPath,
-            baseSha,
-            featureSha,
-            "image.bin",
-            null,
-            DiffWhitespace.Exact,
-            budget);
+        var binary = await ops.ReadFileDiffAsync(repo.RepoPath, baseSha, featureSha, "image.bin", null, DiffWhitespace.Exact, budget, TestContext.Current.CancellationToken);
         Assert.Equal(BoundedDiffStatus.Complete, binary.Status);
         Assert.True(Assert.Single(binary.Files).IsBinary);
 
         using var renameBudget = new PatchReadBudget();
-        var renamedDiff = await ops.ReadFileDiffAsync(
-            repo.RepoPath,
-            baseSha,
-            featureSha,
-            "новое имя.txt",
-            "old name.txt",
-            DiffWhitespace.Exact,
-            renameBudget);
+        var renamedDiff = await ops.ReadFileDiffAsync(repo.RepoPath, baseSha, featureSha, "новое имя.txt", "old name.txt", DiffWhitespace.Exact, renameBudget, TestContext.Current.CancellationToken);
         var file = Assert.Single(renamedDiff.Files);
         Assert.True(file.IsRenamed);
         Assert.Equal("old name.txt", file.OldPath);
@@ -238,10 +217,10 @@ public sealed class BranchCompareOpsTests
 
         var treeDiff = repo.Run("diff", "-M", fromSha, toSha, "--").StandardOutput;
         Assert.Contains("Binary files ", treeDiff, StringComparison.Ordinal);
-        var rename = Assert.Single(await ops.ReadFileChangesAsync(repo.RepoPath, fromSha, toSha));
+        var rename = Assert.Single(await ops.ReadFileChangesAsync(repo.RepoPath, fromSha, toSha, TestContext.Current.CancellationToken));
         Assert.Equal(FileChangeStatus.Renamed, rename.Status);
         using var budget = new PatchReadBudget();
-        var result = await ops.ReadFileDiffAsync(repo.RepoPath, fromSha, toSha, rename, DiffWhitespace.Exact, budget);
+        var result = await ops.ReadFileDiffAsync(repo.RepoPath, fromSha, toSha, rename, DiffWhitespace.Exact, budget, TestContext.Current.CancellationToken);
 
         Assert.Equal(BoundedDiffStatus.Complete, result.Status);
         var file = Assert.Single(result.Files);
@@ -267,17 +246,17 @@ public sealed class BranchCompareOpsTests
         repo.Commit("Main");
         var mainSha = Head(repo);
         var ops = new BranchCompareOps(repo.Runner);
-        var pinnedFromRef = await ops.ResolveCommitAsync(repo.RepoPath, "feature");
+        var pinnedFromRef = await ops.ResolveCommitAsync(repo.RepoPath, "feature", TestContext.Current.CancellationToken);
         Assert.Equal(pinnedFeature, pinnedFromRef);
 
         repo.Run("switch", "--quiet", "feature");
         repo.WriteFile("second.txt", "two\n");
         repo.Commit("Feature second");
-        Assert.NotEqual(pinnedFromRef, await ops.ResolveCommitAsync(repo.RepoPath, "feature"));
-        var mergeBase = await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, pinnedFromRef);
+        Assert.NotEqual(pinnedFromRef, await ops.ResolveCommitAsync(repo.RepoPath, "feature", TestContext.Current.CancellationToken));
+        var mergeBase = await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, pinnedFromRef, TestContext.Current.CancellationToken);
 
         var commits = await ReadCommitsAsync(ops, repo.RepoPath, mainSha, pinnedFromRef);
-        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, mergeBase!, pinnedFromRef);
+        var changes = await ops.ReadFileChangesAsync(repo.RepoPath, mergeBase!, pinnedFromRef, TestContext.Current.CancellationToken);
 
         Assert.Contains(commits, commit => commit.Commit.Subject == "Feature first" && commit.Side == BranchCompareSide.Selected);
         Assert.DoesNotContain(commits, commit => commit.Commit.Subject == "Feature second");
@@ -292,7 +271,7 @@ public sealed class BranchCompareOpsTests
         repo.Commit("Base");
         var ops = new BranchCompareOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "missing-branch"));
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "missing-branch", TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -309,15 +288,15 @@ public sealed class BranchCompareOpsTests
         repo.Run("update-ref", reference, head);
         var ops = new BranchCompareOps(repo.Runner);
 
-        Assert.Equal(head, await ops.ResolveBranchCommitAsync(repo.RepoPath, reference));
-        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "HEAD"));
-        Assert.Equal(parent, await ops.ResolveCommitAsync(repo.RepoPath, reference + "~1"));
+        Assert.Equal(head, await ops.ResolveBranchCommitAsync(repo.RepoPath, reference, TestContext.Current.CancellationToken));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "HEAD", TestContext.Current.CancellationToken));
+        Assert.Equal(parent, await ops.ResolveCommitAsync(repo.RepoPath, reference + "~1", TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ops.ResolveBranchCommitAsync(repo.RepoPath, reference + "~1"));
+            () => ops.ResolveBranchCommitAsync(repo.RepoPath, reference + "~1", TestContext.Current.CancellationToken));
 
         repo.Run("update-ref", "-d", reference);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ops.ResolveBranchCommitAsync(repo.RepoPath, reference));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ops.ResolveBranchCommitAsync(repo.RepoPath, reference, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -335,7 +314,7 @@ public sealed class BranchCompareOpsTests
         var otherSha = Head(repo);
         var ops = new BranchCompareOps(repo.Runner);
 
-        var mergeBase = await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, otherSha);
+        var mergeBase = await ops.ReadMergeBaseAsync(repo.RepoPath, mainSha, otherSha, TestContext.Current.CancellationToken);
         var commits = await ReadCommitsAsync(ops, repo.RepoPath, mainSha, otherSha);
 
         Assert.Null(mergeBase);

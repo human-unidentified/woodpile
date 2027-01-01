@@ -12,7 +12,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task ReentrantSelection_WaitsUntilAllSubscribersSeePublishedState()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new Host();
         var registry = new BrowserWindowRegistry<object>();
         var window = registry.Add(repo.RepoPath, "refs/heads/a", (_, _) => new object());
@@ -76,7 +76,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task RefsChangedDuringSelectionAndDispose_LateResultsDoNotPublishOrFillCache()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new Host();
         var cache = new RepoTreeCache();
         var loads = new List<Load>();
@@ -110,14 +110,14 @@ public sealed class RepoBrowserTransactionTests
     public async Task DisposeDuringTreeRead_LateEntriesCannotFillReleasedCache()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var cache = new RepoTreeCache();
         var entries = new TaskCompletionSource<IReadOnlyList<TreeEntry>>();
         using var vm = new RepoBrowserViewModel(session, cache, new Host(), "repo", Ref("a"), _ => true,
             (_, _) => Task.FromResult("commit"), (_, _) => entries.Task);
         var loading = vm.InitializeAsync();
         vm.Dispose();
-        await loading.WaitAsync(TimeSpan.FromSeconds(5));
+        await loading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         entries.SetResult([new TreeEntry("100644", TreeEntryKind.Blob, "oid", 1, "late.txt")]);
         Assert.Equal(0, cache.Count);
         Assert.Empty(vm.Rows);
@@ -127,7 +127,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task SelectPath_LateExpansionDoesNotOverwriteManualSelection()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var children = new TaskCompletionSource<IReadOnlyList<TreeEntry>>();
         using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "repo", Ref("a"), _ => true,
             (_, _) => Task.FromResult("commit"),
@@ -150,7 +150,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task Refresh_PreservesManualSelectionMadeWhileLoading()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "repo", Ref("a"), _ => true,
             (reference, token) =>
@@ -181,7 +181,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task Refresh_DoesNotRestoreManuallyClearedSelection(bool clearDuringLoad)
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var entries = new TaskCompletionSource<IReadOnlyList<TreeEntry>>();
         var calls = 0;
         var rows = new[] { new TreeEntry("100644", TreeEntryKind.Blob, "oid", 1, "same.txt") };
@@ -213,7 +213,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task SelectPath_WaitsForAnExpansionAlreadyInProgress()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var children = new TaskCompletionSource<IReadOnlyList<TreeEntry>>();
         using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "repo", Ref("a"), _ => true,
             (_, _) => Task.FromResult("commit"),
@@ -234,7 +234,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task SelectPath_WaitsForInitialLoad()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = CreateControlled(session, new Host(), loads);
         var initial = vm.InitializeAsync();
@@ -250,7 +250,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task Reset_CannotClearRestoredSelection()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new Host();
         var a = BrowserReference.Named("refs/heads/a");
         var b = BrowserReference.Named("refs/heads/b");
@@ -276,7 +276,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task DisposeFromNotification_DoesNotRestoreReleasedRows(bool fromReset)
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var a = BrowserReference.Named("refs/heads/a");
         var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "repo", a, _ => true,
             (reference, _) => Task.FromResult(reference),
@@ -300,7 +300,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task OccupiedDestination_PreservesWindowAndRefreshesOriginalRef()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var registry = new BrowserWindowRegistry<object>();
         var window = registry.Add(repo.RepoPath, "refs/heads/a", (_, _) => new object());
         var a = BrowserReference.Named("refs/heads/a");
@@ -344,7 +344,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task OutOfOrderLoads_OnlyLastReferencePublishes()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = CreateControlled(session, new Host(), loads);
         var a = vm.SelectReferenceAsync(Ref("a"));
@@ -365,7 +365,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task InvalidInput_CancelsPendingSelection()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = CreateControlled(session, new Host(), loads);
         var initial = vm.InitializeAsync();
@@ -374,7 +374,7 @@ public sealed class RepoBrowserTransactionTests
         var pending = vm.SelectReferenceAsync(Ref("b"));
 
         Assert.False(await vm.SelectInputAsync(string.Empty));
-        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+        await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         loads[1].Complete("late");
         Assert.Equal(Ref("initial").Value, vm.Reference);
         Assert.Equal("initial", vm.CommitSha);
@@ -385,7 +385,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task SupersededInput_DoesNotReportSuccess()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = CreateControlled(session, new Host(), loads);
         var initial = vm.InitializeAsync();
@@ -393,7 +393,7 @@ public sealed class RepoBrowserTransactionTests
         await initial;
         var old = vm.SelectInputAsync("refs/heads/b");
         var current = vm.SelectInputAsync("refs/heads/c");
-        Assert.False(await old.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(await old.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         loads[2].Complete("current");
         Assert.True(await current);
         loads[1].Complete("late");
@@ -406,7 +406,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task RefreshOrRefsChanged_ReloadsPendingReference(bool refsChanged)
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new Host();
         var loads = new List<Load>();
         using var vm = CreateControlled(session, host, loads);
@@ -432,7 +432,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task Snapshot_IgnoresRefsChangedAndRefreshesOnRequest()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new Host();
         var loads = new List<Load>();
         using var vm = CreateControlled(session, host, loads);
@@ -452,7 +452,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task FailedSwitchPreservesOldState_ButFailedRefreshClearsIt()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = CreateControlled(session, new Host(), loads);
         var initial = vm.InitializeAsync();
@@ -480,7 +480,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task StaleFailureCannotReplaceNewState()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = CreateControlled(session, new Host(), loads);
         var old = vm.SelectReferenceAsync(Ref("a"));
@@ -500,7 +500,7 @@ public sealed class RepoBrowserTransactionTests
     public async Task DeferredRequests_CompleteWhenSupersededOrDisposed(bool dispose)
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var loads = new List<Load>();
         using var vm = CreateControlled(session, new Host(), loads);
         Task? displaced = null;
@@ -521,7 +521,7 @@ public sealed class RepoBrowserTransactionTests
         Assert.NotNull(displaced);
         Assert.NotNull(deferred);
         Assert.NotNull(refresh);
-        await Task.WhenAll(displaced, deferred).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(displaced, deferred).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(Ref("c").Value, loads[1].Reference);
         if (dispose)
         {
@@ -534,7 +534,7 @@ public sealed class RepoBrowserTransactionTests
             await next;
         }
 
-        await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         loads[1].Complete("late");
         Assert.Equal(dispose ? Ref("a").Value : Ref("d").Value, vm.Reference);
     }

@@ -137,7 +137,7 @@ public sealed class RepoBrowserBlameGitTests
         Assert.Equal(8.5, scroll.Target.Offset);
         Assert.Equal(2, scroll.Target.Index);
 
-        await pinned.ShowBlameCommitAsync(pinned.CurrentQuery!, sideCommit);
+        await pinned.ShowBlameCommitAsync(pinned.CurrentQuery!, sideCommit, TestContext.Current.CancellationToken);
         Assert.True(pinned.IsBlamePinned);
         SelectRow(vm, "b.txt");
         await WaitUntilAsync(() =>
@@ -178,7 +178,7 @@ public sealed class RepoBrowserBlameGitTests
             null,
             null,
             "a.txt");
-        await historyModel.ShowBlameCommitAsync(historyModel.CurrentQuery!, sideCommit);
+        await historyModel.ShowBlameCommitAsync(historyModel.CurrentQuery!, sideCommit, TestContext.Current.CancellationToken);
         Assert.True(historyModel.IsBlamePinned);
         Assert.Equal($"Changes in a.txt (file): {sideCommit.ShortSha} {sideCommit.Summary}", historyModel.DiffHeader);
 

@@ -60,10 +60,10 @@ public sealed class RemoteBranchNameTests
             RemoteTestHelpers.SeedRemote(repo, other, bare);
             repo.Run("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/foo/*");
             repo.Run("fetch", "--quiet", "origin");
-            var refs = await new RefParser(repo.Runner).ReadRefsAsync(repo.RepoPath);
+            var refs = await new RefParser(repo.Runner).ReadRefsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
             Assert.True(RemoteBranchName.IsRemoteBranch(refs, ["origin"], "foo/main"));
-            await new BranchOps(repo.Runner).TrackAsync(repo.RepoPath, "main", "foo/main");
+            await new BranchOps(repo.Runner).TrackAsync(repo.RepoPath, "main", "foo/main", cancellationToken: TestContext.Current.CancellationToken);
         }
         finally
         {

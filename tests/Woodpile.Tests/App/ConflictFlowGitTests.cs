@@ -17,7 +17,7 @@ public sealed class ConflictFlowGitTests : IAsyncLifetime
     private MainWindowViewModel _main = null!;
     private RepoTabViewModel _tab = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _store = new SettingsStore(Path.Combine(_folder, "settings.json"));
         _main = TestMainViewModel.Create(_store, _ui, _dialogs);
@@ -29,12 +29,12 @@ public sealed class ConflictFlowGitTests : IAsyncLifetime
         _tab.SetRefreshMode(RefreshMode.Paused);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _tab.Dispose();
         _repo.Dispose();
         TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     [Fact]
@@ -357,7 +357,7 @@ public sealed class ConflictFlowGitTests : IAsyncLifetime
         _repo.WriteFile("a.txt", "resolved a");
         _repo.WriteFile("b.txt", "resolved b");
         _repo.Run("add", "-A");
-        await _tab.RefreshStatusAsync();
+        await _tab.RefreshStatusAsync(TestContext.Current.CancellationToken);
 
         await _main.Conflicts.ContinueAsync(_tab);
 

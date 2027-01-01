@@ -56,10 +56,7 @@ public sealed class GitRepositoryVariablesGitTests
             ["GIT_AUTHOR_EMAIL"] = null!,
             ["GIT_AUTHOR_DATE"] = null!,
         };
-        await repo.Runner.RunAsync(
-            repo.RepoPath,
-            ["commit", "--quiet", "-m", "Hooked"],
-            new GitOptions { AdditionalEnvironment = clearedAuthor });
+        await repo.Runner.RunAsync(repo.RepoPath, ["commit", "--quiet", "-m", "Hooked"], new GitOptions { AdditionalEnvironment = clearedAuthor }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(environmentFile), "The pre-commit hook did not run.");
         var variables = File.ReadAllLines(environmentFile)
@@ -94,8 +91,8 @@ public sealed class GitRepositoryVariablesGitTests
         startInfo.Environment["GIT_INDEX_FILE"] = Path.Combine(otherGit, "index");
 
         using var process = Process.Start(startInfo)!;
-        var error = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
+        var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
         Assert.True(process.ExitCode == 0, await error);
         Assert.False(File.Exists(Path.Combine(otherGit, "woodpile.json")));

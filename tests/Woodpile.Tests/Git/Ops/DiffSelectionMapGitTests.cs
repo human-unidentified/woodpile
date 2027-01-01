@@ -22,7 +22,7 @@ public sealed class DiffSelectionMapGitTests
         repo.WriteFile("file.txt", string.Join('\n', lines));
 
         var parser = new DiffParser(repo.Runner);
-        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).Single();
         Assert.Equal(3, diff.Hunks.Count);
         var (flatLines, map) = DiffSelectionMap.Flatten(diff);
         var selected = new List<int>();
@@ -45,7 +45,7 @@ public sealed class DiffSelectionMapGitTests
         foreach (var group in groups)
         {
             var patch = PatchBuilder.Build(diff, group.HunkIndex, group.LineIndexes);
-            await index.ApplyPatchToIndexAsync(repo.RepoPath, patch);
+            await index.ApplyPatchToIndexAsync(repo.RepoPath, patch, cancellationToken: TestContext.Current.CancellationToken);
         }
 
         var cached = repo.Run("diff", "--cached").StandardOutput;
@@ -68,7 +68,7 @@ public sealed class DiffSelectionMapGitTests
         repo.WriteFile("file.txt", string.Join('\n', lines));
 
         var parser = new DiffParser(repo.Runner);
-        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).Single();
         var (flatLines, map) = DiffSelectionMap.Flatten(diff);
         var selected = new List<int>();
         for (var i = 0; i < flatLines.Count; i++)
@@ -84,7 +84,7 @@ public sealed class DiffSelectionMapGitTests
         foreach (var group in groups)
         {
             var patch = PatchBuilder.Build(diff, group.HunkIndex, group.LineIndexes, reverse: true);
-            await index.ApplyPatchToWorktreeAsync(repo.RepoPath, patch, reverse: true);
+            await index.ApplyPatchToWorktreeAsync(repo.RepoPath, patch, reverse: true, cancellationToken: TestContext.Current.CancellationToken);
         }
 
         var content = File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt"));

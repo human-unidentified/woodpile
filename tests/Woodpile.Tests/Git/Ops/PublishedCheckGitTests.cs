@@ -54,8 +54,8 @@ public sealed class PublishedCheckGitTests
         }
 
         Assert.Equal(expected, repo.Run("branch", "-r", "--contains", "HEAD").StandardOutput.Trim().Length > 0);
-        Assert.Equal(expected, await new CommitOps(repo.Runner).IsHeadOnRemoteAsync(repo.RepoPath));
-        Assert.Equal(!expected, (await new RewriteOps(repo.Runner).CheckEligibilityAsync(repo.RepoPath, Head(repo))).CanRewrite);
+        Assert.Equal(expected, await new CommitOps(repo.Runner).IsHeadOnRemoteAsync(repo.RepoPath, TestContext.Current.CancellationToken));
+        Assert.Equal(!expected, (await new RewriteOps(repo.Runner).CheckEligibilityAsync(repo.RepoPath, Head(repo), TestContext.Current.CancellationToken)).CanRewrite);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class PublishedCheckGitTests
 
         repo.Run("update-ref", "refs/remotes/origin/feature", "HEAD");
 
-        Assert.True(await new PublishedCheck(repo.Runner).IsPublishedAsync(repo.RepoPath, future));
+        Assert.True(await new PublishedCheck(repo.Runner).IsPublishedAsync(repo.RepoPath, future, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -83,9 +83,9 @@ public sealed class PublishedCheckGitTests
         repo.Run("commit", "--quiet", "--allow-empty", "-m", "First");
         repo.WriteFile(".git/refs/remotes/origin/main", new string('1', 40) + "\n");
 
-        await Assert.ThrowsAsync<GitException>(() => new CommitOps(repo.Runner).IsHeadOnRemoteAsync(repo.RepoPath));
-        Assert.Null(await new CommitOps(repo.Runner).TryIsHeadOnRemoteAsync(repo.RepoPath));
-        var eligibility = await new RewriteOps(repo.Runner).CheckEligibilityAsync(repo.RepoPath, Head(repo));
+        await Assert.ThrowsAsync<GitException>(() => new CommitOps(repo.Runner).IsHeadOnRemoteAsync(repo.RepoPath, TestContext.Current.CancellationToken));
+        Assert.Null(await new CommitOps(repo.Runner).TryIsHeadOnRemoteAsync(repo.RepoPath, TestContext.Current.CancellationToken));
+        var eligibility = await new RewriteOps(repo.Runner).CheckEligibilityAsync(repo.RepoPath, Head(repo), TestContext.Current.CancellationToken);
 
         Assert.False(eligibility.CanRewrite);
         Assert.Equal("Cannot check if the commit is already published.", eligibility.Reason);
@@ -99,8 +99,8 @@ public sealed class PublishedCheckGitTests
         var log = new MemoryCommandLog();
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
 
-        await new CommitOps(runner).IsHeadOnRemoteAsync(repo.RepoPath);
-        await new RewriteOps(runner).CheckEligibilityAsync(repo.RepoPath, Head(repo));
+        await new CommitOps(runner).IsHeadOnRemoteAsync(repo.RepoPath, TestContext.Current.CancellationToken);
+        await new RewriteOps(runner).CheckEligibilityAsync(repo.RepoPath, Head(repo), TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("--contains"));
     }

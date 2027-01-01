@@ -15,13 +15,13 @@ public sealed class RefBackupTests
         var tip = CreateUnmergedBranch(repo, "feature/a");
         var operations = new RewriteOps(repo.Runner);
 
-        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true);
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.StartsWith("refs/woodpile/backup/branch/", backup.RefName);
         Assert.Equal(tip, backup.Sha);
 
-        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(tip, Sha(repo, "refs/heads/feature/a"));
     }
@@ -49,7 +49,7 @@ public sealed class RefBackupTests
             repo.Run("update-ref", refName, second);
         };
 
-        var backup = await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Head, first, "main");
+        var backup = await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Head, first, "main", TestContext.Current.CancellationToken);
 
         Assert.NotNull(competingRef);
         Assert.NotEqual(competingRef, backup.RefName);
@@ -66,9 +66,9 @@ public sealed class RefBackupTests
         repo.Commit("Base");
         repo.Branch("merged");
 
-        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "merged");
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "merged", cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -79,9 +79,9 @@ public sealed class RefBackupTests
         repo.Commit("Base");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "main", force: true));
+            () => new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "main", force: true, cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -91,17 +91,17 @@ public sealed class RefBackupTests
         var stashes = new StashOps(repo.Runner);
         var operations = new RewriteOps(repo.Runner);
         await CreateStashAsync(repo, stashes, "work in progress");
-        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
 
-        await stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha);
+        await stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha, cancellationToken: TestContext.Current.CancellationToken);
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.StartsWith("refs/woodpile/backup/stash/", backup.RefName);
         Assert.Equal(entry.Sha, backup.Sha);
 
-        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName, cancellationToken: TestContext.Current.CancellationToken);
 
-        var restored = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        var restored = Assert.Single(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(entry.Sha, restored.Sha);
         Assert.Equal(entry.Message, restored.Message);
     }
@@ -112,7 +112,7 @@ public sealed class RefBackupTests
         using var repo = new TempRepo();
         var stashes = new StashOps(repo.Runner);
         await CreateStashAsync(repo, stashes, "work in progress");
-        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         stashes.AfterBackupBeforeDropForTests = async token =>
         {
             repo.WriteFile("file.txt", "newer\n");
@@ -120,10 +120,10 @@ public sealed class RefBackupTests
                 () => stashes.CreateAsync(repo.RepoPath, "newer", cancellationToken: token));
         };
 
-        await stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha);
+        await stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Empty(await stashes.ListAsync(repo.RepoPath));
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(entry.Sha, backup.Sha);
     }
 
@@ -133,18 +133,18 @@ public sealed class RefBackupTests
         using var repo = new TempRepo();
         var stashes = new StashOps(repo.Runner);
         await CreateStashAsync(repo, stashes, "work in progress");
-        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         repo.WriteFile("file.txt", "external\n");
         var external = repo.Run("stash", "create").StandardOutput.Trim();
         // "git stash store" takes no index lock.
         stashes.AfterVerifyBeforeDropForTests = () => repo.Run("stash", "store", "-m", "external", external);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha));
+            () => stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha, cancellationToken: TestContext.Current.CancellationToken));
 
-        var left = await stashes.ListAsync(repo.RepoPath);
+        var left = await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal([external, entry.Sha], left.Select(stash => stash.Sha));
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(external, backup.Sha);
     }
 
@@ -155,14 +155,14 @@ public sealed class RefBackupTests
         var stashes = new StashOps(repo.Runner);
         await CreateStashAsync(repo, stashes, "older");
         await CreateStashAsync(repo, stashes, "newer");
-        var entries = await stashes.ListAsync(repo.RepoPath);
+        var entries = await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         stashes.AfterVerifyBeforeDropForTests = () => repo.Run("stash", "drop", entries[0].RefName);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => stashes.DropAsync(repo.RepoPath, entries[0].RefName, expectedSha: entries[0].Sha));
+            () => stashes.DropAsync(repo.RepoPath, entries[0].RefName, expectedSha: entries[0].Sha, cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Equal(entries[1].Sha, Assert.Single(await stashes.ListAsync(repo.RepoPath)).Sha);
-        var backups = await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath);
+        Assert.Equal(entries[1].Sha, Assert.Single(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken)).Sha);
+        var backups = await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Contains(backups, backup => backup.Sha == entries[0].Sha);
     }
 
@@ -175,10 +175,10 @@ public sealed class RefBackupTests
         var stashes = new StashOps(repo.Runner);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => stashes.DropAsync(repo.RepoPath, "stash@{0}"));
+            () => stashes.DropAsync(repo.RepoPath, "stash@{0}", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("Stash list changed. Refresh and try again.", error.Message);
-        Assert.Empty(await stashes.ListAsync(repo.RepoPath));
+        Assert.Empty(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -188,13 +188,13 @@ public sealed class RefBackupTests
         repo.WriteFile("late.txt", "old\n");
         repo.Commit("Base");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateBackupAsync(repo.RepoPath, null);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, null, TestContext.Current.CancellationToken);
         repo.Run("rm", "--quiet", "late.txt");
         repo.Commit("Remove late");
         operations.BeforeResetForTests = () => repo.WriteFile("late.txt", "new\n");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: false));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: false, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("Not all files in the way went into the stash. The branch was not reset.", error.Message);
         Assert.Equal("new\n", File.ReadAllText(Path.Combine(repo.RepoPath, "late.txt")));
@@ -210,13 +210,13 @@ public sealed class RefBackupTests
         await CreateStashAsync(repo, stashes, "work in progress");
         var before = DateTimeOffset.Now.AddSeconds(-2);
 
-        await operations.CreateBackupAsync(repo.RepoPath);
-        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true);
-        await stashes.DropAsync(repo.RepoPath, "stash@{0}");
+        await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true, cancellationToken: TestContext.Current.CancellationToken);
+        await stashes.DropAsync(repo.RepoPath, "stash@{0}", cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("file.txt", "discarded\n");
-        var discard = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["file.txt"]);
+        var discard = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
-        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        var backups = await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal(4, backups.Count);
         Assert.All(backups, backup => Assert.InRange(backup.CreatedAt, before, DateTimeOffset.Now));
         Assert.Equal("main", Assert.Single(backups, backup => backup.Kind == BackupKind.Head).Branch);
@@ -241,12 +241,12 @@ public sealed class RefBackupTests
         repo.Commit("Base");
         var head = Sha(repo, "HEAD");
         var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateRefBackupAsync(repo.RepoPath, kind, head, "main");
+        var backup = await operations.CreateRefBackupAsync(repo.RepoPath, kind, head, "main", TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -255,13 +255,13 @@ public sealed class RefBackupTests
         using var repo = new TempRepo();
         var tip = CreateUnmergedBranch(repo, "feature/a");
         var operations = new RewriteOps(repo.Runner);
-        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true);
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true, cancellationToken: TestContext.Current.CancellationToken);
         repo.Run("reflog", "expire", "--expire=now", "--all");
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal("feature/a", backup.Branch);
 
-        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(tip, Sha(repo, "refs/heads/feature/a"));
     }
@@ -272,11 +272,11 @@ public sealed class RefBackupTests
         using var repo = new TempRepo();
         var tip = CreateUnmergedBranch(repo, "feature/a");
         var operations = new RewriteOps(repo.Runner);
-        await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Branch, tip, "feature/a");
-        await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Branch, tip, "feature/a");
+        await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Branch, tip, "feature/a", TestContext.Current.CancellationToken);
+        await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Branch, tip, "feature/a", TestContext.Current.CancellationToken);
         repo.Run("reflog", "expire", "--expire=now", "--all");
 
-        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        var backups = await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, backups.Count);
         Assert.All(backups, backup => Assert.Equal("feature/a", backup.Branch));
@@ -289,16 +289,16 @@ public sealed class RefBackupTests
         var stashes = new StashOps(repo.Runner);
         var operations = new RewriteOps(repo.Runner);
         await CreateStashAsync(repo, stashes, "work in progress");
-        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
-        await stashes.DropAsync(repo.RepoPath, entry.RefName);
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
+        await stashes.DropAsync(repo.RepoPath, entry.RefName, cancellationToken: TestContext.Current.CancellationToken);
         repo.Run("reflog", "expire", "--expire=now", "--all");
 
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal("On main: work in progress", backup.Branch);
 
-        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName, cancellationToken: TestContext.Current.CancellationToken);
 
-        var restored = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        var restored = Assert.Single(await stashes.ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(entry.Sha, restored.Sha);
         Assert.Equal("On main: work in progress", restored.Message);
     }

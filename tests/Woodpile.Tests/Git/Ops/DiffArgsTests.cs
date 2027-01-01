@@ -22,13 +22,13 @@ public sealed class DiffArgsTests
         repo.WriteFile("file.txt", string.Join('\n', lines));
 
         var parser = new DiffParser(repo.Runner);
-        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).Single();
         Assert.Equal("file.txt", diff.OldPath);
         Assert.Equal("file.txt", diff.NewPath);
         Assert.Equal(2, diff.Hunks.Count);
 
         var patch = PatchBuilder.BuildHunk(diff, 0);
-        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch, cancellationToken: TestContext.Current.CancellationToken);
 
         var cached = repo.Run("diff", "--cached").StandardOutput;
         Assert.Contains("changed one", cached);
@@ -49,15 +49,15 @@ public sealed class DiffArgsTests
         repo.WriteFile("a/file.txt", "three\n");
 
         var parser = new DiffParser(repo.Runner);
-        var working = Assert.Single(await parser.ReadWorkingDiffAsync(repo.RepoPath));
+        var working = Assert.Single(await parser.ReadWorkingDiffAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("a/file.txt", working.OldPath);
         Assert.Equal("a/file.txt", working.NewPath);
 
-        var commit = Assert.Single(await parser.ReadCommitDiffAsync(repo.RepoPath, second));
+        var commit = Assert.Single(await parser.ReadCommitDiffAsync(repo.RepoPath, second, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("a/file.txt", commit.OldPath);
         Assert.Equal("a/file.txt", commit.NewPath);
 
-        var comparison = Assert.Single(await parser.ReadComparisonDiffAsync(repo.RepoPath, first, second));
+        var comparison = Assert.Single(await parser.ReadComparisonDiffAsync(repo.RepoPath, first, second, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("a/file.txt", comparison.OldPath);
         Assert.Equal("a/file.txt", comparison.NewPath);
     }
@@ -71,9 +71,9 @@ public sealed class DiffArgsTests
         repo.Commit("Base");
         repo.WriteFile("tracked.txt", "changed\n");
         var operations = new StashOps(repo.Runner);
-        await operations.CreateAsync(repo.RepoPath, "Stash");
+        await operations.CreateAsync(repo.RepoPath, "Stash", cancellationToken: TestContext.Current.CancellationToken);
 
-        var files = await operations.ReadDiffAsync(repo.RepoPath, "stash@{0}");
+        var files = await operations.ReadDiffAsync(repo.RepoPath, "stash@{0}", cancellationToken: TestContext.Current.CancellationToken);
 
         var file = Assert.Single(files);
         Assert.Equal("tracked.txt", file.OldPath);
@@ -93,7 +93,7 @@ public sealed class DiffArgsTests
         repo.Commit("Feature change");
         repo.Checkout("main");
 
-        var files = await new WorktreeOps(repo.Runner).ReadBranchDiffAsync(repo.RepoPath, "main", "feature");
+        var files = await new WorktreeOps(repo.Runner).ReadBranchDiffAsync(repo.RepoPath, "main", "feature", cancellationToken: TestContext.Current.CancellationToken);
 
         var file = Assert.Single(files);
         Assert.Equal("file.txt", file.OldPath);

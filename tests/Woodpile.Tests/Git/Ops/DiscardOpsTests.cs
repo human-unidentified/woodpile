@@ -16,9 +16,9 @@ public sealed class DiscardOpsTests
         repo.WriteFile("tracked.txt", "changed");
         repo.WriteFile("new.txt", "untracked");
         repo.WriteFile("folder/inner.txt", "untracked");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        await new DiscardOps(session, new DeletingShell()).DiscardAsync(["tracked.txt"], ["new.txt", "folder/inner.txt"], ["folder/"]);
+        await new DiscardOps(session, new DeletingShell()).DiscardAsync(["tracked.txt"], ["new.txt", "folder/inner.txt"], ["folder/"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("original", File.ReadAllText(Path.Combine(repo.RepoPath, "tracked.txt")));
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, "new.txt")));
@@ -38,10 +38,10 @@ public sealed class DiscardOpsTests
         repo.WriteFile("tracked.txt", "original");
         repo.Commit("initial");
         repo.WriteFile(@"a\b", "new work");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var shell = new DeletingShell();
 
-        await new DiscardOps(session, shell).DiscardAsync([], [@"a\b"], []);
+        await new DiscardOps(session, shell).DiscardAsync([], [@"a\b"], [], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(repo.RepoPath, @"a\b")], shell.Deleted);
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, @"a\b")));
@@ -55,9 +55,9 @@ public sealed class DiscardOpsTests
         repo.WriteFile("tracked.txt", "original");
         repo.Commit("initial");
         repo.WriteFile("new.txt", "untracked");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        await new DiscardOps(session, new DeletingShell()).DiscardAsync([], ["new.txt"], []);
+        await new DiscardOps(session, new DeletingShell()).DiscardAsync([], ["new.txt"], [], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, "new.txt")));
     }
@@ -68,9 +68,9 @@ public sealed class DiscardOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("folder/listed.txt", "untracked");
         repo.WriteFile("folder/later.txt", "untracked");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        await new DiscardOps(session, new DeletingShell()).DiscardAsync([], ["folder/listed.txt"], ["folder/"]);
+        await new DiscardOps(session, new DeletingShell()).DiscardAsync([], ["folder/listed.txt"], ["folder/"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, "folder", "listed.txt")));
         Assert.True(File.Exists(Path.Combine(repo.RepoPath, "folder", "later.txt")));

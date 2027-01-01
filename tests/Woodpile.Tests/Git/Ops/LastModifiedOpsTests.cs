@@ -23,7 +23,7 @@ public sealed class LastModifiedOpsTests
                 }
             },
         };
-        await Assert.ThrowsAsync<InvalidDataException>(() => ops.ReadAsync(".", Oid, string.Empty));
+        await Assert.ThrowsAsync<InvalidDataException>(() => ops.ReadAsync(".", Oid, string.Empty, TestContext.Current.CancellationToken));
         Assert.Equal(2, calls);
     }
 
@@ -61,6 +61,6 @@ public sealed class LastModifiedOpsTests
             RunForTests = async (_, _, stream, token) =>
                 await stream.WriteAsync(Encoding.UTF8.GetBytes($"{Oid}\ta"), token),
         };
-        await Assert.ThrowsAsync<InvalidDataException>(() => ops.ReadAsync(".", Oid, string.Empty));
+        await Assert.ThrowsAsync<InvalidDataException>(() => ops.ReadAsync(".", Oid, string.Empty, TestContext.Current.CancellationToken));
     }
 }

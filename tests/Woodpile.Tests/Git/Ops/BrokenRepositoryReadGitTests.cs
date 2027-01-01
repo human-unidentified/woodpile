@@ -28,7 +28,7 @@ public sealed class BrokenRepositoryReadGitTests
     public async Task SearchInABrokenRepository_ReportsTheStop()
     {
         using var repo = await CreateBrokenAsync();
-        var lines = repo.Repo.Runner.StreamAsync(repo.Repo.RepoPath, ["log", "--format=%H"], '\n');
+        var lines = repo.Repo.Runner.StreamAsync(repo.Repo.RepoPath, ["log", "--format=%H"], '\n', cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(await CommitSearch.ReadAsync(lines, _ => 0, _ => Task.CompletedTask));
     }
@@ -43,7 +43,7 @@ public sealed class BrokenRepositoryReadGitTests
 
         Assert.Equal(
             [("fork", "https://example.invalid/b.git"), ("origin", "https://example.invalid/a.git")],
-            await new RemoteOps(repo.Runner).ListAsync(repo.RepoPath));
+            await new RemoteOps(repo.Runner).ListAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     private static Task ReadAsync(TempRepo repo, RepoSession session, string read) => read switch

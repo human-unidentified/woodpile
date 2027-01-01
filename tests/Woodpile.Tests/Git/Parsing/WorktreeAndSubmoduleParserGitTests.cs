@@ -16,7 +16,7 @@ public sealed class WorktreeAndSubmoduleParserGitTests
         repo.Commit("Base commit");
 
         var parser = new WorktreeParser(repo.Runner);
-        var worktrees = await parser.ReadAsync(repo.RepoPath);
+        var worktrees = await parser.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         var worktree = Assert.Single(worktrees);
         Assert.True(worktree.IsMain);
@@ -48,7 +48,7 @@ public sealed class WorktreeAndSubmoduleParserGitTests
             log,
             version: version is null ? null : GitVersion.Parse(version));
 
-        var worktrees = await new WorktreeParser(runner).ReadAsync(repo.RepoPath);
+        var worktrees = await new WorktreeParser(runner).ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(nulFields, Assert.Single(log.Entries).Arguments.Contains("-z"));
         Assert.Equal(["main", "linked"], worktrees.Select(worktree => worktree.Branch));
@@ -91,7 +91,7 @@ public sealed class WorktreeAndSubmoduleParserGitTests
         var log = new MemoryCommandLog();
         var parser = new SubmoduleParser(new GitRunner(repo.Runner.ExecutablePath, log));
 
-        var submodules = await parser.ReadAsync(repo.RepoPath);
+        var submodules = await parser.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Empty(submodules);
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("submodule"));
@@ -112,7 +112,7 @@ public sealed class WorktreeAndSubmoduleParserGitTests
         File.Delete(Path.Combine(repo.RepoPath, ".gitmodules"));
         var parser = new SubmoduleParser(repo.Runner);
 
-        var submodules = await parser.ReadAsync(repo.RepoPath);
+        var submodules = await parser.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         var submodule = Assert.Single(submodules);
         Assert.Equal("libs/child", submodule.Path);
@@ -138,7 +138,7 @@ public sealed class WorktreeAndSubmoduleParserGitTests
             Assert.False(File.Exists(Path.Combine(clonePath, "libs", "child", ".git")));
             var parser = new SubmoduleParser(repo.Runner);
 
-            var submodules = await parser.ReadAsync(clonePath);
+            var submodules = await parser.ReadAsync(clonePath, TestContext.Current.CancellationToken);
 
             var submodule = Assert.Single(submodules);
             Assert.Equal("libs/child", submodule.Path);

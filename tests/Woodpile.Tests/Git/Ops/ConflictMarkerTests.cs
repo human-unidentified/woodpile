@@ -27,7 +27,7 @@ public sealed class ConflictMarkerTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_directory, "file.txt"), content);
 
-        Assert.Equal(expected, await CreateOps().HasConflictMarkersAsync(_directory, "file.txt"));
+        Assert.Equal(expected, await CreateOps().HasConflictMarkersAsync(_directory, "file.txt", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class ConflictMarkerTests : IDisposable
         var content = Encoding.UTF8.GetBytes(Pair);
         File.WriteAllBytes(Path.Combine(_directory, "binary.bin"), [0, .. content]);
 
-        Assert.False(await CreateOps().HasConflictMarkersAsync(_directory, "binary.bin"));
+        Assert.False(await CreateOps().HasConflictMarkersAsync(_directory, "binary.bin", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -44,13 +44,13 @@ public sealed class ConflictMarkerTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_directory, "large.txt"), Pair + new string('x', 5 * 1024 * 1024));
 
-        Assert.False(await CreateOps().HasConflictMarkersAsync(_directory, "large.txt"));
+        Assert.False(await CreateOps().HasConflictMarkersAsync(_directory, "large.txt", TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task HasConflictMarkersAsync_MissingFile_ReturnsFalse()
     {
-        Assert.False(await CreateOps().HasConflictMarkersAsync(_directory, "missing.txt"));
+        Assert.False(await CreateOps().HasConflictMarkersAsync(_directory, "missing.txt", TestContext.Current.CancellationToken));
     }
 
     private static MergeOps CreateOps() => new(new GitRunner("git-is-not-started-by-this-check"));

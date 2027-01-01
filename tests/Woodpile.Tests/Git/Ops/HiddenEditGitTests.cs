@@ -87,7 +87,7 @@ public sealed class HiddenEditGitTests
         var expected = File.Exists(FullPath(repo, Name)) ? File.ReadAllText(FullPath(repo, Name)) : null;
         repo.WriteFile("keep", "changed\n");
 
-        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath);
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
         if (expected is not null)
@@ -135,14 +135,14 @@ public sealed class HiddenEditGitTests
     {
         using var repo = CreateRepo();
         var ops = new RewriteOps(repo.Runner);
-        var backup = await ops.CreateBackupAsync(repo.RepoPath);
+        var backup = await ops.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         EditMarked(repo);
         if (otherChange)
         {
             repo.WriteFile("keep", "changed\n");
         }
 
-        var scan = await ops.ScanRestoreAsync(repo.RepoPath, backup.RefName, stashLocalChanges);
+        var scan = await ops.ScanRestoreAsync(repo.RepoPath, backup.RefName, stashLocalChanges, TestContext.Current.CancellationToken);
 
         Assert.Contains(Name, scan.Refusal, StringComparison.Ordinal);
         await AssertRefusedAsync(repo, () => ops.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges), Name);
@@ -153,11 +153,11 @@ public sealed class HiddenEditGitTests
     {
         using var repo = CreateRepo();
         var ops = new RewriteOps(repo.Runner);
-        var backup = await ops.CreateBackupAsync(repo.RepoPath);
+        var backup = await ops.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         repo.Run("update-index", "--assume-unchanged", "--", Name);
         repo.WriteFile("keep", "changed\n");
 
-        await ops.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
+        await ops.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
     }
@@ -183,9 +183,9 @@ public sealed class HiddenEditGitTests
             EditMarked(repo);
         }
 
-        var ops = new HardResetOps(await RepoSession.OpenAsync(repo.Runner, repo.RepoPath), new FakeBin());
+        var ops = new HardResetOps(await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken), new FakeBin());
 
-        var scan = await ops.ScanAsync(target);
+        var scan = await ops.ScanAsync(target, TestContext.Current.CancellationToken);
 
         Assert.Contains(marked, scan.Refusal, StringComparison.Ordinal);
         await AssertRefusedAsync(repo, () => ops.ResetAsync(target, scan.Files), marked);
@@ -197,9 +197,9 @@ public sealed class HiddenEditGitTests
         using var repo = CreateRepo();
         repo.Run("update-index", "--assume-unchanged", "--", Name);
         repo.WriteFile("keep", "changed\n");
-        var ops = new HardResetOps(await RepoSession.OpenAsync(repo.Runner, repo.RepoPath), new FakeBin());
+        var ops = new HardResetOps(await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken), new FakeBin());
 
-        await ops.ResetAsync("HEAD", []);
+        await ops.ResetAsync("HEAD", [], TestContext.Current.CancellationToken);
 
         Assert.Equal("1\n", File.ReadAllText(FullPath(repo, "keep")));
     }
@@ -247,7 +247,7 @@ public sealed class HiddenEditGitTests
         EditMarked(repo);
         var ops = new MergeOps(repo.Runner);
 
-        await (skip ? ops.SkipAsync(repo.RepoPath, state) : ops.AbortAsync(repo.RepoPath, state));
+        await (skip ? ops.SkipAsync(repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken) : ops.AbortAsync(repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("mine\n", File.ReadAllText(FullPath(repo, Name)));
     }
@@ -261,7 +261,7 @@ public sealed class HiddenEditGitTests
         var state = await StopOnConflictAsync(repo, operation, "first");
         repo.Run("update-index", "--assume-unchanged", "--", Name);
 
-        await new MergeOps(repo.Runner).AbortAsync(repo.RepoPath, state);
+        await new MergeOps(repo.Runner).AbortAsync(repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, ".git", "MERGE_HEAD")));
         Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, ".git", "rebase-merge")));
@@ -286,7 +286,7 @@ public sealed class HiddenEditGitTests
         repo.Run("update-index", "--assume-unchanged", "--", "link");
         repo.WriteFile(Name, "changed\n");
 
-        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath);
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
     }

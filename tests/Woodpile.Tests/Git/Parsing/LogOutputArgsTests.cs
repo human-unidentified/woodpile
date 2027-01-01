@@ -49,7 +49,7 @@ public sealed class LogOutputArgsTests
         var (sha, _) = await PrepareSignedRepoAsync(repo);
         var parser = new LogParser(repo.Runner);
         var commits = new List<Commit>();
-        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches))
+        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches, TestContext.Current.CancellationToken))
         {
             commits.Add(commit);
         }
@@ -67,11 +67,11 @@ public sealed class LogOutputArgsTests
         var (sha, message) = await PrepareSignedRepoAsync(repo);
         var parser = new LogParser(repo.Runner);
 
-        var body = await parser.ReadBodyAsync(repo.RepoPath, sha);
+        var body = await parser.ReadBodyAsync(repo.RepoPath, sha, TestContext.Current.CancellationToken);
         Assert.Equal(message, body.Replace("\r\n", "\n"));
 
         var fileCommits = new List<Commit>();
-        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, CyrillicPath))
+        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, CyrillicPath, TestContext.Current.CancellationToken))
         {
             fileCommits.Add(entry.Commit);
         }
@@ -88,12 +88,12 @@ public sealed class LogOutputArgsTests
         var (sha, _) = await PrepareSignedRepoAsync(repo);
         var index = new PathIndex();
 
-        await new PathIndexBuilder(repo.Runner, ProcessPriorityClass.Normal).BuildAsync(repo.RepoPath, index, cachePath: null);
+        await new PathIndexBuilder(repo.Runner, ProcessPriorityClass.Normal).BuildAsync(repo.RepoPath, index, cachePath: null, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(index.IsComplete);
         Assert.Equal(1, index.CommitCount);
         Assert.True(index.ContainsCommit(sha));
-        Assert.Equal([sha], index.Search("файл"));
+        Assert.Equal([sha], index.Search("файл", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -103,12 +103,12 @@ public sealed class LogOutputArgsTests
         var (sha, _) = await PrepareSignedRepoAsync(repo);
         var parser = new DiffParser(repo.Runner);
 
-        var changes = await parser.ReadCommitFileChangesAsync(repo.RepoPath, sha);
+        var changes = await parser.ReadCommitFileChangesAsync(repo.RepoPath, sha, TestContext.Current.CancellationToken);
         var change = Assert.Single(changes);
         Assert.Equal(CyrillicPath, change.Path);
         Assert.Equal(FileChangeStatus.Added, change.Status);
 
-        var files = await parser.ReadCommitDiffAsync(repo.RepoPath, sha);
+        var files = await parser.ReadCommitDiffAsync(repo.RepoPath, sha, cancellationToken: TestContext.Current.CancellationToken);
         var file = Assert.Single(files);
         Assert.Equal(CyrillicPath, file.NewPath);
         Assert.NotEmpty(file.Hunks);
@@ -123,11 +123,11 @@ public sealed class LogOutputArgsTests
         var lastMessage = await repo.ReadHeadMessageAsync();
         Assert.Equal(message, lastMessage.Replace("\r\n", "\n"));
 
-        var backup = await new RewriteOps(repo.Runner).CreateBackupAsync(repo.RepoPath);
+        var backup = await new RewriteOps(repo.Runner).CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(sha, backup.Sha);
         Assert.Equal(Subject, backup.Subject);
 
-        var activity = await new WorktreeOps(repo.Runner).GetInitialActivityAsync(repo.RepoPath, []);
+        var activity = await new WorktreeOps(repo.Runner).GetInitialActivityAsync(repo.RepoPath, [], TestContext.Current.CancellationToken);
         Assert.NotNull(activity);
     }
 }

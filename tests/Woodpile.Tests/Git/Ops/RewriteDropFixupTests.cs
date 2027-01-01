@@ -23,7 +23,7 @@ public sealed class RewriteDropFixupTests
         repo.WriteFile("file.txt", "user edit\n");
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.HasConflicts);
         Assert.NotNull(result.AutostashConflictMessage);
@@ -48,7 +48,7 @@ public sealed class RewriteDropFixupTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate(), cancellationToken: cancellation.Token));
 
-        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(target, Head(repo));
     }
 
@@ -65,7 +65,7 @@ public sealed class RewriteDropFixupTests
         var target = Head(repo);
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.FixupAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+        var result = await operations.FixupAsync(repo.RepoPath, target, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.HasConflicts);
         Assert.Equal(["First", "Second"], Subjects(repo));
@@ -86,7 +86,7 @@ public sealed class RewriteDropFixupTests
         var target = repo.Run("rev-parse", "HEAD~1").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.HasConflicts);
         Assert.Equal(["First", "Third"], Subjects(repo));
@@ -108,15 +108,15 @@ public sealed class RewriteDropFixupTests
         var originalHead = Head(repo);
         var operations = new RewriteOps(repo.Runner);
 
-        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.HasConflicts);
-        Assert.Equal(RepoState.Rebasing, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
-        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(RepoState.Rebasing, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(result.Backup.RefName, backup.RefName);
         Assert.Equal(originalHead, backup.Sha);
 
-        await new MergeOps(repo.Runner).AbortAsync(repo.RepoPath, RepoState.Rebasing);
+        await new MergeOps(repo.Runner).AbortAsync(repo.RepoPath, RepoState.Rebasing, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(originalHead, Head(repo));
     }
 
@@ -129,9 +129,9 @@ public sealed class RewriteDropFixupTests
         var operations = new RewriteOps(repo.Runner);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            operations.FixupAsync(repo.RepoPath, root, AppExecutableLocator.Locate()));
+            operations.FixupAsync(repo.RepoPath, root, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(["First", "Second", "Third", "Fourth"], Subjects(repo));
     }
 }
