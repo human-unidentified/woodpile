@@ -5,6 +5,19 @@ namespace Woodpile.App.Views;
 
 internal static class WindowPlacement
 {
+    public static bool CanReportScreenPosition(Type platformImplType)
+        => platformImplType.Assembly != typeof(AvaloniaWaylandPlatformExtensions).Assembly;
+
+    public static bool CanReportScreenPosition(Window window)
+        => window.PlatformImpl is not { } platformImpl
+            || CanReportScreenPosition(platformImpl.GetType());
+
+    public static PixelPoint? PositionToSave(
+        bool canReportPosition,
+        PixelPoint observedPosition,
+        PixelPoint? savedPosition)
+        => canReportPosition ? observedPosition : savedPosition;
+
     // A large font needs a taller window, but never one that is taller than the screen.
     public static double MinHeight(Window window, double defaultHeight, double fontScale)
     {
