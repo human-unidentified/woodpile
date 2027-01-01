@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- A double click on a commit in History, `Enter`, or `Open in new window` in its menu shows the commit in its own window with the message, the files and the diff.
+
 ### Changed
 - On Linux Wayland sessions Woodpile uses native Wayland and falls back to X11 when Wayland cannot start.
 - Windows that you can resize, such as Compare branches and Settings, open with the size that you gave them last time.

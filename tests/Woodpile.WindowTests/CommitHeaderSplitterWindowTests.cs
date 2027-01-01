@@ -110,13 +110,6 @@ public sealed class CommitHeaderSplitterWindowTests(HeadlessApp app)
             Assert.True(view.Height < saved + 70, $"{view.Height}");
             Assert.Equal(saved + 70, SavedHeight());
 
-            driver.Press(PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => driver.ViewModel.Layout == LayoutMode.Off);
-            view.Layout();
-            WindowDriver.Click(driver.Find<ListBox>("HistoryList").ContainerFromIndex(0)!, times: 2);
-            await driver.WaitForAsync(() => view.Details.IsVisible);
-            view.Layout();
-            Assert.Equal(saved + 70, view.Height);
             view.DoubleClick();
             Assert.Equal(0, SavedHeight());
         });

@@ -655,6 +655,12 @@ public sealed partial class MainWindow
         var flyout = new MenuFlyout();
         var menu = new MenuBuilder(flyout, RunUiAsync);
 
+        menu.Item("Open in new window", () =>
+        {
+            CommitWindows(viewModel).Open(tab, commit);
+            return Task.CompletedTask;
+        }, isDefault: true);
+        menu.Separator();
         menu.Item("Copy SHA", () => CopyTextAsync(commit.Sha));
         menu.Item("Browse files at this commit", () => BrowserFlow.OpenAtCommitAsync(tab, commit.Sha));
         menu.Item("Create branch...",

@@ -6,6 +6,12 @@ Run `Woodpile.exe <folder>` to open a repository in a tab. Run `Woodpile.exe .` 
 
 One settings folder has one Woodpile window. Start Woodpile again and the open window comes to the front; a folder on the command line opens there as a tab, and the new process ends. Two windows never write the same `settings.json`, so open tabs and options cannot overwrite each other. A portable copy has its own settings folder (its `data` folder), so it runs beside the installed copy. Helper starts are not affected: `status` and the editor starts for a history edit work while the window is open.
 
+## Commit window
+
+A double click on a commit in History opens the commit in its own window. `Enter` and `Open in new window` in the commit menu do the same. The window shows the message, the files and the diff. It only reads, and `Ctrl+W` closes it.
+
+The Off layout shows History only. To compare two commits, use the Bottom or the Right layout.
+
 ## Where data is stored
 
 | | Windows | Linux | macOS |

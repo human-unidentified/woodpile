@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -332,18 +333,19 @@ public sealed partial class MainWindow
 
     private void OnHistoryListDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_currentLayout == LayoutMode.Off
-            && DataContext is MainWindowViewModel viewModel
-            && viewModel.ActiveTab?.CommitDetails.SelectedCommit is not null)
+        if (e.KeyModifiers == KeyModifiers.None
+            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is HistoryRow row
+            && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
-            _offDetailsOpen = true;
-            ApplyLayout(_currentLayout);
+            e.Handled = true;
+            CommitWindows(viewModel).Open(tab, row);
         }
     }
 
     private async void OnHistoryKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!IsContextMenuKey(e)
+        var opensWindow = e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && HistoryList.Selection.Count == 1;
+        if (!(opensWindow || IsContextMenuKey(e))
             || DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab)
         {
@@ -364,6 +366,12 @@ public sealed partial class MainWindow
         }
 
         e.Handled = true;
+        if (opensWindow)
+        {
+            CommitWindows(viewModel).Open(tab, commit);
+            return;
+        }
+
         await RunUiAsync(
             () => ShowHistoryContextMenuAsync(focused ?? HistoryList, commit, viewModel, tab, showAtPointer: false),
             "Commit actions");
