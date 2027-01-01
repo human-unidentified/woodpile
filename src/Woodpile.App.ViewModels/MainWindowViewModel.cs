@@ -317,6 +317,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public BrowserWindowState BrowserWindow { get; private set; } = BrowserWindowState.Default;
 
+    public CommitWindowState CommitWindow { get; private set; } = CommitWindowState.Default;
+
     public bool FetchFromAllRemotes
     {
         get => SettingsModel.Fetch.FromAllRemotes;
@@ -1089,6 +1091,14 @@ public partial class MainWindowViewModel : ViewModelBase
                 browserWindow.Height is > 150 and < 100000 ? browserWindow.Height : null,
                 browserWindow.Maximized,
                 BrowserTreeWidth);
+            var commitWindow = settings.CommitWindow ?? new();
+            CommitWindow = new CommitWindowState(
+                commitWindow.X,
+                commitWindow.Y,
+                commitWindow.Width is > 200 and < 100000 ? commitWindow.Width : null,
+                commitWindow.Height is > 150 and < 100000 ? commitWindow.Height : null,
+                commitWindow.Maximized,
+                settings.Ui.CommitWindowFilesWidth);
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
                 : Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
@@ -1134,6 +1144,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ui.ImageDiffMode = NormalizeImageDiffMode(ui.ImageDiffMode);
         SyntaxPreferences.From(ui).WriteTo(ui);
         ui.BrowserTreeWidth = ui.BrowserTreeWidth is > 0 and < 100000 ? ui.BrowserTreeWidth : 0;
+        ui.CommitWindowFilesWidth = ui.CommitWindowFilesWidth is > 0 and < 100000 ? ui.CommitWindowFilesWidth : 0;
 
         var layout = settings.Layout;
         layout.Mode = LayoutModeText.ToSetting(LayoutModeText.Parse(layout.Mode));
@@ -1632,6 +1643,16 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         BrowserWindow = state;
         BrowserTreeWidth = state.TreeWidth;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SaveCommitWindow(CommitWindowState state)
+    {
+        CommitWindow = state;
+        SettingsModel.Ui.CommitWindowFilesWidth = state.FilesWidth;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -2337,6 +2358,12 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.BrowserWindow.Width = BrowserWindow.Width;
             settings.BrowserWindow.Height = BrowserWindow.Height;
             settings.BrowserWindow.Maximized = BrowserWindow.Maximized;
+            settings.CommitWindow ??= new();
+            settings.CommitWindow.X = CommitWindow.X;
+            settings.CommitWindow.Y = CommitWindow.Y;
+            settings.CommitWindow.Width = CommitWindow.Width;
+            settings.CommitWindow.Height = CommitWindow.Height;
+            settings.CommitWindow.Maximized = CommitWindow.Maximized;
             settings.Sidebar ??= new();
             settings.Sidebar.Mode = SidebarModeText.ToSetting(SidebarMode);
             settings.Sidebar.Width = SidebarWidth;
