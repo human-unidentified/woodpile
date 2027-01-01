@@ -23,7 +23,8 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
         var dialog = await OpenSettingsAsync(driver);
         try
         {
-            var checkbox = dialog.GetVisualDescendants().OfType<CheckBox>().Single();
+            var checkbox = dialog.GetVisualDescendants().OfType<CheckBox>()
+                .Single(box => Equals(ToolTip.GetTip(box), "Background fetch of all remotes. 0 turns it off."));
             Assert.Equal("Background fetch of all remotes. 0 turns it off.", ToolTip.GetTip(checkbox));
             Assert.True(checkbox.IsChecked);
             await FocusFromKeyboardAsync(driver, checkbox);

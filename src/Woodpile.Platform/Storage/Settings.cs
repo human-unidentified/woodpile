@@ -59,6 +59,14 @@ public sealed class Settings
         public const int DefaultAutoFetchMinutes = 10;
 
         public int AutoFetchMinutes { get; set; } = DefaultAutoFetchMinutes;
+
+        public const bool DefaultConfirmClose = true;
+
+        public bool ConfirmClose { get; set; } = DefaultConfirmClose;
+
+        public const bool DefaultConfirmCloseTab = true;
+
+        public bool ConfirmCloseTab { get; set; } = DefaultConfirmCloseTab;
     }
 
     public sealed class RepositorySettings

@@ -4,11 +4,19 @@ namespace Woodpile.App.ViewModels.Flows;
 
 public sealed class CloseConfirmationFlow(IDialogs dialogs)
 {
-    public Task<bool> WindowAsync() => dialogs.ConfirmAsync(new ConfirmRequest(
-        "Close Woodpile", "Close Woodpile and its open windows?", null, "Close", Dangerous: true));
+    public Task<ConfirmOptionResult> WindowAsync() => dialogs.ConfirmOptionAsync(new ConfirmOptionRequest(
+        "Close Woodpile", "Close Woodpile and its open windows?", null, "Close", Dangerous: true,
+        Option: new ConfirmOption(
+            "Do not ask again",
+            "Close without this question. You can turn it on again in Settings, General.",
+            IsChecked: false)));
 
-    public Task<bool> TabAsync(string title) => dialogs.ConfirmAsync(new ConfirmRequest(
-        "Close tab", "Close this repository tab?", title, "Close tab", Dangerous: true));
+    public Task<ConfirmOptionResult> TabAsync(string title) => dialogs.ConfirmOptionAsync(new ConfirmOptionRequest(
+        "Close tab", "Close this repository tab?", title, "Close tab", Dangerous: true,
+        Option: new ConfirmOption(
+            "Do not ask again",
+            "Close without this question. You can turn it on again in Settings, General.",
+            IsChecked: false)));
 
     public Task<bool> BrowseAsync() => dialogs.ConfirmAsync(new ConfirmRequest(
         "Close Browse files", "Close this Browse files window?", null, "Close", Dangerous: true));

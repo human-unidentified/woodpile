@@ -122,6 +122,38 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
     }
 
     [Fact]
+    public void ConfirmClose_OldSettingsFile_IsOn()
+    {
+        var settings = CreateStore(CopyGolden("v0.1.3")).Load();
+
+        Assert.True(settings.General.ConfirmClose);
+    }
+
+    [Fact]
+    public void ConfirmCloseTab_OldSettingsFile_IsOn()
+    {
+        var settings = CreateStore(CopyGolden("v0.1.3")).Load();
+
+        Assert.True(settings.General.ConfirmCloseTab);
+    }
+
+    [Fact]
+    public void ConfirmCloseQuestions_RoundTripThroughJson()
+    {
+        var path = Path.Combine(_tempDirectory, "settings.json");
+        var store = CreateStore(path);
+        var settings = store.Load();
+        settings.General.ConfirmClose = false;
+        settings.General.ConfirmCloseTab = false;
+
+        store.Save(settings);
+        var reloaded = CreateStore(path).Load();
+
+        Assert.False(reloaded.General.ConfirmClose);
+        Assert.False(reloaded.General.ConfirmCloseTab);
+    }
+
+    [Fact]
     public void DiffCompactLineHeight_OldSettingsFile_LoadsOffAndAcceptsTheNewKeyOnSave()
     {
         var path = CopyGolden("v0.1.3");

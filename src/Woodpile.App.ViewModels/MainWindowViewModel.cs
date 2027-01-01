@@ -47,6 +47,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly AskPass? _askPass;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
+    private bool _closeQuestionTurnedOff;
+    private bool _closeTabQuestionTurnedOff;
     // True from the start: the window can close, and save, before the first tab opens.
     private bool _isRestoringTabs = true;
     private readonly SettingsSaveGate _saveGate = new();
@@ -563,6 +565,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int AutoFetchMinutes { get; set; } = Settings.GeneralSettings.DefaultAutoFetchMinutes;
 
+    public bool ConfirmClose { get; private set; } = Settings.GeneralSettings.DefaultConfirmClose;
+
+    public bool ConfirmCloseTab { get; private set; } = Settings.GeneralSettings.DefaultConfirmCloseTab;
+
     public string Theme
     {
         get => SettingsModel.Ui.Theme;
@@ -1053,6 +1059,8 @@ public partial class MainWindowViewModel : ViewModelBase
             EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : settings.General.EditorCommand.Trim();
             TerminalCommand = settings.General.TerminalCommand.Trim();
             AutoFetchMinutes = Math.Clamp(settings.General.AutoFetchMinutes, 0, 1440);
+            ConfirmClose = settings.General.ConfirmClose;
+            ConfirmCloseTab = settings.General.ConfirmCloseTab;
             SidebarMode = SidebarModeText.Parse(settings.Sidebar.Mode);
             SidebarWorkingCopyExpanded = settings.Sidebar.Sections.WorkingCopy;
             SidebarBranchesExpanded = settings.Sidebar.Sections.Branches;
@@ -1291,8 +1299,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public SettingsPreviewSession<SettingsDialogResult> BeginSettingsPreview(
         string? repoPath,
-        Action<SettingsDialogResult> applyToUi) =>
-        new(
+        Action<SettingsDialogResult> applyToUi)
+    {
+        _closeQuestionTurnedOff = false;
+        _closeTabQuestionTurnedOff = false;
+        return new(
             CreateSettingsDialogResult(repoPath),
             result =>
             {
@@ -1301,6 +1312,7 @@ public partial class MainWindowViewModel : ViewModelBase
             },
             _saveGate,
             SaveSettings);
+    }
 
     public SettingsDialogResult CreateSettingsDialogResult(string? repoPath)
     {
@@ -1330,6 +1342,8 @@ public partial class MainWindowViewModel : ViewModelBase
             BranchesAsTree = BranchesAsTree,
             FilesAsTree = FilesAsTree,
             HighlightRows = HighlightRows,
+            ConfirmClose = ConfirmClose,
+            ConfirmCloseTab = ConfirmCloseTab,
             Syntax = Syntax,
         };
     }
@@ -1360,6 +1374,8 @@ public partial class MainWindowViewModel : ViewModelBase
         BranchesAsTree = result.BranchesAsTree;
         FilesAsTree = result.FilesAsTree;
         HighlightRows = result.HighlightRows;
+        ConfirmClose = result.ConfirmClose && !_closeQuestionTurnedOff;
+        ConfirmCloseTab = result.ConfirmCloseTab && !_closeTabQuestionTurnedOff;
         UseSyntax(result.Syntax);
         CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(result.CommitGuideColumn);
         DiffTool = result.DiffTool;
@@ -1517,6 +1533,20 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     public void PersistPreferences() => SaveSettings();
+
+    internal void TurnOffCloseQuestion()
+    {
+        _closeQuestionTurnedOff = true;
+        ConfirmClose = false;
+        SaveSettings();
+    }
+
+    internal void TurnOffCloseTabQuestion()
+    {
+        _closeTabQuestionTurnedOff = true;
+        ConfirmCloseTab = false;
+        SaveSettings();
+    }
 
     public void SetStartupGitPath(string gitPath)
     {
@@ -2290,6 +2320,8 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.General.EditorCommand = EditorCommand;
             settings.General.TerminalCommand = TerminalCommand;
             settings.General.AutoFetchMinutes = AutoFetchMinutes;
+            settings.General.ConfirmClose = ConfirmClose;
+            settings.General.ConfirmCloseTab = ConfirmCloseTab;
             settings.Window ??= new();
             settings.Window.X = WindowX;
             settings.Window.Y = WindowY;

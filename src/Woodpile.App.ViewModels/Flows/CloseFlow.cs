@@ -72,9 +72,18 @@ public sealed class CloseFlow(MainWindowViewModel main, OperationRunner operatio
                     return Result.Cancelled;
                 }
 
-                if (!emergency && !await _confirmation.WindowAsync())
+                if (!emergency && main.ConfirmClose)
                 {
-                    return Result.Cancelled;
+                    var answer = await _confirmation.WindowAsync();
+                    if (!answer.Confirmed)
+                    {
+                        return Result.Cancelled;
+                    }
+
+                    if (answer.OptionChecked)
+                    {
+                        main.TurnOffCloseQuestion();
+                    }
                 }
 
                 return Result.Ready;
@@ -126,9 +135,23 @@ public sealed class CloseFlow(MainWindowViewModel main, OperationRunner operatio
             var idle = await tab.WaitForQuietCommandAsync();
             if (idle)
             {
-                if (await HasNewQuietFailureAsync(failuresAtStart) || !await _confirmation.TabAsync(tab.Title))
+                if (await HasNewQuietFailureAsync(failuresAtStart))
                 {
                     return;
+                }
+
+                if (main.ConfirmCloseTab)
+                {
+                    var answer = await _confirmation.TabAsync(tab.Title);
+                    if (!answer.Confirmed)
+                    {
+                        return;
+                    }
+
+                    if (answer.OptionChecked)
+                    {
+                        main.TurnOffCloseTabQuestion();
+                    }
                 }
 
                 idle = await tab.WaitForQuietCommandAsync();
