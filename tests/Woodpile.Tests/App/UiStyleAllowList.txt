@@ -56,7 +56,7 @@ src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="6,0,0,0" | old numbe
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="0,1,0,0" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}" Margin="0,2"> | old number, replace with a token in a later task
+src/Woodpile.App/Views/OperationBannerView.axaml | spacing | <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}" Margin="0,2"> | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | shape | BorderThickness="1" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | shape | CornerRadius="6" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="8,0"> | old number, replace with a token in a later task

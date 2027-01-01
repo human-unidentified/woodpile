@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
@@ -48,104 +47,6 @@ public sealed partial class MainWindow
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
             await RunDialogCommandAsync(() => viewModel.Push.RunForCurrentBranchAsync(tab), "Push");
-        }
-    }
-
-    private async void OnOperationAbortClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-            {
-                await viewModel.Conflicts.AbortAsync(tab);
-            }
-        }, "Abort operation");
-    }
-
-    private async void OnOperationSkipClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-            {
-                await viewModel.Conflicts.SkipAsync(tab);
-            }
-        }, "Skip operation");
-    }
-
-    private async void OnOperationContinueClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-            {
-                await viewModel.Conflicts.ContinueAsync(tab);
-            }
-        }, "Continue operation");
-    }
-
-    private async void OnConflictOursClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is Control { DataContext: ConflictFileItem item }
-                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
-            {
-                await viewModel.Conflicts.UseOursAsync(tab, item);
-            }
-        }, "Resolve conflict");
-    }
-
-    private async void OnConflictTheirsClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is Control { DataContext: ConflictFileItem item }
-                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
-            {
-                await viewModel.Conflicts.UseTheirsAsync(tab, item);
-            }
-        }, "Resolve conflict");
-    }
-
-    private async void OnConflictUndoClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is Control { DataContext: ConflictFileItem item }
-                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
-            {
-                await viewModel.Conflicts.UndoResolvedAsync(tab, item);
-            }
-        }, "Undo resolve");
-    }
-
-    private async void OnConflictResolveClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is Control { DataContext: ConflictFileItem item }
-                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
-            {
-                await viewModel.Conflicts.MarkResolvedAsync(tab, item);
-            }
-        }, "Resolve conflict");
-    }
-
-    private void OnConflictOpenEditorClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: ConflictFileItem item }
-            && DataContext is MainWindowViewModel viewModel
-            && viewModel.ActiveTab is { } tab)
-        {
-            try
-            {
-                _platformShell.OpenInEditor(viewModel.EditorCommand, Path.Combine(tab.RepoPath, item.Path));
-            }
-            catch (Exception exception)
-            {
-                viewModel.StatusMessage = ViewErrors.Failed("Could not open the editor. Check the editor command in Settings.", exception);
-            }
         }
     }
 
