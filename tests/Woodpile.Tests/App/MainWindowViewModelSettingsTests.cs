@@ -244,6 +244,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
             // Not written while the tabs of the last session still open.
             ActiveRepository = loaded.ActiveRepository,
             Fetch = loaded.Fetch,
+            Pull = loaded.Pull,
             Push = new() { Force = loaded.Push.Force },
         });
     }
