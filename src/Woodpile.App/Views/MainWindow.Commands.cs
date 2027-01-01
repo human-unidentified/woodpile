@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         }, "Fetch");
     }
 
-    private async void OnPullClick(object? sender, RoutedEventArgs e)
+    internal async void OnPullClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnUpdateAllClick(object? sender, RoutedEventArgs e)
+    internal async void OnUpdateAllClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnFetchAllClick(object? sender, RoutedEventArgs e)
+    internal async void OnFetchAllClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
@@ -149,7 +149,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnRemoteClick(object? sender, RoutedEventArgs e)
+    internal async void OnRemoteClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -207,7 +207,7 @@ public sealed partial class MainWindow
 
     private void OnChangeToggleStageClick(object? sender, RoutedEventArgs e) => ChangesOverlay.OnChangeToggleStageClick(sender, e);
 
-    private async void OnDiscardToolbarClick(object? sender, RoutedEventArgs e)
+    internal async void OnDiscardToolbarClick(object? sender, RoutedEventArgs e)
     {
         await RunDialogCommandAsync(async () =>
         {
