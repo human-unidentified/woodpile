@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Woodpile.App;
 using Woodpile.App.Controls;
@@ -141,6 +142,24 @@ public sealed class OverflowToolbarWindowTests(HeadlessApp app)
             Assert.True(large.Length < medium.Length);
             Assert.Equal(medium, CheckAtSize(16));
             Assert.Equal(labels.Append("More"), CheckAtSize(12));
+        });
+    }
+
+    [Fact]
+    public async Task PullMenuAndBrowse_ShowTheGesturesOfTheMainMenu()
+    {
+        await app.RunAsync(driver =>
+        {
+            var menuItems = driver.Find<Menu>("MainMenu").GetLogicalDescendants().OfType<MenuItem>().ToArray();
+            KeyGesture GestureOf(string header) =>
+                Assert.IsType<KeyGesture>(menuItems.Single(item => item.Header as string == header).InputGesture);
+            var flyout = Assert.IsType<MenuFlyout>(driver.Find<Button>("PullMenuButton").Flyout);
+            var flyoutItems = flyout.Items.OfType<MenuItem>().ToArray();
+
+            Assert.Equal(GestureOf("_Pull…"), flyoutItems[0].InputGesture);
+            Assert.Equal(GestureOf("Update _all branches"), flyoutItems[1].InputGesture);
+            Assert.Equal(GestureOf("_Browse files"), driver.Find<ToolbarButton>("BrowseButton").OverflowGesture);
+            return Task.CompletedTask;
         });
     }
 
