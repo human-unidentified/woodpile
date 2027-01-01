@@ -96,7 +96,8 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
         var reader = new SubmoduleFolderReader(_repo.Runner);
 
         _repo.Run("config", "core.ignorecase", "false");
-        Assert.Empty(await reader.ReadLostAsync(_repo.RepoPath, "side", CancellationToken.None));
+        var lost = await reader.ReadLostAsync(_repo.RepoPath, "side", CancellationToken.None);
+        Assert.Equal(OperatingSystem.IsWindows() ? [SubmodulePath] : [], lost);
 
         _repo.Run("config", "core.ignorecase", "true");
         await AssertRefusedAsync(() => RunAsync("checkout"));

@@ -11,6 +11,7 @@
 
 ### Fixed
 - On Windows, discard no longer deletes a neighbor file when a new file has a dot or a space at the end of its name, for example `a.txt.` next to `a.txt`. It refuses and changes nothing.
+- On Windows, git operations no longer delete local work in a submodule folder when `core.ignorecase` is `false` and the incoming file differs only in letter case.
 
 ## [0.7.0] - 2026-12-31
 
