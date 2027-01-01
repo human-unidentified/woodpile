@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Woodpile.App.Views;
+using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
 namespace Woodpile.WindowTests;
@@ -101,6 +102,63 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
             }
         }
     });
+
+    [Fact]
+    public async Task CheckBoxLabel_Click_TogglesTheCheckBoxOnEveryPage()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "new");
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 0);
+            var dialog = await OpenSettingsAsync(driver);
+            try
+            {
+                var pages = dialog.GetVisualDescendants().OfType<ListBox>().First();
+                var count = 0;
+                for (var page = 0; page < pages.ItemCount; page++)
+                {
+                    pages.SelectedIndex = page;
+                    dialog.UpdateLayout();
+                    foreach (var box in dialog.GetVisualDescendants().OfType<CheckBox>().ToList())
+                    {
+                        var row = box.FindAncestorOfType<FormRow>()!;
+                        foreach (var text in LabelTexts(row))
+                        {
+                            var before = box.IsChecked;
+                            text.BringIntoView();
+                            dialog.UpdateLayout();
+                            var label = (Control)text.Parent!;
+                            WindowDriver.ClickAt(label, () => WindowDriver.CenterOf(text));
+                            Assert.True(box.IsChecked != before, $"A click on '{text.Text}' did not toggle the check box.");
+                            Assert.True(box.IsFocused);
+
+                            WindowDriver.Press(dialog, PhysicalKey.Space);
+                            await driver.WaitForAsync(() => box.IsChecked == before);
+
+                            // Two fast clicks toggle twice, as on the box itself.
+                            WindowDriver.ClickAt(label, () => WindowDriver.CenterOf(text), times: 2);
+                            Assert.Equal(before, box.IsChecked);
+                        }
+
+                        count++;
+                    }
+                }
+
+                Assert.Equal(11, count);
+            }
+            finally
+            {
+                dialog.Close();
+            }
+        });
+    }
+
+    private static List<TextBlock> LabelTexts(FormRow row)
+    {
+        var grid = (Grid)row.Child!;
+        return grid.Children[0].GetVisualDescendants().OfType<TextBlock>().ToList();
+    }
 
     [Fact]
     public async Task CheckBoxFocusFrame_ScrolledOutOfViewport_IsClippedByTheViewport() => await app.RunAsync(async driver =>
