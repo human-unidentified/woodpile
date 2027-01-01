@@ -19,7 +19,7 @@
 | `Delete` | Discard or delete the selected change |
 | `Ctrl+A` / `Ctrl+C` | In file lists: select all files / copy their paths. In the diff: select all / copy the selection |
 | `Up` / `Down` | Move through the sidebar, or select lines in a Changes diff (`Shift` extends the selection) |
-| `Enter` | Open commit details in the Off layout, activate a sidebar item, or stage the selected lines in Changes |
+| `Enter` | Open the commit in a new window, activate a sidebar item, or stage the selected lines in Changes |
 | `F2` / `Delete` | Rename a local branch / delete a branch or tag in the sidebar |
 | `Left` / `Right` / `Enter` | Close or open a folder in the sidebar, Changes or commit files |
 | `Shift+F10` or `Menu` | Open the context menu (sidebar and history) |

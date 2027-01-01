@@ -78,7 +78,7 @@ For colors, sizes, roles and dialog rules, see [ui-guidelines.md](ui-guidelines.
 Use `tools/ui-shot.ps1` and look at every image yourself. Green CI does not find these problems.
 
 1. Sizes: normal window, smallest window, smallest panel, font size 16.
-2. Layouts: Bottom, Right and Off, if the change touches the commit details. Also the narrow and the closed sidebar.
+2. Layouts: Bottom and Right, and the commit window, if the change touches the commit details. Also the narrow and the closed sidebar.
 3. Data: short and long text, empty, one item, thousands of items, no parent, many parents.
 4. States: loading, error, an operation with conflicts, a detached HEAD.
 5. Change the selection quickly with the mouse and the keyboard. Nothing moves, blinks or jumps back.

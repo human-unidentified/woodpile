@@ -54,7 +54,7 @@ internal static class ShortcutCatalog
 
         new(History, "Ctrl+F", "Find in the focused diff, blame file or history", Surface.Menu, "_Find…", ShortcutCommand.Find),
         new(History, "Ctrl+Shift+A", "Blame the selected file", Surface.ContextMenu, null, ShortcutCommand.Blame),
-        new(History, "Enter", "Open commit details in Off layout; activate a sidebar item", Surface.Local),
+        new(History, "Enter", "Open the commit in a new window; activate a sidebar item", Surface.Local),
         new(History, "Space", "Select the focused history commit", Surface.Local),
         new(History, "Up / Down", "Move through sidebar lists", Surface.Local),
         new(History, "Left / Right / Enter", "Close or open a folder in the sidebar, Changes or commit files", Surface.Local),

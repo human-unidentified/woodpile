@@ -87,35 +87,20 @@ public sealed class ShortcutFocusWindowTests(HeadlessApp app)
     }
 
     [Fact]
-    public async Task TextFieldKeys_DoNotToggleOffLayoutDetails_AndSearchEscapeStillClears()
+    public async Task SearchKeys_OpenNoCommitWindow_AndEscapeClears()
     {
         using var repo = HistoryRepo.Create(1);
         await app.RunAsync(async driver =>
         {
             await driver.OpenAsync(repo, commits: 1);
-            driver.Press(PhysicalKey.Digit3, WindowDriver.PlatformModifier);
             var search = driver.Find<TextBox>("SearchBox");
             search.Focus();
             await driver.WaitForAsync(() => search.IsFocused);
-            var details = driver.Find<Border>("DetailsBorder");
-            Assert.False(details.IsVisible);
             driver.Press(PhysicalKey.Enter);
-            Assert.False(details.IsVisible);
+            Assert.Empty(CommitWindowTests.Windows());
             search.Text = "not found";
             driver.Press(PhysicalKey.Escape);
             Assert.Equal(string.Empty, search.Text);
-            Assert.False(details.IsVisible);
-
-            var history = new HistoryView(driver);
-            await driver.WaitForAsync(() => history.Rows.Count > 0);
-            WindowDriver.Click(history.Rows[0], times: 2);
-            await driver.WaitForAsync(() => details.IsVisible);
-            var input = new TextBox();
-            driver.Find<Grid>("WorkspaceGrid").Children.Add(input);
-            input.Focus();
-            await driver.WaitForAsync(() => input.IsFocused);
-            driver.Press(PhysicalKey.Escape);
-            Assert.True(details.IsVisible);
         });
     }
 
