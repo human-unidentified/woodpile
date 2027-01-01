@@ -73,9 +73,20 @@ internal sealed class Program
         => BuildAvaloniaApp(() => new App());
 
     private static AppBuilder BuildAvaloniaApp(Func<App> createApp)
-        => AppBuilder.Configure(createApp)
-            .UsePlatformDetect()
-            .LogToTrace();
+    {
+        var builder = AppBuilder.Configure(createApp)
+            .UsePlatformDetect();
+        var useWayland = WaylandSession.UseWayland(
+            OperatingSystem.IsLinux(),
+            Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"),
+            Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"));
+        if (useWayland)
+        {
+            builder = builder.UseWaylandWithFallback();
+        }
+
+        return builder.LogToTrace();
+    }
 
     private static int ShowAlreadyRunningMessage(string[] args)
     {
