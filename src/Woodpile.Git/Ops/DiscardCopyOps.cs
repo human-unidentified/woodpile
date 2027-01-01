@@ -142,7 +142,7 @@ public static class DiscardCopyOps
             && !(OperatingSystem.IsWindows() && IsAnotherNameOnWindows(segment)));
 
     // Windows drops a dot or a space at the end, reads some names as devices, and "git~1" is the short name of ".git".
-    private static bool IsAnotherNameOnWindows(string segment) =>
+    internal static bool IsAnotherNameOnWindows(string segment) =>
         segment[^1] is '.' or ' '
         || Path.GetFullPath(segment, @"C:\r") != @"C:\r\" + segment
         || segment.Equals("git~1", StringComparison.OrdinalIgnoreCase);

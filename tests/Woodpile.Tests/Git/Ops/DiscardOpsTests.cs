@@ -76,6 +76,79 @@ public sealed class DiscardOpsTests
         Assert.True(File.Exists(Path.Combine(repo.RepoPath, "folder", "later.txt")));
     }
 
+    [Theory]
+    [InlineData("a.txt", "a.txt ")]
+    [InlineData("a.txt", "a.txt.")]
+    [InlineData("d/a.txt", "d./a.txt")]
+    public async Task Discard_NameThatWindowsReadsAsAnotherFile_Refuses(string tracked, string name)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = new TempRepo();
+        repo.WriteFile(tracked, "tracked");
+        repo.Commit("initial");
+        repo.WriteFile(tracked, "my edit");
+
+        // Only this prefix keeps a dot or a space at the end of a name.
+        var raw = @"\\?\" + DiscardOps.ToFullPath(repo.RepoPath, name);
+        var rawFolder = raw[..raw.LastIndexOf('\\')];
+        Directory.CreateDirectory(rawFolder);
+        File.WriteAllText(raw, "junk");
+        try
+        {
+            var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+            var bin = new FakeBin();
+
+            var error = await Record.ExceptionAsync(() => new DiscardOps(session, bin).DiscardAsync([], [name], [], cancellationToken: TestContext.Current.CancellationToken));
+
+            Assert.Empty(bin.Files);
+            Assert.Equal("my edit", File.ReadAllText(Path.Combine(repo.RepoPath, tracked)));
+            Assert.Equal("junk", File.ReadAllText(raw));
+            Assert.StartsWith("Nothing was discarded.", Assert.IsType<InvalidOperationException>(error).Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(raw);
+            if (name.Contains('/'))
+            {
+                Directory.Delete(rawFolder);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("a.txt ")]
+    [InlineData("a.txt.")]
+    public async Task DiscardAll_NewIndexNameThatWindowsReadsAsAnotherFile_Refuses(string name)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "tracked");
+        repo.Commit("initial");
+        // git for Windows refuses such a name, but an index from another system can have it.
+        var blob = repo.Run("rev-parse", "HEAD:a.txt").StandardOutput.Trim();
+        repo.Run("-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", $"100644,{blob},{name}");
+        repo.WriteFile("a.txt", "my edit");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        var bin = new FakeBin();
+        var ops = new DiscardOps(session, bin);
+        var newFiles = await ops.ReadNewFilesAsync([name], TestContext.Current.CancellationToken);
+
+        var error = await Record.ExceptionAsync(() => ops.DiscardAllAsync([name], newFiles, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal([name], newFiles);
+        Assert.Empty(bin.Files);
+        Assert.Equal("my edit", File.ReadAllText(Path.Combine(repo.RepoPath, "a.txt")));
+        Assert.StartsWith("Nothing was discarded.", Assert.IsType<InvalidOperationException>(error).Message, StringComparison.Ordinal);
+    }
+
     private sealed class DeletingShell : IPlatformShell
     {
         public List<string> Deleted { get; } = [];
