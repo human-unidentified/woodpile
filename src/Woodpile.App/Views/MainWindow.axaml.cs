@@ -78,9 +78,7 @@ public sealed partial class MainWindow : Window
     private double _commandLogHeight = CommandLogMinHeight;
     private readonly double _defaultMinHeight;
     private double _baseMinHeight;
-    private Control? _focusBeforeProgress;
     private readonly FindShortcut _findShortcut;
-    private bool _scrollProgressLogToEnd;
     private string _settingsPage = "General";
     private SettingsDialog? _settingsDialog;
     private RepoBrowserWindows? _browserWindows;
@@ -96,6 +94,7 @@ public sealed partial class MainWindow : Window
         RepositoryTabsHost.Owner = this;
         ToolbarHost.Owner = this;
         OperationBannerHost.Owner = this;
+        ProgressOverlay.Owner = this;
         CommandLogHost.Owner = this;
         StatusBarHost.Owner = this;
         EmptyStateHost.Owner = this;
@@ -106,17 +105,6 @@ public sealed partial class MainWindow : Window
         _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = _defaultMinHeight = MinHeight;
         _branchClickTimer.OnTick(OnBranchClickTimerTick);
-        ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;
-        ProgressCancelButton.PropertyChanged += OnProgressCancelButtonPropertyChanged;
-        ProgressLogBox.TextChanged += (_, _) => _scrollProgressLogToEnd = true;
-        ProgressLogBox.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsVisibleProperty && ProgressLogBox.IsVisible)
-            {
-                _scrollProgressLogToEnd = true;
-            }
-        };
-        ProgressLogBox.LayoutUpdated += (_, _) => ScrollProgressLogToEndOnLayout();
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(InputElement.PointerPressedEvent, (_, _) => UserInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -415,7 +403,7 @@ public sealed partial class MainWindow : Window
     {
         var limit = windowHeight * ListHeightRatio;
         EmptyStateHost.LimitRecentListHeight(limit);
-        ProgressLogBox.MaxHeight = Math.Max(ProgressLogMinHeight, limit);
+        ProgressOverlay.LimitLogHeight(Math.Max(ProgressLogMinHeight, limit));
         // Two rows at the minimum size, so the commit details stay visible below the banner.
         var conflictRows = 2 * UiTokens.Size("HistoryRowHeight");
         OperationBannerHost.LimitConflictListHeight(Math.Clamp(
