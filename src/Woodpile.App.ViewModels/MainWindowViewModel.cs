@@ -398,11 +398,47 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public string PushRemote { get; set; } = Settings.PushSettings.DefaultRemote;
+    public string PushRemote
+    {
+        get => SettingsModel.Push.Remote;
+        set
+        {
+            var push = SettingsModel.Push;
+            if (SetProperty(push.Remote, value, push, static (settings, remote) => settings.Remote = remote)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool PushTrack { get; set; } = Settings.PushSettings.DefaultTrack;
+    public bool PushTrack
+    {
+        get => SettingsModel.Push.Track;
+        set
+        {
+            var push = SettingsModel.Push;
+            if (SetProperty(push.Track, value, push, static (settings, track) => settings.Track = track)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool PushAllTags { get; set; }
+    public bool PushAllTags
+    {
+        get => SettingsModel.Push.AllTags;
+        set
+        {
+            var push = SettingsModel.Push;
+            if (SetProperty(push.AllTags, value, push, static (settings, allTags) => settings.AllTags = allTags)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
     public bool ShowFullOutput { get; set; }
 
@@ -921,9 +957,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 browserWindow.Height is > 150 and < 100000 ? browserWindow.Height : null,
                 browserWindow.Maximized,
                 settings.Ui.BrowserTreeWidth is > 0 and < 100000 ? settings.Ui.BrowserTreeWidth : 0);
-            PushRemote = settings.Push.Remote;
-            PushTrack = settings.Push.Track;
-            PushAllTags = settings.Push.AllTags;
             ShowFullOutput = settings.Ui.ShowFullOutput;
             ShowCommitGuide = settings.Commit.ShowColumnGuide;
             CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
@@ -2152,10 +2185,6 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.FilesAsTree = FilesAsTree;
             settings.Ui.HighlightRows = HighlightRows;
             Syntax.WriteTo(settings.Ui);
-            settings.Push ??= new();
-            settings.Push.Remote = PushRemote;
-            settings.Push.Track = PushTrack;
-            settings.Push.AllTags = PushAllTags;
             settings.Commit ??= new();
             settings.Commit.ShowColumnGuide = ShowCommitGuide;
             settings.Commit.GuideColumn = CommitGuideColumn;
