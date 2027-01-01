@@ -9,6 +9,9 @@
 - In a context menu, the item that does the same as a double click is bold.
 - The questions before closing Woodpile and before closing a repository tab have a `Do not ask again` check box, and `Settings`, `General`, can turn each question on again.
 
+### Fixed
+- On Windows, git operations no longer delete local work in a submodule folder when `core.ignorecase` is `false` and the incoming file differs only in letter case.
+
 ## [0.7.0] - 2026-12-31
 
 Woodpile 0.7.0 shows changed images, lets you select text in Blame and Contents, and protects submodules.
