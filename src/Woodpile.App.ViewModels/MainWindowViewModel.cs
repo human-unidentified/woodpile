@@ -1612,7 +1612,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public void SaveWindowPlacement(int x, int y, double width, double height, bool maximized)
+    public void SaveWindowPlacement(int? x, int? y, double width, double height, bool maximized)
     {
         WindowX = x;
         WindowY = y;

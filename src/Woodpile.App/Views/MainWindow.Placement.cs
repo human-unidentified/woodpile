@@ -11,6 +11,7 @@ public sealed partial class MainWindow
     {
         var normalPosition = _normalPosition;
         var normalSize = _normalSize;
+        var canReportPosition = WindowPlacement.CanReportScreenPosition(this);
         Dispatcher.UIThread.Post(() =>
         {
             if (!_placementInitialized || WindowState != WindowState.Normal)
@@ -20,15 +21,23 @@ public sealed partial class MainWindow
 
             var width = Math.Max(MinWidth, normalSize.Width);
             var height = Math.Max(MinHeight, normalSize.Height);
-            Position = normalPosition;
+            if (canReportPosition)
+            {
+                Position = normalPosition;
+            }
+
             Width = width;
             Height = height;
-            _normalPosition = WindowPlacement.EnsureVisible(this, normalPosition, width, height);
-            _normalSize = new Size(width, height);
-            if (_normalPosition != Position)
+            if (canReportPosition)
             {
-                Position = _normalPosition;
+                _normalPosition = WindowPlacement.EnsureVisible(this, normalPosition, width, height);
+                if (_normalPosition != Position)
+                {
+                    Position = _normalPosition;
+                }
             }
+
+            _normalSize = new Size(width, height);
         });
     }
 
@@ -56,14 +65,19 @@ public sealed partial class MainWindow
 
     private void ApplyPendingWindowPlacement(MainWindowViewModel viewModel)
     {
+        var canReportPosition = WindowPlacement.CanReportScreenPosition(this);
         if (_pendingPosition is { } saved)
         {
-            var target = WindowPlacement.EnsureVisible(this, saved, Width, Height);
-            _normalPosition = target;
-            Position = target;
+            if (canReportPosition)
+            {
+                var target = WindowPlacement.EnsureVisible(this, saved, Width, Height);
+                _normalPosition = target;
+                Position = target;
+            }
+
             _pendingPosition = null;
         }
-        else if (WindowState == WindowState.Normal)
+        else if (WindowState == WindowState.Normal && canReportPosition)
         {
             _normalPosition = Position;
             _normalSize = ClientSize;
@@ -76,7 +90,11 @@ public sealed partial class MainWindow
 
         if (WindowState == WindowState.Normal)
         {
-            _normalPosition = Position;
+            if (canReportPosition)
+            {
+                _normalPosition = Position;
+            }
+
             _normalSize = ClientSize;
         }
 
@@ -170,16 +188,25 @@ public sealed partial class MainWindow
             viewModel.SidebarScrollOffset = Math.Max(0, SidebarScrollViewer.Offset.Y);
         }
 
+        var canReportPosition = WindowPlacement.CanReportScreenPosition(this);
         var maximized = WindowState == WindowState.Maximized;
         if (WindowState == WindowState.Normal)
         {
-            _normalPosition = Position;
+            if (canReportPosition)
+            {
+                _normalPosition = Position;
+            }
+
             _normalSize = ClientSize;
         }
 
         var normalWidth = _normalSize.Width > 200 ? _normalSize.Width : Width;
         var normalHeight = _normalSize.Height > 150 ? _normalSize.Height : Height;
-        viewModel.SaveWindowPlacement(_normalPosition.X, _normalPosition.Y, normalWidth, normalHeight, maximized);
+        var savedPosition = viewModel.WindowX is int savedX && viewModel.WindowY is int savedY
+            ? new PixelPoint(savedX, savedY)
+            : (PixelPoint?)null;
+        var position = WindowPlacement.PositionToSave(canReportPosition, _normalPosition, savedPosition);
+        viewModel.SaveWindowPlacement(position?.X, position?.Y, normalWidth, normalHeight, maximized);
         viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight, offFilesWidth, changesListWidth);
     }
 }

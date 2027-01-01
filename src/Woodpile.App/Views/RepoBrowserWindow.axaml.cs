@@ -137,7 +137,9 @@ public sealed partial class RepoBrowserWindow : Window
         Closed += OnClosed;
         PositionChanged += (_, _) =>
         {
-            if (_placementReady && WindowState == WindowState.Normal)
+            if (_placementReady
+                && WindowState == WindowState.Normal
+                && WindowPlacement.CanReportScreenPosition(this))
             {
                 _normalPosition = Position;
                 _hasNormalPosition = true;
@@ -154,23 +156,30 @@ public sealed partial class RepoBrowserWindow : Window
 
     private void OnOpened(object? sender, EventArgs e)
     {
-        var position = Position;
-        if (!_hasSavedPosition && _cascadeIndex > 0)
+        if (WindowPlacement.CanReportScreenPosition(this))
         {
-            position = new PixelPoint(position.X + (CascadeStep * _cascadeIndex), position.Y + (CascadeStep * _cascadeIndex));
-        }
-
-        if (WindowState == WindowState.Normal)
-        {
-            position = WindowPlacement.EnsureVisible(this, position, Width, Height);
-            if (position != Position)
+            var position = Position;
+            if (!_hasSavedPosition && _cascadeIndex > 0)
             {
-                Position = position;
+                position = new PixelPoint(position.X + (CascadeStep * _cascadeIndex), position.Y + (CascadeStep * _cascadeIndex));
             }
 
-            _normalPosition = Position;
+            if (WindowState == WindowState.Normal)
+            {
+                position = WindowPlacement.EnsureVisible(this, position, Width, Height);
+                if (position != Position)
+                {
+                    Position = position;
+                }
+
+                _normalPosition = Position;
+                _normalSize = ClientSize;
+                _hasNormalPosition = true;
+            }
+        }
+        else if (WindowState == WindowState.Normal)
+        {
             _normalSize = ClientSize;
-            _hasNormalPosition = true;
         }
 
         _placementReady = true;
@@ -191,9 +200,13 @@ public sealed partial class RepoBrowserWindow : Window
 
         if (WindowState == WindowState.Normal)
         {
-            _normalPosition = Position;
+            if (WindowPlacement.CanReportScreenPosition(this))
+            {
+                _normalPosition = Position;
+                _hasNormalPosition = true;
+            }
+
             _normalSize = ClientSize;
-            _hasNormalPosition = true;
         }
 
         var offset = CascadeStep * _cascadeIndex;

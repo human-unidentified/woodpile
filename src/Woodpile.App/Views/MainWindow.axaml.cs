@@ -161,7 +161,9 @@ public sealed partial class MainWindow : Window
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
         PositionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
-            if (_placementInitialized && WindowState == WindowState.Normal)
+            if (_placementInitialized
+                && WindowState == WindowState.Normal
+                && WindowPlacement.CanReportScreenPosition(this))
             {
                 _normalPosition = Position;
             }
