@@ -52,6 +52,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isRestoringTabs = true;
     private readonly SettingsSaveGate _saveGate = new();
     private Settings? _loadedSettings;
+    private bool _isLoaded;
     private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
     private RepoTabViewModel? _activeProgressTab;
     private readonly Dictionary<RepoTabViewModel, TransientStatus> _transientStatuses = [];
@@ -271,13 +272,61 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public BrowserWindowState BrowserWindow { get; private set; } = BrowserWindowState.Default;
 
-    public bool FetchFromAllRemotes { get; set; } = Settings.FetchSettings.DefaultFromAllRemotes;
+    public bool FetchFromAllRemotes
+    {
+        get => SettingsModel.Fetch.FromAllRemotes;
+        set
+        {
+            var fetch = SettingsModel.Fetch;
+            if (SetProperty(fetch.FromAllRemotes, value, fetch, static (settings, all) => settings.FromAllRemotes = all)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool FetchPrune { get; set; } = Settings.FetchSettings.DefaultPrune;
+    public bool FetchPrune
+    {
+        get => SettingsModel.Fetch.Prune;
+        set
+        {
+            var fetch = SettingsModel.Fetch;
+            if (SetProperty(fetch.Prune, value, fetch, static (settings, prune) => settings.Prune = prune)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool FetchAllTags { get; set; } = Settings.FetchSettings.DefaultAllTags;
+    public bool FetchAllTags
+    {
+        get => SettingsModel.Fetch.AllTags;
+        set
+        {
+            var fetch = SettingsModel.Fetch;
+            if (SetProperty(fetch.AllTags, value, fetch, static (settings, all) => settings.AllTags = all)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool FetchOverwriteTags { get; set; }
+    public bool FetchOverwriteTags
+    {
+        get => SettingsModel.Fetch.OverwriteTags;
+        set
+        {
+            var fetch = SettingsModel.Fetch;
+            if (SetProperty(fetch.OverwriteTags, value, fetch, static (settings, overwrite) => settings.OverwriteTags = overwrite)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
     public string PullRemote { get; set; } = Settings.PullSettings.DefaultRemote;
 
@@ -714,9 +763,11 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    private Settings SettingsModel => _loadedSettings ??= new Settings();
+
     public void LoadPreferences()
     {
-        if (_loadedSettings is not null)
+        if (_isLoaded)
         {
             return;
         }
@@ -733,6 +784,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         _loadedSettings = settings;
+        _isLoaded = true;
         _suppressSave = true;
         try
         {
@@ -809,10 +861,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 browserWindow.Height is > 150 and < 100000 ? browserWindow.Height : null,
                 browserWindow.Maximized,
                 settings.Ui.BrowserTreeWidth is > 0 and < 100000 ? settings.Ui.BrowserTreeWidth : 0);
-            FetchFromAllRemotes = settings.Fetch.FromAllRemotes;
-            FetchPrune = settings.Fetch.Prune;
-            FetchAllTags = settings.Fetch.AllTags;
-            FetchOverwriteTags = settings.Fetch.OverwriteTags;
             PullRemote = settings.Pull.Remote;
             PullCommitMerged = settings.Pull.CommitMerged;
             PullIncludeMessages = settings.Pull.IncludeMessages;
@@ -2049,11 +2097,6 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.FilesAsTree = FilesAsTree;
             settings.Ui.HighlightRows = HighlightRows;
             Syntax.WriteTo(settings.Ui);
-            settings.Fetch ??= new();
-            settings.Fetch.FromAllRemotes = FetchFromAllRemotes;
-            settings.Fetch.Prune = FetchPrune;
-            settings.Fetch.AllTags = FetchAllTags;
-            settings.Fetch.OverwriteTags = FetchOverwriteTags;
             settings.Pull ??= new();
             settings.Pull.Remote = PullRemote;
             settings.Pull.CommitMerged = PullCommitMerged;
