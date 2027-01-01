@@ -11,6 +11,7 @@
 - The arrow next to Pull is wider and easier to click.
 - In `Settings`, a click on the name or the description of a check box setting turns it on or off.
 - In a context menu, the item that does the same as a double click is bold.
+- `Rename tab...` is now `Rename repository…`. You can clear the name to get the folder name back, and the list of recent repositories shows the same name.
 - The questions before closing Woodpile and before closing a repository tab have a `Do not ask again` check box, and `Settings`, `General`, can turn each question on again.
 
 ### Fixed
