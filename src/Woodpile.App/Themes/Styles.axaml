@@ -1439,4 +1439,9 @@
     <Style Selector="Button.dlg.primary:pressed, Button.dlg.danger:pressed">
         <Setter Property="Opacity" Value="0.8" />
     </Style>
+
+    <!-- A menu item that does the same as a double click. -->
+    <Style Selector="MenuItem.defaultAction">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
 </Styles>

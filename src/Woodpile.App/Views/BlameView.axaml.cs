@@ -269,6 +269,7 @@ public partial class BlameView : UserControl
             var committed = commit is { IsUncommitted: false };
             _showInHistory.IsVisible = ViewModel?.ShowCommitEnabled != false;
             _showInHistory.IsEnabled = committed;
+            MenuBuilder.SetDefault(_showInHistory, true);
             _showChange.IsEnabled = committed;
             _copySha.IsEnabled = committed;
             _blamePrevious.IsEnabled = committed && ViewModel!.CanBlamePrevious;

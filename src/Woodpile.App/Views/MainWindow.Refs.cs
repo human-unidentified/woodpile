@@ -137,6 +137,7 @@ public sealed partial class MainWindow
         }
 
         AddAction("Checkout as local branch...", () => ((MainWindowViewModel)DataContext!).Branches.CheckoutRemoteAsync(tab, remoteBranchName));
+        MenuBuilder.SetDefault((MenuItem)flyout.Items[^1]!, true);
         if (DataContext is MainWindowViewModel viewModel)
         {
             AddAction(

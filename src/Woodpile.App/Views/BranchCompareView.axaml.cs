@@ -199,7 +199,7 @@ public sealed partial class BranchCompareView : UserControl
         {
             viewModel.ActivateCommit(commit);
             return Task.CompletedTask;
-        });
+        }, isDefault: true);
         menu.Item("Copy SHA", () => CopyShaAsync(commit.Sha));
         if (viewModel.IsPreviewingCommit)
         {

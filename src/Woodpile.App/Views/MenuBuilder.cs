@@ -13,12 +13,17 @@ internal sealed class MenuBuilder(MenuFlyout flyout, Func<Func<Task>, string, Ta
         string? disabledTip = null,
         string? title = null,
         KeyGesture? gesture = null,
-        IBrush? foreground = null)
+        IBrush? foreground = null,
+        bool isDefault = false)
     {
         var item = CreateItem(header, action, isEnabled, disabledTip, title, gesture, foreground);
         flyout.Items.Add(item);
+        SetDefault(item, isDefault);
         return item;
     }
+
+    internal static void SetDefault(MenuItem item, bool isDefault) =>
+        item.Classes.Set("defaultAction", isDefault && item.IsEnabled);
 
     public MenuItem ChildItem(
         MenuItem parent,
