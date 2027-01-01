@@ -79,12 +79,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _statusMessage = DefaultStatusMessage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLayoutBottom))]
-    [NotifyPropertyChangedFor(nameof(IsLayoutRight))]
-    [NotifyPropertyChangedFor(nameof(IsLayoutOff))]
-    private LayoutMode _layout = LayoutMode.Bottom;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSidebarPinned))]
     [NotifyPropertyChangedFor(nameof(IsSidebarCollapsed))]
     [NotifyPropertyChangedFor(nameof(IsSidebarAutoHide))]
@@ -113,6 +107,25 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private double _sidebarScrollOffset;
+
+    public LayoutMode Layout
+    {
+        get => LayoutModeText.Parse(SettingsModel.Layout.Mode);
+        set
+        {
+            var layout = SettingsModel.Layout;
+            if (SetProperty(LayoutModeText.Parse(layout.Mode), value, layout, static (settings, mode) => settings.Mode = LayoutModeText.ToSetting(mode)))
+            {
+                OnPropertyChanged(nameof(IsLayoutBottom));
+                OnPropertyChanged(nameof(IsLayoutRight));
+                OnPropertyChanged(nameof(IsLayoutOff));
+                if (!_suppressSave)
+                {
+                    SaveSettings();
+                }
+            }
+        }
+    }
 
     public bool IsLayoutBottom => Layout == LayoutMode.Bottom;
 
@@ -224,34 +237,89 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _sidebarWidth = Settings.SidebarSettings.DefaultWidth;
 
-    [ObservableProperty]
-    private double _historyHeight = Settings.LayoutSettings.DefaultHistoryHeight;
+    public double HistoryHeight
+    {
+        get => SettingsModel.Layout.HistoryHeight > 0
+            ? Math.Max(LayoutLimits.HistoryMinHeight, SettingsModel.Layout.HistoryHeight)
+            : Settings.LayoutSettings.DefaultHistoryHeight;
+        set => SetProperty(HistoryHeight, value, SettingsModel.Layout, static (layout, height) => layout.HistoryHeight = height);
+    }
 
-    [ObservableProperty]
-    private double _filesWidth = Settings.LayoutSettings.DefaultFilesWidth;
+    public double FilesWidth
+    {
+        get => SettingsModel.Layout.FilesWidth > 0
+            ? Math.Max(LayoutLimits.FilesMinWidth, SettingsModel.Layout.FilesWidth)
+            : Settings.LayoutSettings.DefaultFilesWidth;
+        set => SetProperty(FilesWidth, value, SettingsModel.Layout, static (layout, width) => layout.FilesWidth = width);
+    }
 
-    [ObservableProperty]
-    private double _rightDetailsWidth = Settings.LayoutSettings.DefaultRightDetailsWidth;
+    public double RightDetailsWidth
+    {
+        get => SettingsModel.Layout.RightDetailsWidth > 0
+            ? Math.Max(LayoutLimits.RightDetailsMinWidth, SettingsModel.Layout.RightDetailsWidth)
+            : Settings.LayoutSettings.DefaultRightDetailsWidth;
+        set => SetProperty(RightDetailsWidth, value, SettingsModel.Layout, static (layout, width) => layout.RightDetailsWidth = width);
+    }
 
-    [ObservableProperty]
-    private double _rightFilesHeight = Settings.LayoutSettings.DefaultRightFilesHeight;
+    public double RightFilesHeight
+    {
+        get => SettingsModel.Layout.RightFilesHeight > 0
+            ? Math.Max(LayoutLimits.RightFilesMinHeight, SettingsModel.Layout.RightFilesHeight)
+            : Settings.LayoutSettings.DefaultRightFilesHeight;
+        set => SetProperty(RightFilesHeight, value, SettingsModel.Layout, static (layout, height) => layout.RightFilesHeight = height);
+    }
 
-    [ObservableProperty]
-    private double _offFilesWidth = Settings.LayoutSettings.DefaultOffFilesWidth;
+    public double OffFilesWidth
+    {
+        get => SettingsModel.Layout.OffFilesWidth > 0
+            ? Math.Max(LayoutLimits.FilesMinWidth, SettingsModel.Layout.OffFilesWidth)
+            : Settings.LayoutSettings.DefaultOffFilesWidth;
+        set => SetProperty(OffFilesWidth, value, SettingsModel.Layout, static (layout, width) => layout.OffFilesWidth = width);
+    }
 
-    [ObservableProperty]
-    private double _changesListWidth = Settings.LayoutSettings.DefaultChangesListWidth;
+    public double ChangesListWidth
+    {
+        get => SettingsModel.Layout.ChangesListWidth > 0
+            ? Math.Max(LayoutLimits.ChangesListMinWidth, SettingsModel.Layout.ChangesListWidth)
+            : Settings.LayoutSettings.DefaultChangesListWidth;
+        set => SetProperty(ChangesListWidth, value, SettingsModel.Layout, static (layout, width) => layout.ChangesListWidth = width);
+    }
 
     /// <summary>The height of the commit header above the file list. 0 is automatic.</summary>
-    public double CommitHeaderHeight { get; set; }
+    public double CommitHeaderHeight
+    {
+        get => SettingsModel.Layout.CommitHeaderHeight > 0 ? SettingsModel.Layout.CommitHeaderHeight : 0;
+        set => SetProperty(CommitHeaderHeight, value, SettingsModel.Layout, static (layout, height) => layout.CommitHeaderHeight = height);
+    }
 
-    public double HistoryGraphColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
+    public double HistoryGraphColumnWidth =>
+        SettingsModel.Layout.HistoryColumns.Graph > 40
+            ? SettingsModel.Layout.HistoryColumns.Graph
+            : Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
 
-    public double HistoryAuthorColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
+    public double HistoryAuthorColumnWidth
+    {
+        get => SettingsModel.Layout.HistoryColumns.Author > 40
+            ? SettingsModel.Layout.HistoryColumns.Author
+            : Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
+        private set => SetProperty(HistoryAuthorColumnWidth, value, SettingsModel.Layout.HistoryColumns, static (columns, width) => columns.Author = width);
+    }
 
-    public double HistoryDateColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultDate;
+    public double HistoryDateColumnWidth
+    {
+        get => SettingsModel.Layout.HistoryColumns.Date > 40
+            ? SettingsModel.Layout.HistoryColumns.Date
+            : Settings.LayoutSettings.HistoryColumnSettings.DefaultDate;
+        private set => SetProperty(HistoryDateColumnWidth, value, SettingsModel.Layout.HistoryColumns, static (columns, width) => columns.Date = width);
+    }
 
-    public double HistoryCommitColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit;
+    public double HistoryCommitColumnWidth
+    {
+        get => SettingsModel.Layout.HistoryColumns.Commit > 40
+            ? SettingsModel.Layout.HistoryColumns.Commit
+            : Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit;
+        private set => SetProperty(HistoryCommitColumnWidth, value, SettingsModel.Layout.HistoryColumns, static (columns, width) => columns.Commit = width);
+    }
 
     public int? WindowX { get; private set; }
 
@@ -1009,7 +1077,6 @@ public partial class MainWindowViewModel : ViewModelBase
             EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : settings.General.EditorCommand.Trim();
             TerminalCommand = settings.General.TerminalCommand.Trim();
             AutoFetchMinutes = Math.Clamp(settings.General.AutoFetchMinutes, 0, 1440);
-            Layout = LayoutModeText.Parse(settings.Layout.Mode);
             SidebarMode = SidebarModeText.Parse(settings.Sidebar.Mode);
             SidebarWorkingCopyExpanded = settings.Sidebar.Sections.WorkingCopy;
             SidebarBranchesExpanded = settings.Sidebar.Sections.Branches;
@@ -1022,29 +1089,6 @@ public partial class MainWindowViewModel : ViewModelBase
             SidebarWidth = settings.Sidebar.Width > 0
                 ? Math.Max(LayoutLimits.SidebarMinWidth, settings.Sidebar.Width)
                 : Settings.SidebarSettings.DefaultWidth;
-            HistoryHeight = settings.Layout.HistoryHeight > 0
-                ? Math.Max(LayoutLimits.HistoryMinHeight, settings.Layout.HistoryHeight)
-                : Settings.LayoutSettings.DefaultHistoryHeight;
-            FilesWidth = settings.Layout.FilesWidth > 0
-                ? Math.Max(LayoutLimits.FilesMinWidth, settings.Layout.FilesWidth)
-                : Settings.LayoutSettings.DefaultFilesWidth;
-            RightDetailsWidth = settings.Layout.RightDetailsWidth > 0
-                ? Math.Max(LayoutLimits.RightDetailsMinWidth, settings.Layout.RightDetailsWidth)
-                : Settings.LayoutSettings.DefaultRightDetailsWidth;
-            RightFilesHeight = settings.Layout.RightFilesHeight > 0
-                ? Math.Max(LayoutLimits.RightFilesMinHeight, settings.Layout.RightFilesHeight)
-                : Settings.LayoutSettings.DefaultRightFilesHeight;
-            OffFilesWidth = settings.Layout.OffFilesWidth > 0
-                ? Math.Max(LayoutLimits.FilesMinWidth, settings.Layout.OffFilesWidth)
-                : Settings.LayoutSettings.DefaultOffFilesWidth;
-            ChangesListWidth = settings.Layout.ChangesListWidth > 0
-                ? Math.Max(LayoutLimits.ChangesListMinWidth, settings.Layout.ChangesListWidth)
-                : Settings.LayoutSettings.DefaultChangesListWidth;
-            CommitHeaderHeight = Math.Max(0, settings.Layout.CommitHeaderHeight);
-            HistoryGraphColumnWidth = settings.Layout.HistoryColumns.Graph > 40 ? settings.Layout.HistoryColumns.Graph : Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
-            HistoryAuthorColumnWidth = settings.Layout.HistoryColumns.Author > 40 ? settings.Layout.HistoryColumns.Author : Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
-            HistoryDateColumnWidth = settings.Layout.HistoryColumns.Date > 40 ? settings.Layout.HistoryColumns.Date : Settings.LayoutSettings.HistoryColumnSettings.DefaultDate;
-            HistoryCommitColumnWidth = settings.Layout.HistoryColumns.Commit > 40 ? settings.Layout.HistoryColumns.Commit : Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit;
             WindowX = settings.Window.X;
             WindowY = settings.Window.Y;
             WindowWidth = settings.Window.Width is > 200 and < 100000 ? settings.Window.Width : null;
@@ -1197,19 +1241,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveSettings();
     }
 
-    public void SetLayout(LayoutMode layout)
-    {
-        if (Layout == layout)
-        {
-            return;
-        }
-
-        Layout = layout;
-        if (!_suppressSave)
-        {
-            SaveSettings();
-        }
-    }
+    public void SetLayout(LayoutMode layout) => Layout = layout;
 
     public void SetSidebarMode(SidebarMode mode)
     {
@@ -2240,20 +2272,6 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.BrowserWindow.Width = BrowserWindow.Width;
             settings.BrowserWindow.Height = BrowserWindow.Height;
             settings.BrowserWindow.Maximized = BrowserWindow.Maximized;
-            settings.Layout ??= new();
-            settings.Layout.Mode = LayoutModeText.ToSetting(Layout);
-            settings.Layout.HistoryHeight = HistoryHeight;
-            settings.Layout.FilesWidth = FilesWidth;
-            settings.Layout.RightDetailsWidth = RightDetailsWidth;
-            settings.Layout.RightFilesHeight = RightFilesHeight;
-            settings.Layout.OffFilesWidth = OffFilesWidth;
-            settings.Layout.ChangesListWidth = ChangesListWidth;
-            settings.Layout.CommitHeaderHeight = CommitHeaderHeight;
-            settings.Layout.HistoryColumns ??= new();
-            settings.Layout.HistoryColumns.Graph = HistoryGraphColumnWidth;
-            settings.Layout.HistoryColumns.Author = HistoryAuthorColumnWidth;
-            settings.Layout.HistoryColumns.Date = HistoryDateColumnWidth;
-            settings.Layout.HistoryColumns.Commit = HistoryCommitColumnWidth;
             settings.Sidebar ??= new();
             settings.Sidebar.Mode = SidebarModeText.ToSetting(SidebarMode);
             settings.Sidebar.Width = SidebarWidth;
