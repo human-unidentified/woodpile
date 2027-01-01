@@ -53,6 +53,9 @@ public partial class RepoTabViewModel
     private HistoryItemsSource? _loadingSource;
 
     private CancellationTokenSource? _historyLabelsCancellation;
+    private IReadOnlyDictionary<string, IReadOnlyList<RefBadge>>? _refLabels;
+
+    internal event Action? RefLabelsChanged;
 
     // Test seam (InternalsVisibleTo): pauses after each history batch so tests can observe incremental filtered rows.
     internal Func<int, CancellationToken, Task>? HistoryBatchGateForTests { get; set; }
@@ -70,6 +73,16 @@ public partial class RepoTabViewModel
 
     /// <summary>Gives the first commit in a scrolled list, else null.</summary>
     public Func<HistoryPlace?>? FirstVisibleRow { get; set; }
+
+    /// <summary>The badges of a commit, or null while the refs are not read yet.</summary>
+    internal IReadOnlyList<RefBadge>? LabelsOf(string sha) =>
+        _refLabels is null ? null : _refLabels.TryGetValue(sha, out var labels) ? labels : [];
+
+    private void SetRefLabels(IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> labels)
+    {
+        _refLabels = labels;
+        RefLabelsChanged?.Invoke();
+    }
 
     public Task LoadHistoryAsync() => LoadHistoryAsync(revealSha: null, jumpGeneration: null, pinnedRevision: null);
 
@@ -291,6 +304,7 @@ public partial class RepoTabViewModel
                     _shaToReselect = selectedSha;
                     _historyVersion = (refsSnapshot?.RawOutput ?? string.Empty, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
                     _historyTips = tips;
+                    SetRefLabels(labelsBySha);
                     if (_historySource is { Count: > 0 }
                         && (IsSearchActive || HasActiveFilter || (!CommitDetails.IsComparingCommits && ReferenceEquals(HistoryItems, _historySource))))
                     {
@@ -618,6 +632,7 @@ public partial class RepoTabViewModel
                 _historySource?.UpdateLabels(headSha, labelsBySha, unpushed);
                 _loadingSource?.UpdateLabels(headSha, labelsBySha, unpushed);
                 HistoryLabelsUpdated?.Invoke();
+                SetRefLabels(labelsBySha);
                 if (!CommitDetails.IsComparingCommits
                     && CommitDetails.SelectedCommit is { } selected
                     && HistoryItems is IList shown
