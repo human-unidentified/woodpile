@@ -3,7 +3,10 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.Tests.App.Fakes;
 
-/// <summary>Runs the UI work on the calling thread. A test ticks the timers itself.</summary>
+/// <summary>
+/// Runs the UI work on the calling thread, or on <see cref="UiContext"/> when it is set. A test ticks the
+/// timers itself.
+/// </summary>
 internal sealed class InlineUiDispatcher : IUiDispatcher
 {
     // A file watcher posts from its own thread.
@@ -21,13 +24,25 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
     /// <summary>False acts as a thread that is not the UI thread, so posted work waits.</summary>
     public bool HasAccess { get; set; } = true;
 
-    public bool CheckAccess() => HasAccess;
+    /// <summary>
+    /// The thread of <see cref="UiThread"/>. Set it when a test reads models that background work fills.
+    /// Only <see cref="Post"/> and <see cref="InvokeAsync(Action)"/> move to it.
+    /// </summary>
+    public SynchronizationContext? UiContext { get; init; }
+
+    private bool IsOffUiThread => UiContext is not null && SynchronizationContext.Current != UiContext;
+
+    public bool CheckAccess() => HasAccess && !IsOffUiThread;
 
     public void Post(Action action)
     {
         if (HoldPosts || !HasAccess)
         {
             _queued.Enqueue(action);
+        }
+        else if (IsOffUiThread)
+        {
+            UiContext!.Post(_ => action(), null);
         }
         else
         {
@@ -66,6 +81,26 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
                 done.SetResult();
             };
             return done.Task;
+        }
+
+        if (IsOffUiThread)
+        {
+            var posted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            UiContext!.Post(
+                _ =>
+                {
+                    try
+                    {
+                        action();
+                        posted.SetResult();
+                    }
+                    catch (Exception exception)
+                    {
+                        posted.SetException(exception);
+                    }
+                },
+                null);
+            return posted.Task;
         }
 
         action();
