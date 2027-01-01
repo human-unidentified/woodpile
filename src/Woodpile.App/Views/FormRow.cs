@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
@@ -48,6 +49,12 @@ public sealed class FormRow : Border
             ToolTip.SetTip(label, hint is null ? fullText : $"{fullText}\n{hint}");
         }
 
+        var checkBox = editor as CheckBox ?? (editor as Panel)?.Children.OfType<CheckBox>().FirstOrDefault();
+        if (checkBox is not null)
+        {
+            ToggleOnClick(label, checkBox);
+        }
+
         var vertical = alignTop ? VerticalAlignment.Top : VerticalAlignment.Center;
         label.VerticalAlignment = vertical;
         var control = ApplyWidth(editor, width);
@@ -76,6 +83,25 @@ public sealed class FormRow : Border
 
     public void SetCompact(bool compact) =>
         _labelColumn.Width = new GridLength(UiTokens.Size(compact ? "WpFormLabelCompactWidth" : "WpFormLabelWidth"));
+
+    // The label has its own column, so it cannot be the Content of the check box.
+    private static void ToggleOnClick(Panel label, CheckBox checkBox)
+    {
+        // Without a background the space between two words takes no click.
+        label.Background = Brushes.Transparent;
+        // Not Tapped: it skips the second of two fast clicks, and a check box counts both.
+        label.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left
+                && new Rect(label.Bounds.Size).Contains(e.GetPosition(label))
+                && checkBox.IsEffectivelyEnabled)
+            {
+                checkBox.Focus(NavigationMethod.Pointer);
+                checkBox.IsChecked = checkBox.IsChecked != true;
+                e.Handled = true;
+            }
+        };
+    }
 
     private static Control ApplyWidth(Control editor, EditorWidth width)
     {
