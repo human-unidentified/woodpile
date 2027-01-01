@@ -39,6 +39,7 @@ public sealed class DiscardOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfWindowsReadsAnotherName([.. untrackedFiles, .. untrackedFolders]);
         ThrowIfFilesChanged(shown);
         var index = await ReadIndexAsync(cancellationToken).ConfigureAwait(false);
         var checkedLinks = new HashSet<string>(StringComparer.Ordinal);
@@ -125,6 +126,7 @@ public sealed class DiscardOps
             throw new InvalidOperationException($"Nothing was discarded. '{conflicted}' is in conflict. Resolve the conflicts first.");
         }
 
+        ThrowIfWindowsReadsAnotherName(newFiles);
         ThrowIfFilesChanged(shown);
         var checkedLinks = new HashSet<string>(StringComparer.Ordinal);
         await ThrowIfRestoreCannotWorkAsync(paths, newFiles, head, index, checkedLinks, cancellationToken).ConfigureAwait(false);
@@ -301,6 +303,16 @@ public sealed class DiscardOps
                     ? $"Nothing was discarded. '{path}' is on disk again. Refresh, then discard again."
                     : $"Nothing was discarded. '{path}' changed while the question was open. If a program still writes to it, stop that program, then discard again.");
             }
+        }
+    }
+
+    private static void ThrowIfWindowsReadsAnotherName(IReadOnlyList<string> paths)
+    {
+        if (OperatingSystem.IsWindows()
+            && paths.FirstOrDefault(path => path.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(DiscardCopyOps.IsAnotherNameOnWindows)) is { } unsafePath)
+        {
+            throw new InvalidOperationException(
+                $"Nothing was discarded. Windows reads the name '{unsafePath}' as another file. Delete it with the program that made it, then discard again.");
         }
     }
 
