@@ -239,85 +239,64 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public double HistoryHeight
     {
-        get => SettingsModel.Layout.HistoryHeight > 0
-            ? Math.Max(LayoutLimits.HistoryMinHeight, SettingsModel.Layout.HistoryHeight)
-            : Settings.LayoutSettings.DefaultHistoryHeight;
+        get => SettingsModel.Layout.HistoryHeight;
         set => SetProperty(HistoryHeight, value, SettingsModel.Layout, static (layout, height) => layout.HistoryHeight = height);
     }
 
     public double FilesWidth
     {
-        get => SettingsModel.Layout.FilesWidth > 0
-            ? Math.Max(LayoutLimits.FilesMinWidth, SettingsModel.Layout.FilesWidth)
-            : Settings.LayoutSettings.DefaultFilesWidth;
+        get => SettingsModel.Layout.FilesWidth;
         set => SetProperty(FilesWidth, value, SettingsModel.Layout, static (layout, width) => layout.FilesWidth = width);
     }
 
     public double RightDetailsWidth
     {
-        get => SettingsModel.Layout.RightDetailsWidth > 0
-            ? Math.Max(LayoutLimits.RightDetailsMinWidth, SettingsModel.Layout.RightDetailsWidth)
-            : Settings.LayoutSettings.DefaultRightDetailsWidth;
+        get => SettingsModel.Layout.RightDetailsWidth;
         set => SetProperty(RightDetailsWidth, value, SettingsModel.Layout, static (layout, width) => layout.RightDetailsWidth = width);
     }
 
     public double RightFilesHeight
     {
-        get => SettingsModel.Layout.RightFilesHeight > 0
-            ? Math.Max(LayoutLimits.RightFilesMinHeight, SettingsModel.Layout.RightFilesHeight)
-            : Settings.LayoutSettings.DefaultRightFilesHeight;
+        get => SettingsModel.Layout.RightFilesHeight;
         set => SetProperty(RightFilesHeight, value, SettingsModel.Layout, static (layout, height) => layout.RightFilesHeight = height);
     }
 
     public double OffFilesWidth
     {
-        get => SettingsModel.Layout.OffFilesWidth > 0
-            ? Math.Max(LayoutLimits.FilesMinWidth, SettingsModel.Layout.OffFilesWidth)
-            : Settings.LayoutSettings.DefaultOffFilesWidth;
+        get => SettingsModel.Layout.OffFilesWidth;
         set => SetProperty(OffFilesWidth, value, SettingsModel.Layout, static (layout, width) => layout.OffFilesWidth = width);
     }
 
     public double ChangesListWidth
     {
-        get => SettingsModel.Layout.ChangesListWidth > 0
-            ? Math.Max(LayoutLimits.ChangesListMinWidth, SettingsModel.Layout.ChangesListWidth)
-            : Settings.LayoutSettings.DefaultChangesListWidth;
+        get => SettingsModel.Layout.ChangesListWidth;
         set => SetProperty(ChangesListWidth, value, SettingsModel.Layout, static (layout, width) => layout.ChangesListWidth = width);
     }
 
     /// <summary>The height of the commit header above the file list. 0 is automatic.</summary>
     public double CommitHeaderHeight
     {
-        get => SettingsModel.Layout.CommitHeaderHeight > 0 ? SettingsModel.Layout.CommitHeaderHeight : 0;
+        get => SettingsModel.Layout.CommitHeaderHeight;
         set => SetProperty(CommitHeaderHeight, value, SettingsModel.Layout, static (layout, height) => layout.CommitHeaderHeight = height);
     }
 
-    public double HistoryGraphColumnWidth =>
-        SettingsModel.Layout.HistoryColumns.Graph > 40
-            ? SettingsModel.Layout.HistoryColumns.Graph
-            : Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
+    public double HistoryGraphColumnWidth => SettingsModel.Layout.HistoryColumns.Graph;
 
     public double HistoryAuthorColumnWidth
     {
-        get => SettingsModel.Layout.HistoryColumns.Author > 40
-            ? SettingsModel.Layout.HistoryColumns.Author
-            : Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
+        get => SettingsModel.Layout.HistoryColumns.Author;
         private set => SetProperty(HistoryAuthorColumnWidth, value, SettingsModel.Layout.HistoryColumns, static (columns, width) => columns.Author = width);
     }
 
     public double HistoryDateColumnWidth
     {
-        get => SettingsModel.Layout.HistoryColumns.Date > 40
-            ? SettingsModel.Layout.HistoryColumns.Date
-            : Settings.LayoutSettings.HistoryColumnSettings.DefaultDate;
+        get => SettingsModel.Layout.HistoryColumns.Date;
         private set => SetProperty(HistoryDateColumnWidth, value, SettingsModel.Layout.HistoryColumns, static (columns, width) => columns.Date = width);
     }
 
     public double HistoryCommitColumnWidth
     {
-        get => SettingsModel.Layout.HistoryColumns.Commit > 40
-            ? SettingsModel.Layout.HistoryColumns.Commit
-            : Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit;
+        get => SettingsModel.Layout.HistoryColumns.Commit;
         private set => SetProperty(HistoryCommitColumnWidth, value, SettingsModel.Layout.HistoryColumns, static (columns, width) => columns.Commit = width);
     }
 
@@ -531,16 +510,15 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int CommitGuideColumn
     {
-        get => Settings.CommitSettings.NormalizeGuideColumn(SettingsModel.Commit.GuideColumn);
+        get => SettingsModel.Commit.GuideColumn;
         set
         {
             var commit = SettingsModel.Commit;
-            var normalized = Settings.CommitSettings.NormalizeGuideColumn(value);
-            if (SetProperty(Settings.CommitSettings.NormalizeGuideColumn(commit.GuideColumn), normalized, commit, static (settings, column) => settings.GuideColumn = column))
+            if (SetProperty(commit.GuideColumn, value, commit, static (settings, column) => settings.GuideColumn = column))
             {
                 foreach (var tab in Tabs)
                 {
-                    tab.SubjectLimit = normalized;
+                    tab.SubjectLimit = value;
                 }
 
                 if (!_suppressSave)
@@ -587,12 +565,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string Theme
     {
-        get => NormalizeTheme(SettingsModel.Ui.Theme);
+        get => SettingsModel.Ui.Theme;
         set
         {
-            var normalized = NormalizeTheme(value);
             var ui = SettingsModel.Ui;
-            if (SetProperty(NormalizeTheme(ui.Theme), normalized, ui, static (settings, theme) => settings.Theme = theme))
+            if (SetProperty(ui.Theme, value, ui, static (settings, theme) => settings.Theme = theme))
             {
                 OnPropertyChanged(nameof(IsThemeSystem));
                 OnPropertyChanged(nameof(IsThemeLight));
@@ -607,12 +584,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string Accent
     {
-        get => NormalizeAccent(SettingsModel.Ui.Accent);
+        get => SettingsModel.Ui.Accent;
         private set
         {
-            var normalized = NormalizeAccent(value);
             var ui = SettingsModel.Ui;
-            if (SetProperty(NormalizeAccent(ui.Accent), normalized, ui, static (settings, accent) => settings.Accent = accent)
+            if (SetProperty(ui.Accent, value, ui, static (settings, accent) => settings.Accent = accent)
                 && !_suppressSave)
             {
                 SaveSettings();
@@ -625,16 +601,12 @@ public partial class MainWindowViewModel : ViewModelBase
         get
         {
             var ui = SettingsModel.Ui;
-            return new FontSelection(
-                ui.UiFontFamily.Trim(),
-                ui.UiFontSize is >= 8 and <= 32 ? ui.UiFontSize : Settings.UiSettings.DefaultUiFontSize,
-                FontSelection.ParseWeight(ui.UiFontWeight)).Normalize();
+            return new FontSelection(ui.UiFontFamily, ui.UiFontSize, FontSelection.ParseWeight(ui.UiFontWeight));
         }
         private set
         {
-            var normalized = value.Normalize();
             var ui = SettingsModel.Ui;
-            if (SetProperty(UiFontSelection, normalized, ui, static (settings, font) =>
+            if (SetProperty(UiFontSelection, value, ui, static (settings, font) =>
                 {
                     settings.UiFontFamily = font.Family;
                     settings.UiFontSize = font.Size;
@@ -713,14 +685,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public SyntaxPreferences Syntax
     {
-        get => SyntaxPreferences.From(SettingsModel.Ui);
+        get
+        {
+            var ui = SettingsModel.Ui;
+            return new SyntaxPreferences(ui.HighlightSyntax, ui.SyntaxMaxFileMegabytes, ui.SyntaxThemeLight, ui.SyntaxThemeDark);
+        }
         private set
         {
-            var normalized = value.Normalize();
             var ui = SettingsModel.Ui;
-            if (SetProperty(SyntaxPreferences.From(ui), normalized, ui, static (settings, syntax) => syntax.WriteTo(settings)))
+            if (SetProperty(Syntax, value, ui, static (settings, syntax) => syntax.WriteTo(settings)))
             {
-                _syntax.Use(normalized);
+                _syntax.Use(value);
                 if (!_suppressSave)
                 {
                     SaveSettings();
@@ -729,7 +704,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private void UseSyntax(SyntaxPreferences preferences) => Syntax = preferences;
+    private void UseSyntax(SyntaxPreferences preferences) => Syntax = preferences.Normalize();
 
     [ObservableProperty]
     private bool _isInBackground;
@@ -1069,10 +1044,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _loadedSettings = settings;
         _isLoaded = true;
-        _syntax.Use(Syntax);
         _suppressSave = true;
         try
         {
+            NormalizeLoadedSections(settings);
+            _syntax.Use(Syntax);
             GitPath = settings.General.GitPath.Trim();
             EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : settings.General.EditorCommand.Trim();
             TerminalCommand = settings.General.TerminalCommand.Trim();
@@ -1119,6 +1095,60 @@ public partial class MainWindowViewModel : ViewModelBase
             _suppressSave = false;
         }
     }
+
+    private void NormalizeLoadedSections(Settings settings)
+    {
+        settings.Commit.GuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
+
+        var ui = settings.Ui;
+        ui.Theme = NormalizeTheme(ui.Theme);
+        ui.Accent = NormalizeAccent(ui.Accent);
+        var uiFont = new FontSelection(
+            ui.UiFontFamily.Trim(),
+            ui.UiFontSize is >= 8 and <= 32 ? ui.UiFontSize : Settings.UiSettings.DefaultUiFontSize,
+            FontSelection.ParseWeight(ui.UiFontWeight)).Normalize();
+        ui.UiFontFamily = uiFont.Family;
+        ui.UiFontSize = uiFont.Size;
+        ui.UiFontWeight = uiFont.Weight.ToString();
+        var diffFont = new FontSelection(
+            DiffFontSettings.ReadFamily(ui.DiffFontFamily, Settings.UiSettings.DefaultDiffFontFamily),
+            DiffFontSettings.ReadSize(ui.DiffFontSize, Settings.UiSettings.DefaultDiffFontSize),
+            FontSelection.ParseWeight(ui.DiffFontWeight)).Normalize();
+        ui.DiffFontFamily = diffFont.Family;
+        ui.DiffFontSize = diffFont.Size;
+        ui.DiffFontWeight = diffFont.Weight.ToString();
+        ui.DiffViewMode = string.Equals(ui.DiffViewMode, nameof(DiffViewMode.SideBySide), StringComparison.OrdinalIgnoreCase)
+            ? nameof(DiffViewMode.SideBySide)
+            : nameof(DiffViewMode.Inline);
+        ui.ImageDiffMode = NormalizeImageDiffMode(ui.ImageDiffMode);
+        SyntaxPreferences.From(ui).WriteTo(ui);
+        ui.BrowserTreeWidth = ui.BrowserTreeWidth is > 0 and < 100000 ? ui.BrowserTreeWidth : 0;
+
+        var layout = settings.Layout;
+        layout.Mode = LayoutModeText.ToSetting(LayoutModeText.Parse(layout.Mode));
+        layout.HistoryHeight = NormalizeLayoutSize(layout.HistoryHeight, LayoutLimits.HistoryMinHeight, Settings.LayoutSettings.DefaultHistoryHeight);
+        layout.FilesWidth = NormalizeLayoutSize(layout.FilesWidth, LayoutLimits.FilesMinWidth, Settings.LayoutSettings.DefaultFilesWidth);
+        layout.RightDetailsWidth = NormalizeLayoutSize(layout.RightDetailsWidth, LayoutLimits.RightDetailsMinWidth, Settings.LayoutSettings.DefaultRightDetailsWidth);
+        layout.RightFilesHeight = NormalizeLayoutSize(layout.RightFilesHeight, LayoutLimits.RightFilesMinHeight, Settings.LayoutSettings.DefaultRightFilesHeight);
+        layout.OffFilesWidth = NormalizeLayoutSize(layout.OffFilesWidth, LayoutLimits.FilesMinWidth, Settings.LayoutSettings.DefaultOffFilesWidth);
+        layout.ChangesListWidth = NormalizeLayoutSize(layout.ChangesListWidth, LayoutLimits.ChangesListMinWidth, Settings.LayoutSettings.DefaultChangesListWidth);
+        layout.CommitHeaderHeight = Math.Max(0, layout.CommitHeaderHeight);
+        layout.HistoryColumns.Graph = NormalizeHistoryColumnWidth(layout.HistoryColumns.Graph, Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph);
+        layout.HistoryColumns.Author = NormalizeHistoryColumnWidth(layout.HistoryColumns.Author, Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor);
+        layout.HistoryColumns.Date = NormalizeHistoryColumnWidth(layout.HistoryColumns.Date, Settings.LayoutSettings.HistoryColumnSettings.DefaultDate);
+        layout.HistoryColumns.Commit = NormalizeHistoryColumnWidth(layout.HistoryColumns.Commit, Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit);
+    }
+
+    private static double NormalizeLayoutSize(double value, double minimum, double fallback) =>
+        value > 0 ? Math.Max(minimum, value) : fallback;
+
+    private static double NormalizeHistoryColumnWidth(double value, double fallback) =>
+        value > 40 ? value : fallback;
+
+    private static string NormalizeImageDiffMode(string? mode) =>
+        string.Equals(mode, nameof(ImageDiffMode.Swipe), StringComparison.OrdinalIgnoreCase) ? nameof(ImageDiffMode.Swipe)
+        : string.Equals(mode, nameof(ImageDiffMode.OnionSkin), StringComparison.OrdinalIgnoreCase) ? nameof(ImageDiffMode.OnionSkin)
+        : nameof(ImageDiffMode.TwoUp);
 
     public async Task InitializeAsync()
     {
@@ -1257,7 +1287,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public void SetTheme(string theme) => Theme = theme;
+    public void SetTheme(string theme) => Theme = NormalizeTheme(theme);
 
     public SettingsPreviewSession<SettingsDialogResult> BeginSettingsPreview(
         string? repoPath,
@@ -1614,11 +1644,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private double BrowserTreeWidth
     {
-        get => SettingsModel.Ui.BrowserTreeWidth is > 0 and < 100000 ? SettingsModel.Ui.BrowserTreeWidth : 0;
+        get => SettingsModel.Ui.BrowserTreeWidth;
         set
         {
             var ui = SettingsModel.Ui;
-            SetProperty(ui.BrowserTreeWidth is > 0 and < 100000 ? ui.BrowserTreeWidth : 0, value, ui, static (settings, width) => settings.BrowserTreeWidth = width);
+            SetProperty(ui.BrowserTreeWidth, value, ui, static (settings, width) => settings.BrowserTreeWidth = width);
         }
     }
 

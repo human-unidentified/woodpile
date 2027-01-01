@@ -234,6 +234,180 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Load_NoncanonicalSettings_NormalizesTheStoredSections()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        new SettingsStore(path).Save(new Settings
+        {
+            Fetch = new()
+            {
+                FromAllRemotes = false,
+                Prune = false,
+                AllTags = false,
+                OverwriteTags = true,
+            },
+            Pull = new()
+            {
+                Remote = "  upstream  ",
+                CommitMerged = false,
+                IncludeMessages = true,
+                NoFastForward = true,
+                Rebase = true,
+            },
+            Push = new()
+            {
+                Remote = "  fork  ",
+                Track = false,
+                AllTags = true,
+                Force = true,
+            },
+            Commit = new()
+            {
+                ShowColumnGuide = false,
+                GuideColumn = 5,
+                PushAfterCommit = true,
+            },
+            Ui = new()
+            {
+                Theme = "Darkest",
+                Accent = "not a color",
+                UiFontFamily = "  Arial  ",
+                UiFontSize = 99,
+                UiFontWeight = "bold",
+                DiffFontFamily = "  ",
+                DiffFontSize = 3,
+                DiffFontWeight = "italic",
+                DiffViewMode = "sidebyside",
+                ImageDiffMode = "onionskin",
+                DiffIgnoreLineEndings = true,
+                DiffIgnoreWhitespace = true,
+                DiffCompactLineHeight = true,
+                ShowFullOutput = true,
+                BrowserTreeWidth = -10,
+                BrowserHistoryFirstParent = true,
+                BranchesAsTree = false,
+                FilesAsTree = false,
+                HighlightRows = true,
+                HighlightSyntax = false,
+                SyntaxMaxFileMegabytes = 500,
+                SyntaxThemeLight = "lightplus",
+                SyntaxThemeDark = "nope",
+            },
+            Layout = new()
+            {
+                Mode = "Sideways",
+                HistoryHeight = 1,
+                FilesWidth = -5,
+                RightDetailsWidth = 50,
+                RightFilesHeight = 0,
+                OffFilesWidth = 100,
+                ChangesListWidth = -1,
+                CommitHeaderHeight = -7,
+                HistoryColumns = new()
+                {
+                    Graph = 40,
+                    Author = 12,
+                    Date = -4,
+                    Commit = 5,
+                },
+            },
+        });
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+
+        viewModel.LoadPreferences();
+        viewModel.PersistPreferences();
+
+        var saved = JsonNode.Parse(File.ReadAllText(path))!;
+        Assert.Equal("System", saved["ui"]!["theme"]!.GetValue<string>());
+        Assert.Equal("System", saved["ui"]!["accent"]!.GetValue<string>());
+        Assert.Equal("Arial", saved["ui"]!["uiFontFamily"]!.GetValue<string>());
+        Assert.Equal(Settings.UiSettings.DefaultUiFontSize, saved["ui"]!["uiFontSize"]!.GetValue<double>());
+        Assert.Equal("Bold", saved["ui"]!["uiFontWeight"]!.GetValue<string>());
+        Assert.Equal(Settings.UiSettings.DefaultDiffFontFamily, saved["ui"]!["diffFontFamily"]!.GetValue<string>());
+        Assert.Equal(Settings.UiSettings.DefaultDiffFontSize, saved["ui"]!["diffFontSize"]!.GetValue<double>());
+        Assert.Equal("Normal", saved["ui"]!["diffFontWeight"]!.GetValue<string>());
+        Assert.Equal("SideBySide", saved["ui"]!["diffViewMode"]!.GetValue<string>());
+        Assert.Equal("OnionSkin", saved["ui"]!["imageDiffMode"]!.GetValue<string>());
+        Assert.True(saved["ui"]!["diffIgnoreLineEndings"]!.GetValue<bool>());
+        Assert.True(saved["ui"]!["diffIgnoreWhitespace"]!.GetValue<bool>());
+        Assert.True(saved["ui"]!["diffCompactLineHeight"]!.GetValue<bool>());
+        Assert.True(saved["ui"]!["showFullOutput"]!.GetValue<bool>());
+        Assert.Equal(0, saved["ui"]!["browserTreeWidth"]!.GetValue<double>());
+        Assert.True(saved["ui"]!["browserHistoryFirstParent"]!.GetValue<bool>());
+        Assert.False(saved["ui"]!["branchesAsTree"]!.GetValue<bool>());
+        Assert.False(saved["ui"]!["filesAsTree"]!.GetValue<bool>());
+        Assert.True(saved["ui"]!["highlightRows"]!.GetValue<bool>());
+        Assert.False(saved["ui"]!["highlightSyntax"]!.GetValue<bool>());
+        Assert.Equal(Settings.UiSettings.MaxSyntaxMaxFileMegabytes, saved["ui"]!["syntaxMaxFileMegabytes"]!.GetValue<int>());
+        Assert.Equal("LightPlus", saved["ui"]!["syntaxThemeLight"]!.GetValue<string>());
+        Assert.Equal("DarkPlus", saved["ui"]!["syntaxThemeDark"]!.GetValue<string>());
+
+        Assert.Equal(Settings.LayoutSettings.DefaultMode, saved["layout"]!["mode"]!.GetValue<string>());
+        Assert.Equal(LayoutLimits.HistoryMinHeight, saved["layout"]!["historyHeight"]!.GetValue<double>());
+        Assert.Equal(Settings.LayoutSettings.DefaultFilesWidth, saved["layout"]!["filesWidth"]!.GetValue<double>());
+        Assert.Equal(LayoutLimits.RightDetailsMinWidth, saved["layout"]!["rightDetailsWidth"]!.GetValue<double>());
+        Assert.Equal(Settings.LayoutSettings.DefaultRightFilesHeight, saved["layout"]!["rightFilesHeight"]!.GetValue<double>());
+        Assert.Equal(LayoutLimits.FilesMinWidth, saved["layout"]!["offFilesWidth"]!.GetValue<double>());
+        Assert.Equal(Settings.LayoutSettings.DefaultChangesListWidth, saved["layout"]!["changesListWidth"]!.GetValue<double>());
+        Assert.Equal(0, saved["layout"]!["commitHeaderHeight"]!.GetValue<double>());
+        Assert.Equal(Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph, saved["layout"]!["historyColumns"]!["graph"]!.GetValue<double>());
+        Assert.Equal(Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor, saved["layout"]!["historyColumns"]!["author"]!.GetValue<double>());
+        Assert.Equal(Settings.LayoutSettings.HistoryColumnSettings.DefaultDate, saved["layout"]!["historyColumns"]!["date"]!.GetValue<double>());
+        Assert.Equal(Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit, saved["layout"]!["historyColumns"]!["commit"]!.GetValue<double>());
+
+        Assert.Equal(Settings.CommitSettings.DefaultGuideColumn, saved["commit"]!["guideColumn"]!.GetValue<int>());
+        Assert.False(saved["commit"]!["showColumnGuide"]!.GetValue<bool>());
+        Assert.True(saved["commit"]!["pushAfterCommit"]!.GetValue<bool>());
+
+        Assert.False(saved["fetch"]!["fromAllRemotes"]!.GetValue<bool>());
+        Assert.False(saved["fetch"]!["prune"]!.GetValue<bool>());
+        Assert.False(saved["fetch"]!["allTags"]!.GetValue<bool>());
+        Assert.True(saved["fetch"]!["overwriteTags"]!.GetValue<bool>());
+        Assert.Equal("  upstream  ", saved["pull"]!["remote"]!.GetValue<string>());
+        Assert.True(saved["pull"]!["rebase"]!.GetValue<bool>());
+        Assert.Equal("  fork  ", saved["push"]!["remote"]!.GetValue<string>());
+        Assert.False(saved["push"]!["track"]!.GetValue<bool>());
+        Assert.True(saved["push"]!["allTags"]!.GetValue<bool>());
+        Assert.True(saved["push"]!["force"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void RuntimeLayoutValues_AreKeptAsSet()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+        viewModel.LoadPreferences();
+
+        viewModel.HistoryHeight = 1;
+        viewModel.FilesWidth = 1;
+        viewModel.RightDetailsWidth = 1;
+        viewModel.RightFilesHeight = 1;
+        viewModel.OffFilesWidth = 1;
+        viewModel.ChangesListWidth = 1;
+        viewModel.CommitHeaderHeight = -1;
+        viewModel.UpdateHistoryColumnWidths(new HistoryColumnWidths
+        {
+            GraphWidth = 40,
+            AuthorWidth = 40,
+            DateWidth = 40,
+            CommitWidth = 40,
+        });
+
+        Assert.Equal(1, viewModel.HistoryHeight);
+        Assert.Equal(1, viewModel.FilesWidth);
+        Assert.Equal(1, viewModel.RightDetailsWidth);
+        Assert.Equal(1, viewModel.RightFilesHeight);
+        Assert.Equal(1, viewModel.OffFilesWidth);
+        Assert.Equal(1, viewModel.ChangesListWidth);
+        Assert.Equal(-1, viewModel.CommitHeaderHeight);
+        Assert.Equal(40, viewModel.HistoryAuthorColumnWidth);
+        Assert.Equal(40, viewModel.HistoryDateColumnWidth);
+        Assert.Equal(40, viewModel.HistoryCommitColumnWidth);
+    }
+
+    [Fact]
     public void NewViewModel_StartsWithTheDefaultsOfTheSettings()
     {
         var defaultsPath = Path.Combine(_folder, "defaults.json");

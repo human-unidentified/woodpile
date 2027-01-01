@@ -82,16 +82,12 @@ public sealed class DiffDisplayViewModel : ViewModelBase
         get
         {
             var settings = _settings();
-            return new FontSelection(
-                DiffFontSettings.ReadFamily(settings.DiffFontFamily, Settings.UiSettings.DefaultDiffFontFamily),
-                DiffFontSettings.ReadSize(settings.DiffFontSize, Settings.UiSettings.DefaultDiffFontSize),
-                FontSelection.ParseWeight(settings.DiffFontWeight)).Normalize();
+            return new FontSelection(settings.DiffFontFamily, settings.DiffFontSize, FontSelection.ParseWeight(settings.DiffFontWeight));
         }
         set
         {
             var settings = _settings();
-            var normalized = value.Normalize();
-            SetProperty(Font, normalized, settings, static (section, font) =>
+            SetProperty(Font, value, settings, static (section, font) =>
             {
                 section.DiffFontFamily = font.Family;
                 section.DiffFontSize = font.Size;
