@@ -26,7 +26,7 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
 
     /// <summary>
     /// The thread of <see cref="UiThread"/>. Set it when a test reads models that background work fills.
-    /// Only <see cref="Post"/> and <see cref="InvokeAsync(Action)"/> move to it.
+    /// Posted and invoked work moves to it.
     /// </summary>
     public SynchronizationContext? UiContext { get; init; }
 
@@ -85,22 +85,11 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
 
         if (IsOffUiThread)
         {
-            var posted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            UiContext!.Post(
-                _ =>
-                {
-                    try
-                    {
-                        action();
-                        posted.SetResult();
-                    }
-                    catch (Exception exception)
-                    {
-                        posted.SetException(exception);
-                    }
-                },
-                null);
-            return posted.Task;
+            return OnUiThreadAsync(() =>
+            {
+                action();
+                return true;
+            });
         }
 
         action();
@@ -112,9 +101,14 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
 
     public Task InvokeAsync(Func<Task> action)
     {
-        var task = action();
-        AsyncInvoked?.Invoke(task);
-        return task;
+        return IsOffUiThread ? OnUiThreadAsync(Start).Unwrap() : Start();
+
+        Task Start()
+        {
+            var task = action();
+            AsyncInvoked?.Invoke(task);
+            return task;
+        }
     }
 
     /// <summary>How many calls asked for a result.</summary>
@@ -123,7 +117,26 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
     public Task<T> InvokeAsync<T>(Func<T> action)
     {
         Interlocked.Increment(ref _resultInvokes);
-        return Task.FromResult(action());
+        return IsOffUiThread ? OnUiThreadAsync(action) : Task.FromResult(action());
+    }
+
+    private Task<T> OnUiThreadAsync<T>(Func<T> action)
+    {
+        var posted = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        UiContext!.Post(
+            _ =>
+            {
+                try
+                {
+                    posted.SetResult(action());
+                }
+                catch (Exception exception)
+                {
+                    posted.SetException(exception);
+                }
+            },
+            null);
+        return posted.Task;
     }
 
     public IUiTimer CreateTimer(TimeSpan interval, Action tick)

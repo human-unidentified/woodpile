@@ -10,7 +10,7 @@ namespace Woodpile.Tests.App;
 public sealed class CommitWindowViewModelGitTests
 {
     [Fact]
-    public async Task Load_ShowsMessageFilesAndDiff()
+    public Task Load_ShowsMessageFilesAndDiff() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         using var setup = await Setup.OpenAsync(repo);
@@ -23,10 +23,10 @@ public sealed class CommitWindowViewModelGitTests
         Assert.Equal("note.txt", Assert.Single(details.CommitFiles).Path);
         Assert.Contains(details.DiffLines!, line => line.Text.Contains("two", StringComparison.Ordinal));
         Assert.StartsWith($"{setup.Model.Commit.ShortSha} Change the note (", setup.Model.Title, StringComparison.Ordinal);
-    }
+    });
 
     [Fact]
-    public async Task Load_DoesNotChangeTheSelectionOfTheTab()
+    public Task Load_DoesNotChangeTheSelectionOfTheTab() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         using var setup = await Setup.OpenAsync(repo, commitIndex: 1);
@@ -36,10 +36,10 @@ public sealed class CommitWindowViewModelGitTests
 
         Assert.Same(selected, setup.Tab.CommitDetails.SelectedCommit);
         Assert.NotEqual(selected!.Sha, setup.Model.Commit.Sha);
-    }
+    });
 
     [Fact]
-    public async Task NewBranchOnTheCommit_AppearsInLabels()
+    public Task NewBranchOnTheCommit_AppearsInLabels() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         using var setup = await Setup.OpenAsync(repo);
@@ -48,10 +48,10 @@ public sealed class CommitWindowViewModelGitTests
         await setup.Tab.LoadHistoryAsync();
 
         await WaitForAsync(() => setup.Model.Labels.Any(label => label.Text == "added-later"));
-    }
+    });
 
     [Fact]
-    public async Task AmendOfTheCommit_KeepsTheContentAndRemovesTheLabels()
+    public Task AmendOfTheCommit_KeepsTheContentAndRemovesTheLabels() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         using var setup = await Setup.OpenAsync(repo);
@@ -65,10 +65,10 @@ public sealed class CommitWindowViewModelGitTests
         await WaitForAsync(() => setup.Model.Labels.Count == 0);
         Assert.Equal("Change the note", setup.Model.Details.CommitSubject);
         Assert.Same(lines, setup.Model.Details.DiffLines);
-    }
+    });
 
     [Fact]
-    public async Task WhitespaceOption_ReloadsTheDiff()
+    public Task WhitespaceOption_ReloadsTheDiff() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         using var setup = await Setup.OpenAsync(repo);
@@ -78,10 +78,10 @@ public sealed class CommitWindowViewModelGitTests
         setup.Diff.IgnoreWhitespaceChanges = true;
 
         await WaitForAsync(() => setup.Model.Details.DiffLines is { Count: > 0 } next && !ReferenceEquals(next, lines));
-    }
+    });
 
     [Fact]
-    public async Task FilesAsTree_ChangesTheRows()
+    public Task FilesAsTree_ChangesTheRows() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         repo.WriteFile(Path.Combine("folder", "inner.txt"), "inner\n");
@@ -94,10 +94,10 @@ public sealed class CommitWindowViewModelGitTests
         setup.Tab.FilesAsTree = false;
 
         Assert.DoesNotContain(setup.Model.Details.CommitFileRows!.Cast<ITreeRow>(), row => row is FileFolderRow);
-    }
+    });
 
     [Fact]
-    public async Task TabClosed_RequestsClose()
+    public Task TabClosed_RequestsClose() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         using var setup = await Setup.OpenAsync(repo);
@@ -107,10 +107,10 @@ public sealed class CommitWindowViewModelGitTests
         setup.Tab.Dispose();
 
         Assert.Equal(1, requests);
-    }
+    });
 
     [Fact]
-    public async Task Dispose_RemovesSubscriptions()
+    public Task Dispose_RemovesSubscriptions() => UiThread.Run(async () =>
     {
         using var repo = CreateRepo();
         using var setup = await Setup.OpenAsync(repo);
@@ -130,7 +130,7 @@ public sealed class CommitWindowViewModelGitTests
         Assert.Same(lines, setup.Model.Details.DiffLines);
         Assert.Same(labels, setup.Model.Labels);
         Assert.Equal(0, requests);
-    }
+    });
 
     private static TempRepo CreateRepo()
     {
@@ -169,7 +169,7 @@ public sealed class CommitWindowViewModelGitTests
 
         public static async Task<Setup> OpenAsync(TempRepo repo, int commitIndex = 0)
         {
-            var ui = new InlineUiDispatcher();
+            var ui = new InlineUiDispatcher { UiContext = SynchronizationContext.Current };
             var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
             var tab = await TestTab.OpenAsync(repo, ui, syntax);
             await tab.LoadHistoryAsync();
