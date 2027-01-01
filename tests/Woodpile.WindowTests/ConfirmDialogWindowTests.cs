@@ -46,6 +46,8 @@ public sealed class ConfirmDialogWindowTests(HeadlessApp app)
 
                 var confirmButton = ButtonWithText(dialog, "Proceed");
                 var option = dialog.GetVisualDescendants().OfType<CheckBox>().Single();
+                Assert.True(option.IsChecked);
+                Assert.True(dialog.IsOptionChecked);
                 await driver.WaitForAsync(() => confirmButton.IsEffectivelyEnabled && option.IsEffectivelyEnabled);
 
                 failNextRead = true;
@@ -80,6 +82,53 @@ public sealed class ConfirmDialogWindowTests(HeadlessApp app)
                     error.Close();
                 }
 
+                if (dialog.IsVisible)
+                {
+                    dialog.Close(false);
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public async Task OptionWithoutWarning_StartsUncheckedAndShowsNoWarning()
+    {
+        await app.RunAsync(async driver =>
+        {
+            var dialog = new ConfirmDialog(
+                "Confirm test",
+                "Proceed with the test action?",
+                null,
+                "Proceed",
+                dangerous: false,
+                option: new ConfirmOption("Test option", "Test option tooltip.", IsChecked: false));
+            var result = dialog.ShowDialog<bool>(driver.Window);
+            try
+            {
+                var shown = await driver.WaitForDialogAsync<ConfirmDialog>();
+                Assert.Same(dialog, shown);
+                var option = dialog.GetVisualDescendants().OfType<CheckBox>().Single();
+                Assert.False(option.IsChecked);
+                Assert.False(dialog.IsOptionChecked);
+                Assert.Equal("Test option tooltip.", ToolTip.GetTip(option));
+                var banner = Assert.Single(
+                    dialog.GetVisualDescendants().OfType<Border>(),
+                    border => border.Classes.Contains("banner"));
+                Assert.False(banner.IsVisible);
+
+                option.IsChecked = true;
+                Assert.True(dialog.IsOptionChecked);
+                Assert.False(banner.IsVisible);
+
+                option.IsChecked = false;
+                Assert.False(dialog.IsOptionChecked);
+                Assert.False(banner.IsVisible);
+
+                WindowDriver.ClickAtOnce(ButtonWithText(dialog, "Cancel"));
+                Assert.False(await result);
+            }
+            finally
+            {
                 if (dialog.IsVisible)
                 {
                     dialog.Close(false);

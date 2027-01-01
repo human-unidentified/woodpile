@@ -128,11 +128,21 @@ public sealed class CloseConfirmationWindowTests(HeadlessApp app)
             }
 
             await RequestAsync();
+            var enterDialog = await WaitForConfirmationAsync(driver, driver.Window);
+            var enterOption = OptionCheckBox(enterDialog);
+            Assert.False(enterOption.IsChecked);
+            enterOption.IsChecked = true;
             await CancelWithEnterAsync(driver, driver.Window);
             Assert.Same(tab, Assert.Single(driver.ViewModel.Tabs));
+            Assert.True(driver.ViewModel.ConfirmCloseTab);
             await RequestAsync();
+            var escapeDialog = await WaitForConfirmationAsync(driver, driver.Window);
+            var escapeOption = OptionCheckBox(escapeDialog);
+            Assert.False(escapeOption.IsChecked);
+            escapeOption.IsChecked = true;
             await CancelWithEscapeAsync(driver, driver.Window);
             Assert.Same(tab, Assert.Single(driver.ViewModel.Tabs));
+            Assert.True(driver.ViewModel.ConfirmCloseTab);
             await RequestAsync();
             await driver.ConfirmCloseAsync(driver.Window);
             await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 0);
@@ -148,16 +158,79 @@ public sealed class CloseConfirmationWindowTests(HeadlessApp app)
         {
             var tab = await driver.OpenAsync(repo, commits: 1);
             driver.Window.Close();
-            driver.Window.Close();
+            var enterDialog = await WaitForConfirmationAsync(driver, driver.Window);
+            var enterOption = OptionCheckBox(enterDialog);
+            Assert.False(enterOption.IsChecked);
+            enterOption.IsChecked = true;
             await CancelWithEnterAsync(driver, driver.Window);
             Assert.True(driver.Window.IsVisible);
+            Assert.True(driver.ViewModel.ConfirmClose);
             Assert.Same(tab, Assert.Single(driver.ViewModel.Tabs));
             driver.Window.Close();
+            var escapeDialog = await WaitForConfirmationAsync(driver, driver.Window);
+            var escapeOption = OptionCheckBox(escapeDialog);
+            Assert.False(escapeOption.IsChecked);
+            escapeOption.IsChecked = true;
             await CancelWithEscapeAsync(driver, driver.Window);
             Assert.True(driver.Window.IsVisible);
+            Assert.True(driver.ViewModel.ConfirmClose);
             driver.Window.Close();
             await driver.ConfirmCloseAsync(driver.Window);
             await driver.WaitForAsync(() => !driver.Window.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task DoNotAskAgain_ThenTheNextCloseDoesNotAsk()
+    {
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 1);
+            driver.Window.Close();
+            var dialog = await WaitForConfirmationAsync(driver, driver.Window);
+            var option = OptionCheckBox(dialog);
+            Assert.False(option.IsChecked);
+            option.IsChecked = true;
+            await driver.ConfirmCloseAsync(driver.Window);
+            await driver.WaitForAsync(() => !driver.ViewModel.ConfirmClose);
+            await driver.WaitForAsync(() => !driver.Window.IsVisible);
+            Assert.True(driver.ViewModel.ConfirmCloseTab);
+        });
+
+        await app.RunAsync(async driver =>
+        {
+            Assert.False(driver.ViewModel.ConfirmClose);
+            Assert.True(driver.ViewModel.ConfirmCloseTab);
+            await driver.OpenAsync(repo, commits: 1);
+            driver.Window.Close();
+            await driver.WaitForAsync(() => !driver.Window.IsVisible);
+            Assert.Empty(driver.Window.OwnedWindows.OfType<ConfirmDialog>());
+        }, preserveProfile: true);
+    }
+
+    [Fact]
+    public async Task DoNotAskAgain_ThenTheNextTabCloseDoesNotAsk()
+    {
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 1);
+            driver.Press(PhysicalKey.W, WindowDriver.PlatformModifier);
+            var dialog = await WaitForConfirmationAsync(driver, driver.Window);
+            var option = OptionCheckBox(dialog);
+            Assert.False(option.IsChecked);
+            option.IsChecked = true;
+            await driver.ConfirmCloseAsync(driver.Window);
+            await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 0);
+            Assert.False(driver.ViewModel.ConfirmCloseTab);
+            Assert.True(driver.ViewModel.ConfirmClose);
+
+            await driver.OpenAsync(repo, commits: 1);
+            driver.Press(PhysicalKey.W, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 0);
+            Assert.True(driver.Window.IsVisible);
+            Assert.Empty(driver.Window.OwnedWindows.OfType<ConfirmDialog>());
         });
     }
 
@@ -264,7 +337,7 @@ public sealed class CloseConfirmationWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => cancel.IsFocused);
         Assert.True(cancel.IsDefault);
         Assert.Single(owner.OwnedWindows.OfType<ConfirmDialog>());
-        var confirm = dialog.GetVisualDescendants().OfType<Button>().Single(button => button != cancel);
+        var confirm = dialog.GetVisualDescendants().OfType<Button>().Single(button => button != cancel && button is not CheckBox);
         confirm.Focus();
         await driver.WaitForAsync(() => confirm.IsFocused);
         WindowDriver.Press(dialog, PhysicalKey.Enter);
@@ -288,6 +361,9 @@ public sealed class CloseConfirmationWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => (dialog = owner.OwnedWindows.OfType<ConfirmDialog>().SingleOrDefault()) is not null);
         return dialog!;
     }
+
+    private static CheckBox OptionCheckBox(ConfirmDialog dialog) =>
+        dialog.GetVisualDescendants().OfType<CheckBox>().Single();
 
     private static Button? CloseButton(WindowDriver driver, RepoTabViewModel tab) =>
         driver.Window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button =>

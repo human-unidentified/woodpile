@@ -74,6 +74,64 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
     }
 
     [Fact]
+    public void TurnOffCloseQuestion_SurvivesACancelledSettingsDialog()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+        viewModel.LoadPreferences();
+        var session = viewModel.BeginSettingsPreview(null, _ => { });
+
+        viewModel.TurnOffCloseQuestion();
+        session.Cancel();
+
+        Assert.False(viewModel.ConfirmClose);
+        Assert.True(viewModel.ConfirmCloseTab);
+        var saved = new SettingsStore(path).Load();
+        Assert.False(saved.General.ConfirmClose);
+        Assert.True(saved.General.ConfirmCloseTab);
+    }
+
+    [Fact]
+    public void TurnOffCloseTabQuestion_SurvivesACancelledSettingsDialog()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+        viewModel.LoadPreferences();
+        var session = viewModel.BeginSettingsPreview(null, _ => { });
+
+        viewModel.TurnOffCloseTabQuestion();
+        session.Cancel();
+
+        Assert.True(viewModel.ConfirmClose);
+        Assert.False(viewModel.ConfirmCloseTab);
+        var saved = new SettingsStore(path).Load();
+        Assert.True(saved.General.ConfirmClose);
+        Assert.False(saved.General.ConfirmCloseTab);
+    }
+
+    [Fact]
+    public void TurningTheCloseQuestionsBackOn_SavesTheChoice()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+        viewModel.LoadPreferences();
+        viewModel.TurnOffCloseQuestion();
+        viewModel.TurnOffCloseTabQuestion();
+        var session = viewModel.BeginSettingsPreview(null, _ => { });
+
+        session.Accept(session.Snapshot with { ConfirmClose = true, ConfirmCloseTab = true });
+
+        Assert.True(viewModel.ConfirmClose);
+        Assert.True(viewModel.ConfirmCloseTab);
+        var saved = new SettingsStore(path).Load();
+        Assert.True(saved.General.ConfirmClose);
+        Assert.True(saved.General.ConfirmCloseTab);
+    }
+
+    [Fact]
     public void SavedDiffOption_LoadsAtStart()
     {
         var path = Path.Combine(_folder, "settings.json");

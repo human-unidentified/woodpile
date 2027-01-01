@@ -23,3 +23,7 @@ Apart from the Git operations that you start, Woodpile writes only this into you
 - Git settings and a commit-graph when you accept a fix from the repository health checks.
 
 Woodpile runs your installed `git` for every operation. It has no network code of its own and sends no telemetry.
+
+## Close questions
+
+Woodpile asks before it closes the window or a repository tab. Select `Do not ask again` in the question or clear `Ask before closing Woodpile` or `Ask before closing tabs` in `Settings`, `General`, to stop the question. Closing while a command still runs always asks.

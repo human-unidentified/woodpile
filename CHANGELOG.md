@@ -6,6 +6,7 @@
 - Windows that you can resize, such as Compare branches and Settings, open with the size that you gave them last time.
 - The arrow next to Pull is wider and easier to click.
 - In a context menu, the item that does the same as a double click is bold.
+- The questions before closing Woodpile and before closing a repository tab have a `Do not ask again` check box, and `Settings`, `General`, can turn each question on again.
 
 ## [0.7.0] - 2026-12-31
 

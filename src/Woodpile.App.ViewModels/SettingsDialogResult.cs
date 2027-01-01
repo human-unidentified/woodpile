@@ -37,5 +37,9 @@ public sealed record SettingsDialogResult(
 
     public required bool HighlightRows { get; init; }
 
+    public required bool ConfirmClose { get; init; }
+
+    public required bool ConfirmCloseTab { get; init; }
+
     public required SyntaxPreferences Syntax { get; init; }
 }

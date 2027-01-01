@@ -188,26 +188,30 @@ public sealed class ConfirmDialog : DialogBase
 
     private StackPanel CreateOption(ConfirmOption option, out CheckBox checkBox)
     {
-        var check = Option(option.Label, null, true, option.Tooltip);
-        var warning = CreateWarning(new TextBlock
-        {
-            Text = option.OffWarning,
-            TextWrapping = TextWrapping.Wrap,
-            Classes = { "text" },
-        });
+        var check = Option(option.Label, null, option.IsChecked, option.Tooltip);
         checkBox = check;
 
         HasOption = true;
-        IsOptionChecked = true;
-        check.IsCheckedChanged += (_, _) =>
-        {
-            IsOptionChecked = check.IsChecked == true;
-            warning.IsVisible = !IsOptionChecked;
-        };
-        return new StackPanel
+        IsOptionChecked = option.IsChecked;
+        check.IsCheckedChanged += (_, _) => IsOptionChecked = check.IsChecked == true;
+        var panel = new StackPanel
         {
             Spacing = UiTokens.Space(12),
-            Children = { Options(check), warning },
+            Children = { Options(check) },
         };
+        if (option.OffWarning is not null)
+        {
+            var warning = CreateWarning(new TextBlock
+            {
+                Text = option.OffWarning,
+                TextWrapping = TextWrapping.Wrap,
+                Classes = { "text" },
+            });
+            warning.IsVisible = !option.IsChecked;
+            check.IsCheckedChanged += (_, _) => warning.IsVisible = check.IsChecked != true;
+            panel.Children.Add(warning);
+        }
+
+        return panel;
     }
 }

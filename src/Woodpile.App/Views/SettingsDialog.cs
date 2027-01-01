@@ -55,6 +55,8 @@ public sealed class SettingsDialog : DialogBase
     private readonly CheckBox _branchesAsTreeBox;
     private readonly CheckBox _filesAsTreeBox;
     private readonly CheckBox _highlightRowsBox;
+    private readonly CheckBox _confirmCloseBox;
+    private readonly CheckBox _confirmCloseTabBox;
     private readonly NumericUpDown _commitGuideNumber;
     private int _autoFetchMinutes;
     private int _worktreeThresholdMinutes;
@@ -250,6 +252,16 @@ public sealed class SettingsDialog : DialogBase
         }, "Background fetch of all remotes. 0 turns it off.");
         _autoFetchNumber = CreateMinutesNumber(_autoFetchMinutes, 0, 1440);
         _autoFetchNumber.IsEnabled = _autoFetchCheck.IsChecked == true;
+        _confirmCloseBox = WithHint(new CheckBox
+        {
+            Content = string.Empty,
+            IsChecked = initial.ConfirmClose,
+        }, "Asks before closing Woodpile and its open windows. Commands that still run always ask.");
+        _confirmCloseTabBox = WithHint(new CheckBox
+        {
+            Content = string.Empty,
+            IsChecked = initial.ConfirmCloseTab,
+        }, "Asks before closing a repository tab. Commands that still run always ask.");
 
         _branchesAsTreeBox = WithHint(new CheckBox
         {
@@ -314,9 +326,23 @@ public sealed class SettingsDialog : DialogBase
             autoFetchControl,
             EditorWidth.Auto,
             "Background fetch of all remotes. 0 turns it off.");
+        var confirmCloseRow = new FormRow(
+            "Ask before closing Woodpile",
+            "Commands that still run always ask.",
+            _confirmCloseBox,
+            EditorWidth.Auto,
+            "Asks before closing Woodpile and its open windows. Commands that still run always ask.");
+        var confirmCloseTabRow = new FormRow(
+            "Ask before closing tabs",
+            "Commands that still run always ask.",
+            _confirmCloseTabBox,
+            EditorWidth.Auto,
+            "Asks before closing a repository tab. Commands that still run always ask.");
         _pageContent["General"] = new FormPage(
             Card(gitRow, editorRow, terminalRow),
-            Card(autoFetchRow));
+            Card(autoFetchRow),
+            Card(confirmCloseRow),
+            Card(confirmCloseTabRow));
 
         _diffToolEditor = new ExternalToolEditor(ExternalToolKind.Diff, initial.DiffTool, BrowseForProgramAsync, NotifyChanged);
         _mergeToolEditor = new ExternalToolEditor(ExternalToolKind.Merge, initial.MergeTool, BrowseForProgramAsync, NotifyChanged);
@@ -646,7 +672,7 @@ public sealed class SettingsDialog : DialogBase
         foreach (var check in new[]
                  {
                      _ignoreDirtySubmodulesBox, _worktreeInitSubmodulesBox, _worktreeOpenVsCodeBox, _branchesAsTreeBox,
-                     _filesAsTreeBox, _highlightRowsBox,
+                     _filesAsTreeBox, _highlightRowsBox, _confirmCloseBox, _confirmCloseTabBox,
                  })
         {
             check.IsCheckedChanged += (_, _) => NotifyChanged();
@@ -1372,6 +1398,8 @@ public sealed class SettingsDialog : DialogBase
             BranchesAsTree = _branchesAsTreeBox.IsChecked == true,
             FilesAsTree = _filesAsTreeBox.IsChecked == true,
             HighlightRows = _highlightRowsBox.IsChecked == true,
+            ConfirmClose = _confirmCloseBox.IsChecked == true,
+            ConfirmCloseTab = _confirmCloseTabBox.IsChecked == true,
             Syntax = _syntaxEditor.Value,
             CommitGuideColumn = (int)(_commitGuideNumber.Value ?? Settings.CommitSettings.DefaultGuideColumn),
             DiffTool = _diffToolEditor.Choice,

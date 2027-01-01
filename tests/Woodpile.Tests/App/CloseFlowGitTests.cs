@@ -48,13 +48,19 @@ public sealed class CloseFlowGitTests : IAsyncLifetime
     [InlineData(true)]
     public async Task TabConfirmation_ClosesOnlyWhenConfirmed(bool confirm)
     {
-        _dialogs.Answer(confirm);
+        _dialogs.Answer(new ConfirmOptionResult(confirm, false));
         await _main.Closing.TabAsync(_tab);
 
-        var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+        var request = Assert.IsType<ConfirmOptionRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal("Close tab", request.Title);
         Assert.True(request.Dangerous);
+        var option = Assert.IsType<ConfirmOption>(request.Option);
+        Assert.Equal("Do not ask again", option.Label);
+        Assert.Equal("Close without this question. You can turn it on again in Settings, General.", option.Tooltip);
+        Assert.Null(option.OffWarning);
+        Assert.False(option.IsChecked);
         Assert.Equal(!confirm, _main.Tabs.Contains(_tab));
+        Assert.True(_main.ConfirmCloseTab);
     }
 
     [Theory]
@@ -62,14 +68,20 @@ public sealed class CloseFlowGitTests : IAsyncLifetime
     [InlineData(true)]
     public async Task WindowConfirmation_OnlyReturnsReadyWhenConfirmed(bool confirm)
     {
-        _dialogs.Answer(confirm);
+        _dialogs.Answer(new ConfirmOptionResult(confirm, false));
         var result = await _main.Closing.WindowAsync(emergency: false);
 
-        var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+        var request = Assert.IsType<ConfirmOptionRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal("Close Woodpile", request.Title);
         Assert.True(request.Dangerous);
+        var option = Assert.IsType<ConfirmOption>(request.Option);
+        Assert.Equal("Do not ask again", option.Label);
+        Assert.Equal("Close without this question. You can turn it on again in Settings, General.", option.Tooltip);
+        Assert.Null(option.OffWarning);
+        Assert.False(option.IsChecked);
         Assert.Equal(confirm ? CloseFlow.Result.Ready : CloseFlow.Result.Cancelled, result);
         Assert.Same(_tab, Assert.Single(_main.Tabs));
+        Assert.True(_main.ConfirmClose);
     }
 
     [Theory]
@@ -185,12 +197,187 @@ public sealed class CloseFlowGitTests : IAsyncLifetime
     public async Task DuplicateWindowRequest_DoesNotAskTwice()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _dialogs.AnswerAsync(false, () => gate.Task);
+        _dialogs.AnswerAsync(new ConfirmOptionResult(false, false), () => gate.Task);
         var first = _main.Closing.WindowAsync(emergency: false);
         Assert.Equal(CloseFlow.Result.Ignored, await _main.Closing.WindowAsync(emergency: false));
         gate.SetResult();
         Assert.Equal(CloseFlow.Result.Cancelled, await first);
-        Assert.Single(_dialogs.Shown);
+        Assert.IsType<ConfirmOptionRequest>(Assert.Single(_dialogs.Shown));
+    }
+
+    [Fact]
+    public async Task WindowClose_WithDoNotAskAgain_SavesTheChoice()
+    {
+        _dialogs.Answer(new ConfirmOptionResult(true, true));
+
+        var result = await _main.Closing.WindowAsync(emergency: false);
+
+        Assert.Equal(CloseFlow.Result.Ready, result);
+        Assert.False(_main.ConfirmClose);
+        Assert.True(_main.ConfirmCloseTab);
+        var saved = new SettingsStore(Path.Combine(_folder, "settings.json")).Load();
+        Assert.False(saved.General.ConfirmClose);
+        Assert.True(saved.General.ConfirmCloseTab);
+    }
+
+    [Fact]
+    public async Task WindowCancel_WithDoNotAskAgain_KeepsTheQuestion()
+    {
+        _dialogs.Answer(new ConfirmOptionResult(false, true));
+
+        var result = await _main.Closing.WindowAsync(emergency: false);
+
+        Assert.Equal(CloseFlow.Result.Cancelled, result);
+        Assert.True(_main.ConfirmClose);
+        Assert.True(_main.ConfirmCloseTab);
+        var saved = new SettingsStore(Path.Combine(_folder, "settings.json")).Load();
+        Assert.True(saved.General.ConfirmClose);
+        Assert.True(saved.General.ConfirmCloseTab);
+    }
+
+    [Fact]
+    public async Task WindowClose_WhenTheQuestionIsOff_DoesNotAsk()
+    {
+        _main.TurnOffCloseQuestion();
+        Assert.False(_main.ConfirmClose);
+        Assert.True(_main.ConfirmCloseTab);
+
+        var result = await _main.Closing.WindowAsync(emergency: false);
+
+        Assert.Equal(CloseFlow.Result.Ready, result);
+        Assert.Empty(_dialogs.Shown);
+        var saved = new SettingsStore(Path.Combine(_folder, "settings.json")).Load();
+        Assert.False(saved.General.ConfirmClose);
+        Assert.True(saved.General.ConfirmCloseTab);
+    }
+
+    [Fact]
+    public async Task WindowClose_WhenTheQuestionIsOff_StillAsksAboutARunningOperation()
+    {
+        _main.TurnOffCloseQuestion();
+        var gate = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = _main.Operations.RunAsync(_tab, ProgressTitle.Pull, (_, _) => gate.Task);
+        _dialogs.Answer(true);
+        try
+        {
+            var close = _main.Closing.WindowAsync(emergency: false);
+            gate.TrySetResult(null);
+            await run;
+            Assert.Equal(CloseFlow.Result.Ready, await close);
+            var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+            Assert.Equal("Close Woodpile", request.Title);
+            Assert.NotEqual("Close Woodpile and its open windows?", request.Question);
+            Assert.True(request.Dangerous);
+            Assert.False(_main.ConfirmClose);
+            Assert.True(_main.ConfirmCloseTab);
+        }
+        finally
+        {
+            gate.TrySetResult(null);
+        }
+    }
+
+    [Fact]
+    public async Task TabClose_WithDoNotAskAgain_SavesTheChoice()
+    {
+        _dialogs.Answer(new ConfirmOptionResult(true, true));
+
+        await _main.Closing.TabAsync(_tab);
+
+        Assert.DoesNotContain(_tab, _main.Tabs);
+        Assert.False(_main.ConfirmCloseTab);
+        Assert.True(_main.ConfirmClose);
+        var saved = new SettingsStore(Path.Combine(_folder, "settings.json")).Load();
+        Assert.False(saved.General.ConfirmCloseTab);
+        Assert.True(saved.General.ConfirmClose);
+    }
+
+    [Fact]
+    public async Task TabCancel_WithDoNotAskAgain_KeepsTheQuestion()
+    {
+        _dialogs.Answer(new ConfirmOptionResult(false, true));
+
+        await _main.Closing.TabAsync(_tab);
+
+        Assert.Contains(_tab, _main.Tabs);
+        Assert.True(_main.ConfirmCloseTab);
+        Assert.True(_main.ConfirmClose);
+        var saved = new SettingsStore(Path.Combine(_folder, "settings.json")).Load();
+        Assert.True(saved.General.ConfirmCloseTab);
+        Assert.True(saved.General.ConfirmClose);
+    }
+
+    [Fact]
+    public async Task TabClose_WhenTheQuestionIsOff_DoesNotAsk()
+    {
+        _main.TurnOffCloseTabQuestion();
+        Assert.False(_main.ConfirmCloseTab);
+        Assert.True(_main.ConfirmClose);
+
+        await _main.Closing.TabAsync(_tab);
+
+        Assert.DoesNotContain(_tab, _main.Tabs);
+        Assert.Empty(_dialogs.Shown);
+        var saved = new SettingsStore(Path.Combine(_folder, "settings.json")).Load();
+        Assert.False(saved.General.ConfirmCloseTab);
+        Assert.True(saved.General.ConfirmClose);
+    }
+
+    [Fact]
+    public async Task TabClose_WhenTheQuestionIsOff_StillAsksAboutARunningOperation()
+    {
+        _main.TurnOffCloseTabQuestion();
+        var gate = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = _main.Operations.RunAsync(_tab, ProgressTitle.Pull, (_, _) => gate.Task);
+        _dialogs.Answer(true);
+        try
+        {
+            var close = _main.Closing.TabAsync(_tab);
+            gate.TrySetResult(null);
+            await run;
+            await close;
+            var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+            Assert.Equal("Close tab", request.Title);
+            Assert.NotEqual("Close this repository tab?", request.Question);
+            Assert.True(request.Dangerous);
+            Assert.DoesNotContain(_tab, _main.Tabs);
+            Assert.False(_main.ConfirmCloseTab);
+            Assert.True(_main.ConfirmClose);
+        }
+        finally
+        {
+            gate.TrySetResult(null);
+        }
+    }
+
+    [Fact]
+    public async Task WindowQuestionOff_StillAsksWhenClosingTab()
+    {
+        _main.TurnOffCloseQuestion();
+        _dialogs.Answer(new ConfirmOptionResult(true, false));
+
+        await _main.Closing.TabAsync(_tab);
+
+        var request = Assert.IsType<ConfirmOptionRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal("Close tab", request.Title);
+        Assert.DoesNotContain(_tab, _main.Tabs);
+        Assert.False(_main.ConfirmClose);
+        Assert.True(_main.ConfirmCloseTab);
+    }
+
+    [Fact]
+    public async Task TabQuestionOff_StillAsksWhenClosingWindow()
+    {
+        _main.TurnOffCloseTabQuestion();
+        _dialogs.Answer(new ConfirmOptionResult(true, false));
+
+        var result = await _main.Closing.WindowAsync(emergency: false);
+
+        var request = Assert.IsType<ConfirmOptionRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal("Close Woodpile", request.Title);
+        Assert.Equal(CloseFlow.Result.Ready, result);
+        Assert.True(_main.ConfirmClose);
+        Assert.False(_main.ConfirmCloseTab);
     }
 
     private sealed class ImmediateDispatcher : IUiDispatcher
