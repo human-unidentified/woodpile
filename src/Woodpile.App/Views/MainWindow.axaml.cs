@@ -91,6 +91,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _commitFiles = new(CommitFilesList, () => _historySelectionTab?.CommitDetails);
+        RepositoryTabsHost.Owner = this;
         CommandLogHost.Owner = this;
         StatusBarHost.Owner = this;
         EmptyStateHost.Owner = this;
@@ -621,14 +622,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnCloseTabClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: RepoTabViewModel tab } && DataContext is MainWindowViewModel viewModel)
-        {
-            await RunUiAsync(() => RequestCloseTabAsync(viewModel, tab), "Close tab");
-        }
-    }
-
     private void OnNextTabMenuClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel)
@@ -653,7 +646,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnTabContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal void OnTabContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Control anchor
             || DataContext is not MainWindowViewModel viewModel)

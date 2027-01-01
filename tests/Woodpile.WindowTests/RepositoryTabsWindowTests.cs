@@ -1,0 +1,78 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Woodpile.App.ViewModels;
+using Woodpile.WindowTests.Fixtures;
+
+namespace Woodpile.WindowTests;
+
+[Collection(HeadlessAppCollection.Name)]
+[Trait("Category", "Integration")]
+public sealed class RepositoryTabsWindowTests(HeadlessApp app)
+{
+    [Fact]
+    public async Task ClickOnATab_ActivatesIt()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var firstTab = await driver.OpenAsync(first, commits: 1);
+            var secondTab = await driver.OpenAsync(second, commits: 1);
+            var row = await WaitForRowAsync(driver, firstTab);
+
+            WindowDriver.Click(row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == firstTab.Title));
+
+            await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.ActiveTab, firstTab));
+            Assert.NotSame(firstTab, secondTab);
+        });
+    }
+
+    [Fact]
+    public async Task CloseButton_ClosesItsTab()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var firstTab = await driver.OpenAsync(first, commits: 1);
+            var secondTab = await driver.OpenAsync(second, commits: 1);
+            var row = await WaitForRowAsync(driver, firstTab);
+            await driver.WaitForIdleAsync();
+
+            WindowDriver.Click(row.GetVisualDescendants().OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "Close tab"));
+
+            await driver.ConfirmCloseAsync(driver.Window);
+            await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 1);
+            Assert.Same(secondTab, driver.ViewModel.Tabs.Single());
+        });
+    }
+
+    [Fact]
+    public async Task ContextMenu_HasRenameAndCloseOthers()
+    {
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var row = await WaitForRowAsync(driver, tab);
+
+            row.RaiseEvent(new ContextRequestedEventArgs());
+
+            MenuItem[] items = [];
+            await driver.WaitForAsync(() => (items = driver.Window.GetVisualDescendants().OfType<MenuItem>()
+                .Where(item => item.Header is "Rename repository…" or "Close other tabs").ToArray()).Length == 2);
+            Assert.False(items.Single(item => Equals(item.Header, "Close other tabs")).IsEnabled);
+        });
+    }
+
+    private static async Task<ListBoxItem> WaitForRowAsync(WindowDriver driver, RepoTabViewModel tab)
+    {
+        ListBoxItem? row = null;
+        await driver.WaitForAsync(() => (row = driver.Window.GetVisualDescendants().OfType<ListBoxItem>()
+            .FirstOrDefault(item => ReferenceEquals(item.DataContext, tab))) is { Bounds.Width: > 0 });
+        return row!;
+    }
+}

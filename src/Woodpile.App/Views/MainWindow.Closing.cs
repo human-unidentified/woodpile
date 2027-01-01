@@ -84,7 +84,7 @@ public sealed partial class MainWindow
         Close();
     }
 
-    private static Task RequestCloseTabAsync(MainWindowViewModel viewModel, RepoTabViewModel tab) =>
+    internal static Task RequestCloseTabAsync(MainWindowViewModel viewModel, RepoTabViewModel tab) =>
         viewModel.Closing.TabAsync(tab);
 
     private static Task CloseActiveTabAsync(MainWindowViewModel viewModel) =>

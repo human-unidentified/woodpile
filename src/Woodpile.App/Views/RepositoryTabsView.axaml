@@ -1,0 +1,131 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
+        x:Class="Woodpile.App.Views.RepositoryTabsView"
+        x:DataType="vm:MainWindowViewModel"
+        Padding="8,6,8,0"
+        Background="{DynamicResource WpBgBrush}"
+        BorderThickness="0">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal"
+                    Spacing="{StaticResource Space8}"
+                    Margin="2,0,12,6"
+                    VerticalAlignment="Center">
+            <controls:StrokeIcon Data="{StaticResource IconLogo}"
+                                 Size="16"
+                                 StrokeThickness="1.4"
+                                 Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="Woodpile"
+                       Classes="subtitle"
+                       VerticalAlignment="Center" />
+        </StackPanel>
+        <ListBox Grid.Column="1"
+                 Margin="12,0"
+                 ItemsSource="{Binding Tabs}"
+                 SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
+                 ContextRequested="OnTabContextRequested"
+                 Background="Transparent"
+                 ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="12,6,4,6" />
+                    <Setter Property="Margin" Value="0,0,4,0" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="CornerRadius" Value="6,6,0,0" />
+                    <Setter Property="BorderThickness" Value="1,1,1,0" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="1,1,1,0" />
+                </Style>
+                <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="{DynamicResource WpCardBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="{DynamicResource WpCardBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem:selected">
+                    <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RepoTabViewModel">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}" ToolTip.Tip="{Binding RepoPath}">
+                        <Panel Width="14"
+                               Height="14"
+                               VerticalAlignment="Center">
+                            <Border Width="14"
+                                    Height="14"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Classes="tabSpinner"
+                                    Classes.running="{Binding Progress.ShowsBusySign}"
+                                    RenderTransformOrigin="50%,50%">
+                                <Border.RenderTransform>
+                                    <RotateTransform />
+                                </Border.RenderTransform>
+                                <controls:StrokeIcon Data="{StaticResource IconSpinner}"
+                                                     Size="14"
+                                                     StrokeThickness="1.6"
+                                                     Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                            </Border>
+                            <Ellipse Width="8"
+                                     Height="8"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"
+                                     Fill="{DynamicResource WpDangerBrush}"
+                                     Classes="tabError"
+                                     Classes.pending="{Binding Progress.HasPendingError}" />
+                        </Panel>
+                        <controls:StrokeIcon Data="{StaticResource IconFolder}"
+                                             Size="14"
+                                             IsVisible="{Binding IsWorktree}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Title}"
+                                   Classes="item"
+                                   VerticalAlignment="Center"
+                                   MaxWidth="220"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Title}" />
+                        <Button Classes="flat"
+                                Click="OnCloseTabClick"
+                                Padding="2"
+                                Foreground="{DynamicResource WpMutedBrush}"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="Close tab"
+                                AutomationProperties.Name="Close tab">
+                            <controls:StrokeIcon Data="{StaticResource IconClose}" Size="10" />
+                        </Button>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <Button Grid.Column="2"
+                Classes="flat"
+                Click="OnOpenRepositoryClick"
+                Padding="6,4"
+                Foreground="{DynamicResource WpMutedBrush}"
+                VerticalAlignment="Center"
+                ToolTip.Tip="Open repository. Shortcut: Ctrl+T"
+                AutomationProperties.Name="Open repository">
+            <controls:StrokeIcon Data="{StaticResource IconPlus}" Size="14" />
+        </Button>
+    </Grid>
+</Border>
