@@ -115,6 +115,28 @@ public sealed class UpdateAllWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task PullMenuArrow_IsWideEnough()
+    {
+        using var repo = CreateRepo(rebased: false);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 2);
+            var arrow = driver.Find<Button>("PullMenuButton");
+            await driver.WaitForAsync(() => arrow.IsEffectivelyEnabled);
+            foreach (var (width, height) in new[] { (1400d, 860d), (driver.Window.MinWidth, driver.Window.MinHeight) })
+            {
+                driver.Window.Width = width;
+                driver.Window.Height = height;
+                await driver.WaitForAsync(() => Math.Abs(driver.Window.ClientSize.Width - width) < 0.5);
+                driver.Window.UpdateLayout();
+                Assert.InRange(arrow.Bounds.Width, 16 * 1.2, 16 * 1.3);
+                var arrowRight = arrow.TranslatePoint(new Point(arrow.Bounds.Width, 0), driver.Window)!.Value.X;
+                Assert.True(arrowRight <= driver.Window.ClientSize.Width, $"{width}: arrow ends at {arrowRight}");
+            }
+        });
+    }
+
     [Theory]
     [InlineData(PhysicalKey.Enter)]
     [InlineData(PhysicalKey.Escape)]
