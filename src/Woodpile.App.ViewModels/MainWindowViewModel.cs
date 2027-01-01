@@ -328,15 +328,75 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public string PullRemote { get; set; } = Settings.PullSettings.DefaultRemote;
+    public string PullRemote
+    {
+        get => SettingsModel.Pull.Remote;
+        set
+        {
+            var pull = SettingsModel.Pull;
+            if (SetProperty(pull.Remote, value, pull, static (settings, remote) => settings.Remote = remote)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool PullCommitMerged { get; set; } = Settings.PullSettings.DefaultCommitMerged;
+    public bool PullCommitMerged
+    {
+        get => SettingsModel.Pull.CommitMerged;
+        set
+        {
+            var pull = SettingsModel.Pull;
+            if (SetProperty(pull.CommitMerged, value, pull, static (settings, merge) => settings.CommitMerged = merge)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool PullIncludeMessages { get; set; }
+    public bool PullIncludeMessages
+    {
+        get => SettingsModel.Pull.IncludeMessages;
+        set
+        {
+            var pull = SettingsModel.Pull;
+            if (SetProperty(pull.IncludeMessages, value, pull, static (settings, include) => settings.IncludeMessages = include)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool PullNoFastForward { get; set; }
+    public bool PullNoFastForward
+    {
+        get => SettingsModel.Pull.NoFastForward;
+        set
+        {
+            var pull = SettingsModel.Pull;
+            if (SetProperty(pull.NoFastForward, value, pull, static (settings, fastForwardOnly) => settings.NoFastForward = fastForwardOnly)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public bool PullRebase { get; set; }
+    public bool PullRebase
+    {
+        get => SettingsModel.Pull.Rebase;
+        set
+        {
+            var pull = SettingsModel.Pull;
+            if (SetProperty(pull.Rebase, value, pull, static (settings, rebase) => settings.Rebase = rebase)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
     public string PushRemote { get; set; } = Settings.PushSettings.DefaultRemote;
 
@@ -861,11 +921,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 browserWindow.Height is > 150 and < 100000 ? browserWindow.Height : null,
                 browserWindow.Maximized,
                 settings.Ui.BrowserTreeWidth is > 0 and < 100000 ? settings.Ui.BrowserTreeWidth : 0);
-            PullRemote = settings.Pull.Remote;
-            PullCommitMerged = settings.Pull.CommitMerged;
-            PullIncludeMessages = settings.Pull.IncludeMessages;
-            PullNoFastForward = settings.Pull.NoFastForward;
-            PullRebase = settings.Pull.Rebase;
             PushRemote = settings.Push.Remote;
             PushTrack = settings.Push.Track;
             PushAllTags = settings.Push.AllTags;
@@ -2097,12 +2152,6 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.FilesAsTree = FilesAsTree;
             settings.Ui.HighlightRows = HighlightRows;
             Syntax.WriteTo(settings.Ui);
-            settings.Pull ??= new();
-            settings.Pull.Remote = PullRemote;
-            settings.Pull.CommitMerged = PullCommitMerged;
-            settings.Pull.IncludeMessages = PullIncludeMessages;
-            settings.Pull.NoFastForward = PullNoFastForward;
-            settings.Pull.Rebase = PullRebase;
             settings.Push ??= new();
             settings.Push.Remote = PushRemote;
             settings.Push.Track = PushTrack;
