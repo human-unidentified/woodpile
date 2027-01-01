@@ -442,14 +442,55 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool ShowFullOutput { get; set; }
 
-    [ObservableProperty]
-    private bool _showCommitGuide = Settings.CommitSettings.DefaultShowColumnGuide;
+    public bool ShowCommitGuide
+    {
+        get => SettingsModel.Commit.ShowColumnGuide;
+        set
+        {
+            var commit = SettingsModel.Commit;
+            if (SetProperty(commit.ShowColumnGuide, value, commit, static (settings, show) => settings.ShowColumnGuide = show)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    [ObservableProperty]
-    private int _commitGuideColumn = Settings.CommitSettings.DefaultGuideColumn;
+    public int CommitGuideColumn
+    {
+        get => Settings.CommitSettings.NormalizeGuideColumn(SettingsModel.Commit.GuideColumn);
+        set
+        {
+            var commit = SettingsModel.Commit;
+            var normalized = Settings.CommitSettings.NormalizeGuideColumn(value);
+            if (SetProperty(Settings.CommitSettings.NormalizeGuideColumn(commit.GuideColumn), normalized, commit, static (settings, column) => settings.GuideColumn = column))
+            {
+                foreach (var tab in Tabs)
+                {
+                    tab.SubjectLimit = normalized;
+                }
 
-    [ObservableProperty]
-    private bool _pushAfterCommit;
+                if (!_suppressSave)
+                {
+                    SaveSettings();
+                }
+            }
+        }
+    }
+
+    public bool PushAfterCommit
+    {
+        get => SettingsModel.Commit.PushAfterCommit;
+        set
+        {
+            var commit = SettingsModel.Commit;
+            if (SetProperty(commit.PushAfterCommit, value, commit, static (settings, push) => settings.PushAfterCommit = push)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
     public int WorktreeActiveThresholdMinutes { get; private set; } = Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
 
@@ -681,22 +722,6 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileLog?.Info("app", $"Startup: {elapsedMilliseconds} ms");
 
     partial void OnCommandLogErrorsOnlyChanged(bool value) => RefreshCommandLog();
-
-    partial void OnPushAfterCommitChanged(bool value)
-    {
-        if (!_suppressSave)
-        {
-            SaveSettings();
-        }
-    }
-
-    partial void OnCommitGuideColumnChanged(int value)
-    {
-        foreach (var tab in Tabs)
-        {
-            tab.SubjectLimit = value;
-        }
-    }
 
     public void CloseCommandLog() => IsCommandLogVisible = false;
 
@@ -958,9 +983,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 browserWindow.Maximized,
                 settings.Ui.BrowserTreeWidth is > 0 and < 100000 ? settings.Ui.BrowserTreeWidth : 0);
             ShowFullOutput = settings.Ui.ShowFullOutput;
-            ShowCommitGuide = settings.Commit.ShowColumnGuide;
-            CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
-            PushAfterCommit = settings.Commit.PushAfterCommit;
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
                 : Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
@@ -2185,10 +2207,6 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.FilesAsTree = FilesAsTree;
             settings.Ui.HighlightRows = HighlightRows;
             Syntax.WriteTo(settings.Ui);
-            settings.Commit ??= new();
-            settings.Commit.ShowColumnGuide = ShowCommitGuide;
-            settings.Commit.GuideColumn = CommitGuideColumn;
-            settings.Commit.PushAfterCommit = PushAfterCommit;
             settings.Worktree ??= new();
             settings.Worktree.ActiveThresholdMinutes = WorktreeActiveThresholdMinutes;
             settings.Worktree.PathTemplate = WorktreePathTemplate;
