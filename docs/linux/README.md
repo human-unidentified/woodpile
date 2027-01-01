@@ -1,6 +1,6 @@
 # Woodpile on Linux
 
-**The Linux build is not tested. Use it at your own risk.**
+**The Linux build passed a smoke test on Ubuntu 26.04.1 LTS with Wayland at 166% scaling. Use it at your own risk.**
 
 Woodpile builds for `linux-x64` from the same code as on Windows. Expect problems, and report them as issues.
 
@@ -77,6 +77,6 @@ On Windows 11, WSL can show Linux windows (WSLg). You can run `./Woodpile` insid
 
 ## Known limits
 
-- The author has not run the app on Linux yet.
+- Only a smoke test on Ubuntu 26.04.1 LTS with Wayland at 166% scaling has been done. Fedora, KDE, X11 fallback, and other features were not checked there.
 - CI runs both test projects on Linux, and they must pass. Some cases are about Windows only (for example Windows paths) and do not run there.
 - Opening a terminal and a file manager uses Linux defaults. Set the terminal and editor commands in **Settings → General** if the defaults do not work.

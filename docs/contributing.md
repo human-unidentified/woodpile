@@ -160,7 +160,7 @@ Use the same path: a `fix/…` branch, a pull request, and rebase or squash merg
 
 ## Build on Linux
 
-The Linux build is not tested. Use it at your own risk.
+The Linux build passed a smoke test on Ubuntu 26.04.1 LTS with Wayland at 166% scaling. Use it at your own risk.
 
 Native AOT cannot build for another OS. Run `./build-linux.sh` on Linux, or `build-linux.cmd` on Windows with WSL. The result is in `output/linux-x64`. Every pull request also builds a Linux package in CI.
 
