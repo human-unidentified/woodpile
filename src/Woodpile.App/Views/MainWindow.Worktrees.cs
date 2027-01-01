@@ -145,6 +145,7 @@ public sealed partial class MainWindow
 
         var fullPath = GetSubmoduleFullPath(tab, item);
         AddAction("Open", () => OpenSubmoduleAsync(viewModel, tab, item));
+        MenuBuilder.SetDefault((MenuItem)flyout.Items[^1]!, true);
         AddAction(PlatformText.OpenInFolder, () => RunShellActionAsync(PlatformText.OpenInFolder, () => _platformShell.OpenFolder(fullPath)));
         AddAction("Copy path", () => CopyTextAsync(fullPath));
         flyout.ShowAt(button, showAtPointer: true);

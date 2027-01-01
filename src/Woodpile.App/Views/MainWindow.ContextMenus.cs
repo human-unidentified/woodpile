@@ -348,13 +348,14 @@ public sealed partial class MainWindow
         var editorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
         var editorName = PlatformText.EditorName(viewModel.EditorCommand);
         var editorTarget = editorName.Length > 0 ? editorName : "the editor";
-        AddFileAction(
+        var editorItem = AddFileAction(
             editorLabel,
             () => actions.OpenInEditorAsync(tab.Session, viewModel.EditorCommand, snapshot, token),
             isCommitFile
                 ? $"Open the working file in {editorTarget}, not the file at this commit. It may include uncommitted changes."
                 : $"Open the working file in {editorTarget}. It may include uncommitted changes.",
             DisabledActionRules.OpenInEditorBlockedReason(snapshot, tab.CurrentHeadSha(), workingCheck));
+        MenuBuilder.SetDefault(editorItem, change?.IsDeleted != true && commitFile?.IsDeleted != true);
         AddFileAction(
             PlatformText.ShowInFolder,
             () => actions.ShowInFolderAsync(tab.RepoPath, path, token),
@@ -481,7 +482,8 @@ public sealed partial class MainWindow
         menu.Item(
             "Checkout",
             () => RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token)),
-            isEnabled: !branch.IsCurrent);
+            isEnabled: !branch.IsCurrent,
+            isDefault: true);
         menu.Item(
             $"Merge into {currentBranch}...",
             () => viewModel.Merge.ConfirmAndMergeAsync(tab, branch.Name),
