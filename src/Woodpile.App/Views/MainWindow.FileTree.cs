@@ -31,7 +31,7 @@ public sealed partial class MainWindow
                 tab.CommitDetails.CommitFolderExpansion,
                 row => tab.CommitDetails.SelectCommitRows([row]));
 
-    private bool IsRowInView(ListBox list, int index, double viewHeight) =>
+    internal static bool IsRowInView(ListBox list, int index, double viewHeight) =>
         list.ContainerFromIndex(index) is { } container
         && container.TranslatePoint(default, list) is { } top
         && top.Y >= -0.5
