@@ -6,6 +6,7 @@
 - On Linux Wayland sessions Woodpile uses native Wayland and falls back to X11 when Wayland cannot start.
 - Windows that you can resize, such as Compare branches and Settings, open with the size that you gave them last time.
 - The arrow next to Pull is wider and easier to click.
+- In `Settings`, a click on the name or the description of a check box setting turns it on or off.
 - In a context menu, the item that does the same as a double click is bold.
 - The questions before closing Woodpile and before closing a repository tab have a `Do not ask again` check box, and `Settings`, `General`, can turn each question on again.
 
