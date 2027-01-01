@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- On Linux Wayland sessions Woodpile uses native Wayland and falls back to X11 when Wayland cannot start.
 - Windows that you can resize, such as Compare branches and Settings, open with the size that you gave them last time.
 - The arrow next to Pull is wider and easier to click.
 - In a context menu, the item that does the same as a double click is bold.

@@ -55,12 +55,17 @@ The machine needs:
 
 - `git` 2.32 or later;
 - a desktop session (X11 or Wayland);
-- the libraries that Avalonia needs. On Debian and Ubuntu: `sudo apt install libx11-6 libice6 libsm6 libfontconfig1` (see the [Avalonia docs](https://docs.avaloniaui.net/docs/deployment/debian-ubuntu));
+- X11 libraries. On Debian and Ubuntu: `sudo apt install libx11-6 libice6 libsm6 libfontconfig1` (see the [Avalonia docs](https://docs.avaloniaui.net/docs/deployment/debian-ubuntu));
+- Wayland libraries. On Debian and Ubuntu: `sudo apt install libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 libegl1 libgbm1 libdrm2`. On Fedora: `sudo dnf install libwayland-client libwayland-cursor libwayland-egl libxkbcommon libglvnd-egl mesa-libEGL mesa-libgbm libdrm`;
 - the .NET [runtime dependencies](https://learn.microsoft.com/dotnet/core/install/linux-ubuntu-decision#dependencies), for example `libicu`.
+
+The Wayland packages are shared client and rendering libraries. A working GPU driver is still needed. The Mesa packages are not a fix for every NVIDIA driver problem, and NVIDIA was not verified.
 
 Then run `./Woodpile` from the output folder.
 
-On Windows 11, WSL can show Linux windows (WSLg). You can run `./Woodpile` inside WSL to see the Linux build without a Linux machine.
+On a Wayland session, Woodpile uses native Wayland when `WAYLAND_DISPLAY` is set and `XDG_SESSION_TYPE` is not `x11`. If Wayland cannot start, Woodpile falls back to X11 while starting. It does not switch back to X11 after an error while running. To force X11, start a new process with `WAYLAND_DISPLAY= ./Woodpile`. If Woodpile is already running, single-instance can pass the request to the running Wayland instance instead.
+
+On Windows 11, WSL can show Linux windows (WSLg). You can run `./Woodpile` inside WSL to see the Linux build without a Linux machine. WSLg 1.0.79 advertises `xdg_wm_base` version 1, while `Avalonia.Wayland` 12.2.2 requires version 3, so Woodpile uses X11 there.
 
 ## Files
 
