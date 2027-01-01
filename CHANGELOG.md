@@ -4,6 +4,7 @@
 
 ### Changed
 - Windows that you can resize, such as Compare branches and Settings, open with the size that you gave them last time.
+- The arrow next to Pull is wider and easier to click.
 
 ## [0.7.0] - 2026-12-31
 
