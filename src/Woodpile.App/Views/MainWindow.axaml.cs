@@ -90,6 +90,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _commitFiles = new(CommitFilesList, () => _historySelectionTab?.CommitDetails);
         CommandLogHost.Owner = this;
         StatusBarHost.Owner = this;
         EmptyStateHost.Owner = this;
@@ -118,7 +119,7 @@ public sealed partial class MainWindow : Window
         SidebarBorder.AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
         HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
-        CommitFilesList.SizeChanged += OnCommitFilesSizeChanged;
+        CommitFilesList.SizeChanged += _commitFiles.OnSizeChanged;
         if (Shortcuts.IsMacOS)
         {
             ApplyPlatformMenuGestures(MainMenu.Items);
@@ -265,9 +266,9 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
             _historySelectionTab.CommitDetails.PropertyChanged -= OnCommitDetailsPropertyChanged;
-            _historySelectionTab.CommitDetails.CommitSelectionChanged -= OnCommitSelectionChanged;
-            _historySelectionTab.CommitDetails.CommitRowsShown -= ShowCommitRows;
-            _historySelectionTab.CommitDetails.CommitRowsClearing -= OnCommitRowsClearing;
+            _historySelectionTab.CommitDetails.CommitSelectionChanged -= _commitFiles.ApplySelection;
+            _historySelectionTab.CommitDetails.CommitRowsShown -= _commitFiles.ShowRows;
+            _historySelectionTab.CommitDetails.CommitRowsClearing -= _commitFiles.OnRowsClearing;
             _historySelectionTab.ChangeRowsChanging -= ChangesOverlay.OnChangeRowsChanging;
             _historySelectionTab.ChangeRowsChanged -= ChangesOverlay.OnChangeRowsChanged;
         }
@@ -291,9 +292,9 @@ public sealed partial class MainWindow : Window
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
             tab.CommitDetails.PropertyChanged += OnCommitDetailsPropertyChanged;
-            tab.CommitDetails.CommitSelectionChanged += OnCommitSelectionChanged;
-            tab.CommitDetails.CommitRowsShown += ShowCommitRows;
-            tab.CommitDetails.CommitRowsClearing += OnCommitRowsClearing;
+            tab.CommitDetails.CommitSelectionChanged += _commitFiles.ApplySelection;
+            tab.CommitDetails.CommitRowsShown += _commitFiles.ShowRows;
+            tab.CommitDetails.CommitRowsClearing += _commitFiles.OnRowsClearing;
             tab.ChangeRowsChanging += ChangesOverlay.OnChangeRowsChanging;
             tab.ChangeRowsChanged += ChangesOverlay.OnChangeRowsChanged;
             ApplyGraphColumnWidth(tab);
@@ -307,8 +308,8 @@ public sealed partial class MainWindow : Window
             Dispatcher.UIThread.Post(() => ChangesOverlay.ApplyChangeSelection(tab));
             Dispatcher.UIThread.Post(() =>
             {
-                ApplyCommitSelection();
-                ShowCommitRows(0, reveal: true);
+                _commitFiles.ApplySelection();
+                _commitFiles.ShowRows(0, reveal: true);
             });
         }
     }
