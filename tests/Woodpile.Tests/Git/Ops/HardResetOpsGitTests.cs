@@ -407,6 +407,53 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("new.txt", "new.txt.")]
+    [InlineData("new.txt", "new.txt ")]
+    [InlineData("new/a.txt", "new./a.txt")]
+    public async Task NameThatWindowsReadsAsAnotherFile_RefusesAndKeepsTheNeighbor(string neighbor, string name)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // git for Windows refuses such a name, but a commit from another system can have it.
+        var blob = _repo.Run("rev-parse", "HEAD:kept.txt").StandardOutput.Trim();
+        _repo.Run("-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", $"100644,{blob},{name}");
+        _repo.Run("-c", "core.protectNTFS=false", "commit", "--quiet", "-m", "Target");
+        var commit = Sha("HEAD");
+        _repo.Run("reset", "--quiet", "--mixed", "HEAD^");
+        var head = Sha("HEAD");
+        _repo.WriteFile(neighbor, Mine);
+
+        // Only this prefix keeps a dot or a space at the end of a name.
+        var raw = @"\\?\" + DiscardOps.ToFullPath(_repo.RepoPath, name);
+        var rawFolder = raw[..raw.LastIndexOf('\\')];
+        Directory.CreateDirectory(rawFolder);
+        File.WriteAllText(raw, "junk");
+        try
+        {
+            var scan = await _operations.ScanAsync(commit, TestContext.Current.CancellationToken);
+            var error = await Record.ExceptionAsync(() => _operations.ResetAsync(commit, scan.Files, TestContext.Current.CancellationToken));
+
+            Assert.Empty(_bin.Files);
+            Assert.Equal(Mine, Read(neighbor));
+            Assert.Equal("junk", File.ReadAllText(raw));
+            Assert.Equal(head, Sha("HEAD"));
+            Assert.Contains($"'{name}'", scan.Refusal);
+            Assert.Equal($"Nothing was reset. {scan.Refusal}", Assert.IsType<InvalidOperationException>(error).Message);
+        }
+        finally
+        {
+            File.Delete(raw);
+            if (name.Contains('/'))
+            {
+                Directory.Delete(rawFolder);
+            }
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task EditsInASubmodule_AreNamedOnlyWhenTheResetDiscardsThem(bool recurse)

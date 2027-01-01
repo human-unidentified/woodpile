@@ -141,6 +141,12 @@ public static class DiscardCopyOps
             && !segment.Equals(".git", StringComparison.OrdinalIgnoreCase)
             && !(OperatingSystem.IsWindows() && IsAnotherNameOnWindows(segment)));
 
+    /// <summary>The first of the paths that Windows opens as another file, or null. Always null on other systems.</summary>
+    internal static string? FindAnotherNameOnWindows(IEnumerable<string> paths) =>
+        OperatingSystem.IsWindows()
+            ? paths.FirstOrDefault(path => path.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(IsAnotherNameOnWindows))
+            : null;
+
     // Windows drops a dot or a space at the end, reads some names as devices, and "git~1" is the short name of ".git".
     internal static bool IsAnotherNameOnWindows(string segment) =>
         segment[^1] is '.' or ' '
