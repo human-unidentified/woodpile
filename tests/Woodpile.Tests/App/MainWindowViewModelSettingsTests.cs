@@ -218,6 +218,22 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
     }
 
     [Fact]
+    public void ChangingPushTrack_UpdatesTheLoadedSectionAndSaves()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+        viewModel.LoadPreferences();
+
+        viewModel.PushTrack = false;
+
+        var field = typeof(MainWindowViewModel).GetField("_loadedSettings", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var loaded = (Settings)field.GetValue(viewModel)!;
+        Assert.False(loaded.Push.Track);
+        Assert.False(new SettingsStore(path).Load().Push.Track);
+    }
+
+    [Fact]
     public void NewViewModel_StartsWithTheDefaultsOfTheSettings()
     {
         var defaultsPath = Path.Combine(_folder, "defaults.json");
@@ -245,7 +261,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
             ActiveRepository = loaded.ActiveRepository,
             Fetch = loaded.Fetch,
             Pull = loaded.Pull,
-            Push = new() { Force = loaded.Push.Force },
+            Push = loaded.Push,
         });
     }
 
