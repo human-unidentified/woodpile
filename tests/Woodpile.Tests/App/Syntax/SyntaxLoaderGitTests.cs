@@ -51,7 +51,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         _repo.WriteFile("added.cs", "int added = 1;\n");
         _repo.Run("add", "-A");
 
-        var files = await new DiffParser(_repo.Runner).ReadWorkingDiffAsync(_repo.RepoPath, staged: true);
+        var files = await new DiffParser(_repo.Runner).ReadWorkingDiffAsync(_repo.RepoPath, staged: true, cancellationToken: TestContext.Current.CancellationToken);
         var added = files.Single(file => file.IsNewFile);
         var deleted = files.Single(file => file.IsDeletedFile);
         var addedColors = await LoadAsync(SyntaxFileSource.FromBlobs(added)!);
@@ -72,7 +72,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         _repo.WriteFile("new.txt", text.Replace("value5 = 5", "value5 = 50", StringComparison.Ordinal));
         _repo.Run("add", "-A");
 
-        var file = Assert.Single(await new DiffParser(_repo.Runner).ReadWorkingDiffAsync(_repo.RepoPath, staged: true));
+        var file = Assert.Single(await new DiffParser(_repo.Runner).ReadWorkingDiffAsync(_repo.RepoPath, staged: true, cancellationToken: TestContext.Current.CancellationToken));
         var colors = await LoadAsync(SyntaxFileSource.FromBlobs(file)!);
 
         Assert.True(file.IsRenamed);
@@ -128,7 +128,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var padding = string.Concat(Enumerable.Repeat("int padding = 1;\n", 20_000));
         _repo.WriteFile("a.cs", "int a = 1;\nint b = 2;\nint c = 3;\n" + padding);
 
-        var colors = await Loader().LoadAsync(Repository(), SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs"), 0, 2, default);
+        var colors = await Loader().LoadAsync(Repository(), SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs"), 0, 2, default, TestContext.Current.CancellationToken);
 
         Assert.False(colors.New!.SpansFor(2, "int b = 2;").IsEmpty);
         Assert.True(colors.New.SpansFor(3, "int c = 3;").IsEmpty);
@@ -143,9 +143,9 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var source = SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!;
         var loader = Loader();
 
-        await loader.LoadAsync(Repository(), source, 1, 1, default);
+        await loader.LoadAsync(Repository(), source, 1, 1, default, TestContext.Current.CancellationToken);
         var commands = _log.Entries.Count;
-        var colors = await loader.LoadAsync(Repository(), source, 1, 1, default);
+        var colors = await loader.LoadAsync(Repository(), source, 1, 1, default, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, commands);
         Assert.Equal(commands, _log.Entries.Count);
@@ -158,10 +158,10 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var source = SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs");
         var loader = Loader();
         _repo.WriteFile("a.cs", "int a = 1;\n");
-        await loader.LoadAsync(Repository(), source, 0, 1, default);
+        await loader.LoadAsync(Repository(), source, 0, 1, default, TestContext.Current.CancellationToken);
         _repo.WriteFile("a.cs", "// new text\n");
 
-        var colors = await loader.LoadAsync(Repository(), source, 0, 1, default);
+        var colors = await loader.LoadAsync(Repository(), source, 0, 1, default, TestContext.Current.CancellationToken);
 
         var row = new DiffLine(DiffLineKind.Added, null, 1, "// new text");
         Assert.Equal(SyntaxColorAt.Comment, SyntaxColorAt.Light(colors.New, row, 1, "new"));
@@ -175,11 +175,11 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var loader = Loader();
         _repo.WriteFile("a.cs", "int a = 1;\n");
         var written = File.GetLastWriteTimeUtc(path);
-        await loader.LoadAsync(Repository(), source, 0, 1, default);
+        await loader.LoadAsync(Repository(), source, 0, 1, default, TestContext.Current.CancellationToken);
         _repo.WriteFile("a.cs", "// 3456789\n");
         File.SetLastWriteTimeUtc(path, written);
 
-        var colors = await loader.LoadAsync(Repository(), source, 0, 1, default);
+        var colors = await loader.LoadAsync(Repository(), source, 0, 1, default, TestContext.Current.CancellationToken);
 
         Assert.False(colors.New!.SpansFor(1, "int a = 1;").IsEmpty);
     }
@@ -196,9 +196,9 @@ public sealed class SyntaxLoaderGitTests : IDisposable
             new TextMateThemes(_ => { }),
             new SyntaxCache());
 
-        await loader.LoadAsync(Repository(), source, 2, 2, default);
+        await loader.LoadAsync(Repository(), source, 2, 2, default, TestContext.Current.CancellationToken);
         var commands = _log.Entries.Count;
-        var colors = await loader.LoadAsync(Repository(), source, 2, 2, default);
+        var colors = await loader.LoadAsync(Repository(), source, 2, 2, default, TestContext.Current.CancellationToken);
 
         Assert.Equal(new SyntaxFileColors(null, null), colors);
         Assert.Equal(commands, _log.Entries.Count);
@@ -226,8 +226,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var loader = Loader();
         loader.MaxFileBytes = 8;
 
-        var colors = await loader.LoadAsync(
-            Repository(), SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!, 1, 1, default);
+        var colors = await loader.LoadAsync(Repository(), SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!, 1, 1, default, TestContext.Current.CancellationToken);
 
         Assert.Equal(new SyntaxFileColors(null, null), colors);
         Assert.Contains("--batch-command", Assert.Single(_log.Entries).Arguments);
@@ -242,12 +241,12 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var source = SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!;
         var loader = Loader();
         loader.MaxFileBytes = 8;
-        var small = await loader.LoadAsync(Repository(), source, 1, 1, default);
+        var small = await loader.LoadAsync(Repository(), source, 1, 1, default, TestContext.Current.CancellationToken);
 
         loader.MaxFileBytes = 1024 * 1024;
-        var large = await loader.LoadAsync(Repository(), source, 1, 1, default);
+        var large = await loader.LoadAsync(Repository(), source, 1, 1, default, TestContext.Current.CancellationToken);
         loader.MaxFileBytes = 8;
-        var smallAgain = await loader.LoadAsync(Repository(), source, 1, 1, default);
+        var smallAgain = await loader.LoadAsync(Repository(), source, 1, 1, default, TestContext.Current.CancellationToken);
 
         Assert.Equal(new SyntaxFileColors(null, null), small);
         Assert.NotNull(large.Old);
@@ -269,7 +268,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         };
         var loader = new SyntaxLoader(highlighter, new TextMateThemes(_ => { }), new SyntaxCache());
 
-        var colors = await loader.LoadAsync(Repository(), SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs"), 0, 1, default);
+        var colors = await loader.LoadAsync(Repository(), SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs"), 0, 1, default, TestContext.Current.CancellationToken);
 
         Assert.True(opened);
         Assert.NotNull(colors.New);
@@ -299,7 +298,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
             },
         };
 
-        var colors = await loader.LoadAsync(Repository(), SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs"), 0, 1, default);
+        var colors = await loader.LoadAsync(Repository(), SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs"), 0, 1, default, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, waits);
         Assert.Equal(freeAfterTheFirstTry, colors.New is not null);
@@ -333,9 +332,9 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         highlighter.DuringTheParse = () => loader.MaxFileBytes = 1024;
         var source = SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs");
 
-        await loader.LoadAsync(Repository(), source, 0, 1, default);
-        await loader.LoadAsync(Repository(), source, 0, 1, default);
-        await loader.LoadAsync(Repository(), source, 0, 1, default);
+        await loader.LoadAsync(Repository(), source, 0, 1, default, TestContext.Current.CancellationToken);
+        await loader.LoadAsync(Repository(), source, 0, 1, default, TestContext.Current.CancellationToken);
+        await loader.LoadAsync(Repository(), source, 0, 1, default, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, highlighter.Parses);
     }
@@ -348,8 +347,8 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var loader = new SyntaxLoader(highlighter, new TextMateThemes(_ => { }), new SyntaxCache());
         var source = SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs");
 
-        var cut = await loader.LoadAsync(Repository(), source, 0, 2, default);
-        await loader.LoadAsync(Repository(), source, 0, 2, default);
+        var cut = await loader.LoadAsync(Repository(), source, 0, 2, default, TestContext.Current.CancellationToken);
+        await loader.LoadAsync(Repository(), source, 0, 2, default, TestContext.Current.CancellationToken);
 
         Assert.False(cut.New!.SpansFor(1, "int a = 1;").IsEmpty);
         Assert.Equal(2, highlighter.Parses);
@@ -369,13 +368,13 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var both = SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!;
 
         // One side at a time: the blob, and then the file on disk.
-        await loader.LoadAsync(Repository(), both with { New = null }, 1, 0, () => reported++);
+        await loader.LoadAsync(Repository(), both with { New = null }, 1, 0, () => reported++, TestContext.Current.CancellationToken);
         Assert.Equal(large ? 1 : 0, reported);
-        await loader.LoadAsync(Repository(), both with { Old = null }, 0, 1, () => reported++);
+        await loader.LoadAsync(Repository(), both with { Old = null }, 0, 1, () => reported++, TestContext.Current.CancellationToken);
         Assert.Equal(large ? 2 : 0, reported);
 
         // Cached colors are ready at once.
-        await loader.LoadAsync(Repository(), both, 1, 1, () => reported++);
+        await loader.LoadAsync(Repository(), both, 1, 1, () => reported++, TestContext.Current.CancellationToken);
         Assert.Equal(large ? 2 : 0, reported);
     }
 
@@ -387,10 +386,10 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var file = await ReadWorkingAsync(staged: false);
         var source = SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!;
         var loader = Loader();
-        await loader.LoadAsync(Repository(), source, 1, 1);
+        await loader.LoadAsync(Repository(), source, 1, 1, cancellationToken: TestContext.Current.CancellationToken);
 
         loader.ClearCache();
-        await loader.LoadAsync(Repository(), source, 1, 1);
+        await loader.LoadAsync(Repository(), source, 1, 1, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _log.Entries.Count);
     }

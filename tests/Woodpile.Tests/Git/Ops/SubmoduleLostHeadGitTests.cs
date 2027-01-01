@@ -88,7 +88,7 @@ public sealed class SubmoduleLostHeadGitTests : IDisposable
         }
 
         await AssertLostAsync(_parent.RepoPath, (SubmodulePath, head));
-        await _submodules.UpdateAsync(_parent.RepoPath);
+        await _submodules.UpdateAsync(_parent.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(head, Head(SubmodulePath));
     }
 
@@ -189,7 +189,7 @@ public sealed class SubmoduleLostHeadGitTests : IDisposable
         }
 
         await AssertLostAsync(_parent.RepoPath, expected);
-        await _submodules.UpdateAsync(_parent.RepoPath);
+        await _submodules.UpdateAsync(_parent.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.All(expected, submodule => Assert.NotEqual(submodule.Sha, Head(submodule.Path)));
     }
 
@@ -198,7 +198,7 @@ public sealed class SubmoduleLostHeadGitTests : IDisposable
     {
         _parent.Run("submodule", "--quiet", "deinit", "--force", SubmodulePath);
 
-        Assert.Empty(await _submodules.ReadLostHeadsAsync(_parent.RepoPath));
+        Assert.Empty(await _submodules.ReadLostHeadsAsync(_parent.RepoPath, TestContext.Current.CancellationToken));
     }
 
     private async Task AssertLostAsync(string repoPath, params (string Path, string Sha)[] expected) =>

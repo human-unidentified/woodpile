@@ -20,12 +20,12 @@ public sealed class MergeUnresolveTests
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
         var operations = new MergeOps(repo.Runner);
-        await operations.MergeAsync(repo.RepoPath, "feature");
+        await operations.MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("file.txt", "my merged text");
-        await operations.MarkResolvedAsync(repo.RepoPath, "file.txt");
+        await operations.MarkResolvedAsync(repo.RepoPath, "file.txt", cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(await HasConflictAsync(repo));
 
-        await operations.MarkUnresolvedAsync(repo.RepoPath, "file.txt");
+        await operations.MarkUnresolvedAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.True(await HasConflictAsync(repo));
         Assert.Equal("my merged text", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
@@ -37,10 +37,10 @@ public sealed class MergeUnresolveTests
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
         var operations = new MergeOps(repo.Runner);
-        await operations.MergeAsync(repo.RepoPath, "feature");
-        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt");
+        await operations.MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
+        await operations.TakeTheirsAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
-        await operations.MarkUnresolvedAsync(repo.RepoPath, "file.txt");
+        await operations.MarkUnresolvedAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.True(await HasConflictAsync(repo));
     }

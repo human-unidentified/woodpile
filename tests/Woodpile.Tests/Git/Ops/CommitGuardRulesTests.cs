@@ -58,7 +58,7 @@ public sealed class CommitGuardRulesTests
     [Theory]
     [MemberData(nameof(Secrets))]
     public void Secret_IsFoundOnce(string text, string rule) =>
-        Assert.Equal(rule, Assert.Single(CommitGuardRules.FindSecrets(text)).RuleId);
+        Assert.Equal(rule, Assert.Single(CommitGuardRules.FindSecrets(text, cancellationToken: TestContext.Current.CancellationToken)).RuleId);
 
     [Theory]
     [InlineData("A key starts with -----BEGIN PRIVATE KEY----- and ends with a second line.")]
@@ -77,12 +77,12 @@ public sealed class CommitGuardRulesTests
     [InlineData("token: \"auth/refreshToken/v2/set\"")]
     [InlineData("secret = \"my-app.database-credentials.v2\"")]
     public void OrdinaryText_HasNoMatch(string text) =>
-        Assert.Empty(CommitGuardRules.FindSecrets(text));
+        Assert.Empty(CommitGuardRules.FindSecrets(text, cancellationToken: TestContext.Current.CancellationToken));
 
     [Fact]
     public void Match_HasTheLineAndARepeatedValueComesOnce()
     {
-        var matches = CommitGuardRules.FindSecrets($"one\ntwo {AwsKey}\nthree {AwsKey}\n").ToList();
+        var matches = CommitGuardRules.FindSecrets($"one\ntwo {AwsKey}\nthree {AwsKey}\n", cancellationToken: TestContext.Current.CancellationToken).ToList();
 
         Assert.Equal(2, Assert.Single(matches).Line);
         Assert.DoesNotContain(AwsKey, matches[0].ToString());

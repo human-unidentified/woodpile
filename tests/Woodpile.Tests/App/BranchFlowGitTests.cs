@@ -21,7 +21,7 @@ public sealed class BranchFlowGitTests : IAsyncLifetime
     private MainWindowViewModel _main = null!;
     private RepoTabViewModel _tab = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _repo.WriteFile("a.txt", "first");
         _repo.Commit("Add a file");
@@ -40,13 +40,13 @@ public sealed class BranchFlowGitTests : IAsyncLifetime
         _tab.SetRefreshMode(RefreshMode.Paused);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _tab.Dispose();
         _repo.Dispose();
         RemoteTestHelpers.DeleteDirectory(_remote);
         TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     [Fact]

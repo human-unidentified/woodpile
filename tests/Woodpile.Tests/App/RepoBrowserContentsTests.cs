@@ -164,7 +164,7 @@ public sealed class RepoBrowserContentsTests
         repo.Run("update-index", "--add", "--cacheinfo", "120000", blob, "special/link");
         repo.Run("update-index", "--add", "--cacheinfo", "160000", commit, "special/sub");
         repo.Run("commit", "--quiet", "-m", "Special");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var calls = new List<string>();
         var observed = new List<Task>();
         using var viewModel = CreateControlled(session, new Host(), BrowserReference.Named("refs/heads/main"),
@@ -215,7 +215,7 @@ public sealed class RepoBrowserContentsTests
             start.WriteFile("folder/d.txt", "D");
             start.Commit("First");
         });
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var dependencies = new TestDependencies();
         var calls = new List<ReadCall>();
         var observed = new List<Task>();
@@ -307,7 +307,7 @@ public sealed class RepoBrowserContentsTests
             start.WriteFile("folder/c.txt", "C");
             start.Commit("First");
         });
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var calls = new List<ReadCall>();
         var observed = new List<Task>();
         using var viewModel = CreateControlled(session, new Host(), BrowserReference.Named("refs/heads/main"),
@@ -367,7 +367,7 @@ public sealed class RepoBrowserContentsTests
             start.WriteFile("a.txt", "A");
             start.Commit("First");
         });
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var calls = new List<ReadCall>();
         var observed = new List<Task>();
         using var viewModel = CreateControlled(session, new Host(), BrowserReference.Named("refs/heads/main"),
@@ -403,7 +403,7 @@ public sealed class RepoBrowserContentsTests
             start.WriteFile("a.txt", "A");
             start.Commit("First");
         });
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new Host();
         var calls = new List<ReadCall>();
         var observed = new List<Task>();
@@ -441,7 +441,7 @@ public sealed class RepoBrowserContentsTests
             start.WriteFile("a.txt", "A");
             start.Commit("First");
         });
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var observed = new List<Task>();
         using var viewModel = CreateControlled(session, new Host(), BrowserReference.Named("refs/heads/main"),
             describeError: (summary, exception) => $"{summary} {exception.Message}",
@@ -472,7 +472,7 @@ public sealed class RepoBrowserContentsTests
         repo.WriteFile("a.txt", "new\n");
         repo.Commit("Second");
         var second = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var dependencies = new TestDependencies();
         await using var browser = await OpenAsync(repo, session: session, reference: "refs/heads/snap", dependencies: dependencies.Create());
         var viewModel = browser.ViewModel;
@@ -561,7 +561,7 @@ public sealed class RepoBrowserContentsTests
             start.WriteFile("a.txt", "one\ntwo\n");
             start.Commit("First");
         });
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var cache = new RepoTreeCache();
         var references = new List<WeakReference>();
         for (var i = 0; i < 20; i++)

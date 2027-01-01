@@ -24,10 +24,10 @@ public sealed class MergeRefusedTests
         repo.WriteFile("file.txt", "local edit");
 
         var error = await Assert.ThrowsAsync<GitException>(() =>
-            new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature"));
+            new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("overwritten", error.Message);
-        Assert.Equal(RepoState.Clean, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+        Assert.Equal(RepoState.Clean, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("local edit", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
     }
 
@@ -39,7 +39,7 @@ public sealed class MergeRefusedTests
         repo.Commit("Base");
 
         await Assert.ThrowsAsync<GitException>(() =>
-            new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "no-such-branch"));
+            new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "no-such-branch", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -48,10 +48,10 @@ public sealed class MergeRefusedTests
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
 
-        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.ExitCode);
-        Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+        Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -69,9 +69,9 @@ public sealed class MergeRefusedTests
             repo.WriteFile("file.txt", "local edit");
 
             await Assert.ThrowsAsync<GitException>(() =>
-                new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main")));
+                new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main"), cancellationToken: TestContext.Current.CancellationToken));
 
-            Assert.Equal(RepoState.Clean, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+            Assert.Equal(RepoState.Clean, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -94,7 +94,7 @@ public sealed class MergeRefusedTests
             repo.WriteFile("file.txt", "local edit");
 
             await Assert.ThrowsAsync<GitException>(() =>
-                new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions()));
+                new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions(), cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -117,9 +117,9 @@ public sealed class MergeRefusedTests
             repo.WriteFile("file.txt", "local");
             repo.Commit("Local change");
 
-            await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
+            await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions(), cancellationToken: TestContext.Current.CancellationToken);
 
-            Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+            Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {

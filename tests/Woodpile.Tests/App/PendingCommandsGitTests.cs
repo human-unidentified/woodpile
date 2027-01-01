@@ -11,9 +11,9 @@ public sealed class PendingCommandsGitTests
     public async Task CommandThatWaitsInTheQueue_IsBusyUntilItWrote()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var release = new TaskCompletionSource();
-        var holder = session.RunMutatingAsync(_ => release.Task);
+        var holder = session.RunMutatingAsync(_ => release.Task, TestContext.Current.CancellationToken);
         var commands = new PendingCommands();
         var written = false;
 
@@ -25,7 +25,7 @@ public sealed class PendingCommandsGitTests
         Assert.False(written);
 
         release.SetResult();
-        await idle.WaitAsync(TimeSpan.FromSeconds(10));
+        await idle.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.True(written);
         Assert.False(commands.IsBusy);

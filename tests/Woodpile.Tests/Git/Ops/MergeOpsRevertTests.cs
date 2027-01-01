@@ -17,7 +17,7 @@ public sealed class MergeOpsRevertTests
         repo.WriteFile("added.txt", "added");
         repo.Commit("Add file");
 
-        await new MergeOps(repo.Runner).RevertAsync(repo.RepoPath, Head(repo, "HEAD"));
+        await new MergeOps(repo.Runner).RevertAsync(repo.RepoPath, Head(repo, "HEAD"), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("Revert \"Add file\"", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, "added.txt")));
@@ -30,7 +30,7 @@ public sealed class MergeOpsRevertTests
         using var repo = new TempRepo();
         var target = CreateRevertConflict(repo);
 
-        await new MergeOps(repo.Runner).RevertAsync(repo.RepoPath, target);
+        await new MergeOps(repo.Runner).RevertAsync(repo.RepoPath, target, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Reverting, await ReadStateAsync(repo));
     }
@@ -42,9 +42,9 @@ public sealed class MergeOpsRevertTests
         var target = CreateRevertConflict(repo);
         var headBefore = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await operations.RevertAsync(repo.RepoPath, target);
+        await operations.RevertAsync(repo.RepoPath, target, cancellationToken: TestContext.Current.CancellationToken);
 
-        await operations.AbortAsync(repo.RepoPath, RepoState.Reverting);
+        await operations.AbortAsync(repo.RepoPath, RepoState.Reverting, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
         Assert.Equal(headBefore, Head(repo, "HEAD"));
@@ -57,11 +57,11 @@ public sealed class MergeOpsRevertTests
         var target = CreateRevertConflict(repo);
         var headBefore = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await operations.RevertAsync(repo.RepoPath, target);
+        await operations.RevertAsync(repo.RepoPath, target, cancellationToken: TestContext.Current.CancellationToken);
 
         repo.WriteFile("file.txt", "resolved");
-        await operations.MarkResolvedAsync(repo.RepoPath, "file.txt");
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Reverting);
+        await operations.MarkResolvedAsync(repo.RepoPath, "file.txt", cancellationToken: TestContext.Current.CancellationToken);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Reverting, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
         Assert.Equal(headBefore, Head(repo, "HEAD~1"));
@@ -75,11 +75,11 @@ public sealed class MergeOpsRevertTests
         using var repo = new TempRepo();
         var target = CreateRevertConflict(repo);
         var operations = new MergeOps(repo.Runner);
-        await operations.RevertAsync(repo.RepoPath, target);
-        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        await operations.RevertAsync(repo.RepoPath, target, cancellationToken: TestContext.Current.CancellationToken);
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.ContinueAsync(repo.RepoPath, RepoState.Reverting));
+            () => operations.ContinueAsync(repo.RepoPath, RepoState.Reverting, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("Skip", exception.Message);
         Assert.Equal(RepoState.Reverting, await ReadStateAsync(repo));
@@ -92,10 +92,10 @@ public sealed class MergeOpsRevertTests
         var target = CreateRevertConflict(repo);
         var headBefore = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await operations.RevertAsync(repo.RepoPath, target);
-        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        await operations.RevertAsync(repo.RepoPath, target, cancellationToken: TestContext.Current.CancellationToken);
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken);
 
-        await operations.SkipAsync(repo.RepoPath, RepoState.Reverting);
+        await operations.SkipAsync(repo.RepoPath, RepoState.Reverting, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
         Assert.Equal(headBefore, Head(repo, "HEAD"));

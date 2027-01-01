@@ -11,8 +11,8 @@ public sealed class LocalPipeTests
     {
         using var server = new LocalPipeServer((question, _) => Task.FromResult<string?>($"{question} -> пароль\n"));
 
-        Assert.Equal("a\nb -> пароль\n", await LocalPipeClient.AskAsync(server.PipeName, server.Token, "a\nb"));
-        Assert.Equal("second -> пароль\n", await LocalPipeClient.AskAsync(server.PipeName, server.Token, "second"));
+        Assert.Equal("a\nb -> пароль\n", await LocalPipeClient.AskAsync(server.PipeName, server.Token, "a\nb", TestContext.Current.CancellationToken));
+        Assert.Equal("second -> пароль\n", await LocalPipeClient.AskAsync(server.PipeName, server.Token, "second", TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -27,7 +27,7 @@ public sealed class LocalPipeTests
             return Task.FromResult<string?>("secret");
         });
 
-        Assert.Null(await LocalPipeClient.AskAsync(server.PipeName, token, "question"));
+        Assert.Null(await LocalPipeClient.AskAsync(server.PipeName, token, "question", TestContext.Current.CancellationToken));
         Assert.Equal(0, asked);
     }
 
@@ -36,7 +36,7 @@ public sealed class LocalPipeTests
     {
         using var server = new LocalPipeServer((_, _) => Task.FromResult<string?>(null));
 
-        Assert.Null(await LocalPipeClient.AskAsync(server.PipeName, server.Token, "question"));
+        Assert.Null(await LocalPipeClient.AskAsync(server.PipeName, server.Token, "question", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -54,11 +54,11 @@ public sealed class LocalPipeTests
         using var client = new CancellationTokenSource();
 
         var answer = LocalPipeClient.AskAsync(server.PipeName, server.Token, "question", client.Token);
-        await asked.Task.WaitAsync(Limit);
+        await asked.Task.WaitAsync(Limit, TestContext.Current.CancellationToken);
         await client.CancelAsync();
 
-        Assert.Null(await answer.WaitAsync(Limit));
-        await cancelled.Task.WaitAsync(Limit);
+        Assert.Null(await answer.WaitAsync(Limit, TestContext.Current.CancellationToken));
+        await cancelled.Task.WaitAsync(Limit, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -72,10 +72,10 @@ public sealed class LocalPipeTests
             return "late";
         });
 
-        var answer = LocalPipeClient.AskAsync(server.PipeName, server.Token, "question");
-        await asked.Task.WaitAsync(Limit);
+        var answer = LocalPipeClient.AskAsync(server.PipeName, server.Token, "question", TestContext.Current.CancellationToken);
+        await asked.Task.WaitAsync(Limit, TestContext.Current.CancellationToken);
         server.Dispose();
 
-        Assert.Null(await answer.WaitAsync(Limit));
+        Assert.Null(await answer.WaitAsync(Limit, TestContext.Current.CancellationToken));
     }
 }

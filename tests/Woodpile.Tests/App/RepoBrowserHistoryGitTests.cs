@@ -45,7 +45,7 @@ public sealed class RepoBrowserHistoryGitTests
     {
         using var repo = new TempRepo();
         CommitFile(repo, "a.txt", "one\n", "One");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "main");
         await vm.InitializeAsync();
@@ -248,7 +248,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
         SelectRow(vm, "a.txt");
         var firstScript = source.AddScript();
@@ -296,7 +296,7 @@ public sealed class RepoBrowserHistoryGitTests
         var deps = new TestDependencies();
         var source = new ControlledHistorySource();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
         SelectRow(vm, "a.txt");
         var script = source.AddScript();
@@ -335,7 +335,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
         SelectRow(vm, "a.txt");
         var script = source.AddScript();
@@ -432,7 +432,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
 
         SelectRow(vm, "a.txt");
@@ -470,7 +470,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
         SelectRow(vm, "a.txt");
         var script = source.AddScript();
@@ -498,7 +498,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read, gate);
         SelectRow(vm, "a.txt");
@@ -520,7 +520,7 @@ public sealed class RepoBrowserHistoryGitTests
         secondScript.Complete();
 
         Assert.False(await vm.SelectInputAsync(string.Empty));
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(1, source.Calls);
@@ -547,7 +547,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read, gate);
         SelectRow(vm, "a.txt");
@@ -568,7 +568,7 @@ public sealed class RepoBrowserHistoryGitTests
         var refresh = vm.RefreshAsync();
         await gate.Started;
         Assert.False(await vm.SelectInputAsync(string.Empty));
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         Assert.True(history.IsSuspended);
@@ -595,7 +595,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read, gate);
         SelectRow(vm, "a.txt");
@@ -620,7 +620,7 @@ public sealed class RepoBrowserHistoryGitTests
         secondScript.Complete();
 
         Assert.False(await vm.SelectInputAsync(string.Empty));
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(2, source.Calls);
@@ -643,7 +643,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read, gate);
         SelectRow(vm, "a.txt");
@@ -669,7 +669,7 @@ public sealed class RepoBrowserHistoryGitTests
         secondScript.Complete();
 
         Assert.False(await vm.SelectInputAsync(string.Empty));
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(1, source.Calls);
@@ -721,7 +721,7 @@ public sealed class RepoBrowserHistoryGitTests
 
         await vm.RefreshAsync();
         Assert.NotNull(deferred);
-        await deferred.WaitAsync(TimeSpan.FromSeconds(10));
+        await deferred.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(4, history.Entries.Count);
@@ -741,7 +741,7 @@ public sealed class RepoBrowserHistoryGitTests
         CommitFile(repo, "b.txt", "b1\n", "B1");
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, resolveGate: gate);
         SelectRow(vm, "a.txt");
@@ -764,7 +764,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.Empty(history.SelectedEntries);
 
         gate.Release();
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
         Assert.Equal("History: a.txt (file)", history.Header);
         Assert.Equal(2, history.Entries.Count);
@@ -776,7 +776,7 @@ public sealed class RepoBrowserHistoryGitTests
         await gate.Started;
         SelectRow(vm, "b.txt");
         gate.Release();
-        await refreshB.WaitAsync(TimeSpan.FromSeconds(10));
+        await refreshB.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
         Assert.Equal("History: b.txt (file)", history.Header);
         Assert.Equal("b.txt", Assert.Single(history.Entries).Path);
@@ -792,7 +792,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read, gate);
         SelectRow(vm, "a.txt");
@@ -813,7 +813,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.True(history.IsSuspended);
 
         Assert.False(await vm.SelectInputAsync(string.Empty));
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         Assert.False(history.IsSuspended);
@@ -835,7 +835,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read, gate);
         SelectRow(vm, "a.txt");
@@ -854,7 +854,7 @@ public sealed class RepoBrowserHistoryGitTests
         secondScript.Complete();
 
         Assert.False(await vm.SelectInputAsync(string.Empty));
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         var history = vm.History!;
@@ -875,7 +875,7 @@ public sealed class RepoBrowserHistoryGitTests
         var deps = new TestDependencies { HistoryFirstParent = true };
         var source = new ControlledHistorySource();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
         Assert.True(vm.HistoryFirstParent);
 
@@ -919,7 +919,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
         SelectRow(vm, "a.txt");
         var firstScript = source.AddScript();
@@ -970,7 +970,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read);
         SelectRow(vm, "a.txt");
         var firstScript = source.AddScript();
@@ -1013,7 +1013,7 @@ public sealed class RepoBrowserHistoryGitTests
         var source = new ControlledHistorySource();
         var deps = new TestDependencies();
         using var host = new Host();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, source.Read, gate);
         SelectRow(vm, "a.txt");
@@ -1044,7 +1044,7 @@ public sealed class RepoBrowserHistoryGitTests
         secondScript.Emit(HistoryCommit(c1, "One"));
         secondScript.Complete();
         gate.Release();
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(2, source.Calls);
@@ -1088,7 +1088,7 @@ public sealed class RepoBrowserHistoryGitTests
     {
         using var repo = new TempRepo();
         CommitFile(repo, "a.txt", "one\n", "One");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "main");
         await vm.InitializeAsync();

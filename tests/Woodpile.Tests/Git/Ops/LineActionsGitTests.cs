@@ -163,7 +163,7 @@ public sealed class LineActionsGitTests
         var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
 
         var patch = PatchBuilder.Build(diff, groups);
-        await new IndexOps(runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
+        await new IndexOps(runner).ApplyPatchToIndexAsync(repo.RepoPath, patch, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, patch.Split("\n@@ ").Length - 1);
         Assert.Single(log.Entries, entry => entry.Arguments.Contains("apply"));
@@ -179,7 +179,7 @@ public sealed class LineActionsGitTests
         var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
         // The middle hunk no longer fits the index.
         var index = new IndexOps(repo.Runner);
-        await index.ApplyPatchToIndexAsync(repo.RepoPath, PatchBuilder.BuildHunk(diff, 1));
+        await index.ApplyPatchToIndexAsync(repo.RepoPath, PatchBuilder.BuildHunk(diff, 1), cancellationToken: TestContext.Current.CancellationToken);
         var indexBefore = IndexContent(repo, "file.txt");
         var worktreeBefore = WorktreeContent(repo, "file.txt");
 
@@ -425,7 +425,7 @@ public sealed class LineActionsGitTests
         var diff = await ReadDiffAsync(repo, staged: true);
         Assert.Equal(2, diff.Hunks.Count);
         var patch = PatchBuilder.BuildHunk(diff, 1, reverse: true);
-        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch, reverse: true);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch, reverse: true, cancellationToken: TestContext.Current.CancellationToken);
 
         AssertRenameKept(repo);
         Assert.Equal(RenamedIndexText(withOne: true, withTwo: false), IndexContent(repo, "new.txt"));

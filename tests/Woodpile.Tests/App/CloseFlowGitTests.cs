@@ -21,7 +21,7 @@ public sealed class CloseFlowGitTests : IAsyncLifetime
     private MainWindowViewModel _main = null!;
     private RepoTabViewModel _tab = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _repo.WriteFile("a.txt", "one\n");
         _repo.Commit("First");
@@ -35,12 +35,12 @@ public sealed class CloseFlowGitTests : IAsyncLifetime
         _tab.SetRefreshMode(RefreshMode.Paused);
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _tab.Dispose();
         _repo.Dispose();
         TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     [Theory]

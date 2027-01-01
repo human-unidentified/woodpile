@@ -36,7 +36,7 @@ public sealed class RebaseReplaySafetyGitTests
         repo.Commit("Main");
         repo.Run("switch", "feature");
         repo.Run("mv", "old", "new");
-        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "--autostash", "main"], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "--autostash", "main"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -107,7 +107,7 @@ public sealed class RebaseReplaySafetyGitTests
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
         repo.Run("switch", "feature");
-        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "main"], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "main"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");

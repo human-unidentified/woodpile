@@ -89,8 +89,7 @@ public sealed class PartialChangeOpsTests
         repo.Run("add", "file.txt");
         var before = repo.Run("ls-files", "-s").StandardOutput;
 
-        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(
-            repo.RepoPath, shown, [PatchBuilder.WholeHunk(shown, 0)], unstage);
+        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(repo.RepoPath, shown, [PatchBuilder.WholeHunk(shown, 0)], unstage, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(done);
         Assert.Equal(before, repo.Run("ls-files", "-s").StandardOutput);
@@ -104,10 +103,9 @@ public sealed class PartialChangeOpsTests
         repo.WriteFile("new.txt", Wrap(Edited + Gap + Block));
         repo.Run("add", "new.txt");
         var shown = Assert.Single(
-            await new DiffParser(repo.Runner).ReadWorkingDiffAsync(repo.RepoPath, "new.txt", staged: true, "file.txt"));
+            await new DiffParser(repo.Runner).ReadWorkingDiffAsync(repo.RepoPath, "new.txt", staged: true, "file.txt", cancellationToken: TestContext.Current.CancellationToken));
 
-        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(
-            repo.RepoPath, shown, [PatchBuilder.WholeHunk(shown, 0)], unstage: true);
+        var done = await new PartialChangeOps(repo.Runner).ApplyToIndexAsync(repo.RepoPath, shown, [PatchBuilder.WholeHunk(shown, 0)], unstage: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(done);
         Assert.Equal(Wrap(Block + Gap + Block), repo.Run("show", ":new.txt").StandardOutput);

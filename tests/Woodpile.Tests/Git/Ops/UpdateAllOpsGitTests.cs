@@ -222,7 +222,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.Equal(before, Sha("main"));
         Assert.Empty(Backups());
 
-        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan));
+        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(BranchUpdateOutcome.Rebased, result.Outcome);
         Assert.Equal(target, Sha("main"));
@@ -230,7 +230,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         var backup = Assert.Single(Backups());
         Assert.Equal((before, "main", BackupKind.Head), (backup.Sha, backup.Branch, backup.Kind));
 
-        await new RewriteOps(_repo.Runner).UndoBackupAsync(_repo.RepoPath, backup.RefName, stashLocalChanges: false);
+        await new RewriteOps(_repo.Runner).UndoBackupAsync(_repo.RepoPath, backup.RefName, stashLocalChanges: false, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(before, Sha("main"));
     }
 
@@ -242,7 +242,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
 
         var plan = await PlanAsync();
         Assert.True(plan.Single(step => step.Branch == "topic").NeedsConfirmation);
-        var result = Of("topic", await _ops.RunAsync(_repo.RepoPath, plan));
+        var result = Of("topic", await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(BranchUpdateOutcome.Rebased, result.Outcome);
         Assert.Equal(RemoteSha("topic"), Sha("topic"));
@@ -332,7 +332,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         var late = _repo.Run("commit-tree", "a^{tree}", "-p", "a", "-m", "Late").StandardOutput.Trim();
         _repo.Run("update-ref", "refs/heads/a", late);
 
-        var results = await _ops.RunAsync(_repo.RepoPath, plan);
+        var results = await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal((BranchUpdateOutcome.Failed, "the branch changed after the check"), (Of("a", results).Outcome, Of("a", results).Reason));
         Assert.Equal(late, Sha("a"));
@@ -361,7 +361,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
             }
         };
 
-        var results = await _ops.RunAsync(_repo.RepoPath, plan);
+        var results = await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("working tree is not clean", Of("main", results).Reason);
         Assert.Equal(before, Sha("main"));
@@ -381,7 +381,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         var plan = await PlanAsync();
         File.WriteAllText(PathOf(".git/refs/heads/a.lock"), string.Empty);
 
-        var results = await _ops.RunAsync(_repo.RepoPath, plan);
+        var results = await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(BranchUpdateOutcome.Failed, Of("a", results).Outcome);
         Assert.Contains("a.lock", Of("a", results).Reason);
@@ -411,7 +411,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         _repo.Run("branch", "--no-track", "only-here");
         _repo.Run("config", "--add", "remote.origin.fetch", refspec);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _ops.FetchAsync(_repo.RepoPath));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _ops.FetchAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains(refspec, error.Message);
         Assert.Equal(Sha("main"), Sha("only-here"));
@@ -445,7 +445,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
             };
         }
 
-        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan));
+        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal((BranchUpdateOutcome.Updated, hasLocalCommit), (result.Outcome, result.NeedsAttention));
         Assert.Equal(hasLocalCommit ? $"{path} is on a commit that no branch or tag has" : null, result.SubmoduleProblem);
@@ -527,7 +527,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
             File.WriteAllText(PathOf($"{path}/staged/mine.ign"), "mine");
         };
 
-        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan));
+        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("mine", File.ReadAllText(PathOf($"{path}/staged/mine.ign")));
         Assert.Contains("staged/mine.ign", result.SubmoduleProblem);
@@ -579,7 +579,7 @@ public sealed class UpdateAllOpsGitTests : IDisposable
             local = _repo.Run("-C", nested, "rev-parse", "HEAD").StandardOutput;
         };
 
-        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan));
+        var result = Of("main", await _ops.RunAsync(_repo.RepoPath, plan, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(local, _repo.Run("-C", nested, "rev-parse", "HEAD").StandardOutput);
         Assert.Equal($"{nested} is on a commit that no branch or tag has", result.SubmoduleProblem);
@@ -604,8 +604,8 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         using var stop = new CancellationTokenSource();
         var log = new StopInFolder(PathOf(SubmoduleTestHelpers.SubmodulePath), stop);
         var ops = new UpdateAllOps(new GitRunner(_repo.Runner.ExecutablePath, log));
-        await ops.FetchAsync(_repo.RepoPath);
-        var plan = await ops.BuildPlanAsync(_repo.RepoPath);
+        await ops.FetchAsync(_repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        var plan = await ops.BuildPlanAsync(_repo.RepoPath, TestContext.Current.CancellationToken);
         ops.BeforeSubmodulesForTests = () => log.Armed = true;
 
         var result = Of("main", await ops.RunAsync(_repo.RepoPath, plan, cancellationToken: stop.Token));

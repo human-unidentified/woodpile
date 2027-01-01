@@ -6,7 +6,6 @@ using Woodpile.Git.Parsing;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
-using Xunit.Abstractions;
 
 namespace Woodpile.Tests.Git.Ops;
 

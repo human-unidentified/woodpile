@@ -134,7 +134,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     {
         var first = Commit("a.txt", "one\n", "First");
         Commit("a.txt", "two\n", "Second");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         var opened = new List<BrowserOpenRequest>();
         using var viewModel = new RepoBrowserViewModel(
@@ -179,7 +179,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     {
         var first = Commit("a.txt", "one\n", "First");
         Commit("b.txt", "two\n", "Second");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         var opened = new List<BrowserOpenRequest>();
         using var viewModel = new RepoBrowserViewModel(
@@ -213,7 +213,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     public async Task NavigateAsync_ReportsExactAndFallbackSelections()
     {
         Commit("a.txt", "one\n", "First");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "main");
         await viewModel.InitializeAsync();
@@ -251,7 +251,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     public async Task NavigateAsync_DuringRefSwitch_RetriesAndReportsReferenceChanged()
     {
         Commit("a.txt", "one\n", "First");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         var loads = new List<TaskCompletionSource<string>>();
         var expansionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -289,14 +289,14 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         await initial;
 
         var navigate = viewModel.NavigateAsync("dir/a.txt", TreeEntryKind.Blob, a, CancellationToken.None);
-        await expansionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await expansionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var selectB = viewModel.SelectReferenceAsync(b);
         loads[1].SetResult("b");
         await selectB;
 
         Assert.Equal(
             BrowserPathSelection.ReferenceChanged,
-            await navigate.WaitAsync(TimeSpan.FromSeconds(5)));
+            await navigate.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(b.Value, viewModel.Reference);
     }
 
@@ -304,7 +304,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     public async Task NavigateAsync_UnavailableRefOrFailedFolder_ReturnsFailedWithoutReplacingTheError()
     {
         Commit("a.txt", "one\n", "First");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         using var missing = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "refs/heads/missing");
         await missing.InitializeAsync();
@@ -351,7 +351,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         _repo.WriteFile("a.txt", "one\n");
         _repo.WriteFile("dir/b.txt", "two\n");
         _repo.Commit("Base");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "main");
         await viewModel.InitializeAsync();
@@ -372,7 +372,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     public async Task NavigateAsync_AfterInFlightRekey_ReportsReferenceChangedAndKeepsSelection()
     {
         Commit("a.txt", "one\n", "First");
-        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var host = new Host();
         var registry = new BrowserWindowRegistry<object>();
         var window = registry.Add(_repo.RepoPath, "refs/heads/a", (_, _) => new object());

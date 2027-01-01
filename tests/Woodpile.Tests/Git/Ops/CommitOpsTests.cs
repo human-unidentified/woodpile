@@ -15,13 +15,13 @@ public sealed class CommitOpsTests
         repo.Run("add", "file.txt");
         var commits = new CommitOps(repo.Runner);
 
-        await commits.CommitAsync(repo.RepoPath, "Initial subject\n\nBody line");
+        await commits.CommitAsync(repo.RepoPath, "Initial subject\n\nBody line", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("Initial subject\n\nBody line", await repo.ReadHeadMessageAsync());
-        Assert.False(await commits.IsHeadOnRemoteAsync(repo.RepoPath));
+        Assert.False(await commits.IsHeadOnRemoteAsync(repo.RepoPath, TestContext.Current.CancellationToken));
 
         repo.WriteFile("file.txt", "changed");
         repo.Run("add", "file.txt");
-        await commits.CommitAsync(repo.RepoPath, "Amended subject", amend: true);
+        await commits.CommitAsync(repo.RepoPath, "Amended subject", amend: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("Amended subject", await repo.ReadHeadMessageAsync());
         Assert.Equal(1, int.Parse(repo.Run("rev-list", "--count", "HEAD").StandardOutput.Trim(), CultureInfo.InvariantCulture));
     }
@@ -34,7 +34,7 @@ public sealed class CommitOpsTests
         repo.Run("add", "file.txt");
         var commits = new CommitOps(repo.Runner);
 
-        await commits.CommitAsync(repo.RepoPath, "Subject", signOff: true);
+        await commits.CommitAsync(repo.RepoPath, "Subject", signOff: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             "Signed-off-by: Woodpile Test <woodpile@example.invalid>",
@@ -58,8 +58,8 @@ public sealed class CommitOpsTests
         var commits = new CommitOps(repo.Runner);
 
         await Assert.ThrowsAsync<Woodpile.Git.Running.GitException>(
-            () => commits.CommitAsync(repo.RepoPath, "Blocked"));
-        await commits.CommitAsync(repo.RepoPath, "Allowed", noVerify: true);
+            () => commits.CommitAsync(repo.RepoPath, "Blocked", cancellationToken: TestContext.Current.CancellationToken));
+        await commits.CommitAsync(repo.RepoPath, "Allowed", noVerify: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("Allowed", await repo.ReadHeadMessageAsync());
     }
@@ -80,7 +80,7 @@ public sealed class CommitOpsTests
         while (!File.Exists(started))
         {
             Assert.False(commit.IsCompleted, "The commit ended before the hook started.");
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         await cancellation.CancelAsync();
@@ -125,7 +125,7 @@ public sealed class CommitOpsTests
     {
         using var repo = new TempRepo();
 
-        var identity = await new CommitOps(repo.Runner).ReadIdentityAsync(repo.RepoPath);
+        var identity = await new CommitOps(repo.Runner).ReadIdentityAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(new CommitIdentity("Woodpile Test", "woodpile@example.invalid"), identity);
         Assert.True(identity.IsComplete);

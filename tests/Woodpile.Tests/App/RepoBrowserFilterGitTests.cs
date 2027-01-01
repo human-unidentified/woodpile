@@ -107,7 +107,7 @@ public sealed class RepoBrowserFilterGitTests
             && vm.FilterResults[0].Path == "folder/old.txt"
             && !vm.IsFilterLoading);
         var activation = vm.ActivateFilterResultAsync(vm.FilterResults[0]);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         vm.FilterText = "new";
         gate.SetResult();
@@ -191,7 +191,7 @@ public sealed class RepoBrowserFilterGitTests
             && !vm.IsFilterLoading);
 
         var activation = vm.ActivateFilterResultAsync(vm.FilterResults[0]);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         vm.DetailMode = BrowserDetailMode.History;
         gate.SetResult();
 
@@ -207,12 +207,11 @@ public sealed class RepoBrowserFilterGitTests
         repo.WriteFile("source.txt", "content");
         repo.Commit("First");
         var blob = repo.Run("rev-parse", "HEAD:source.txt").StandardOutput.Trim();
-        var tree = await repo.Runner.RunAsync(repo.RepoPath, ["mktree", "-z"],
-            new GitOptions
-            {
-                StandardInput = $"100644 blob {blob}\tline\nfile.txt\0" +
+        var tree = await repo.Runner.RunAsync(repo.RepoPath, ["mktree", "-z"], new GitOptions
+        {
+            StandardInput = $"100644 blob {blob}\tline\nfile.txt\0" +
                 $"100644 blob {blob}\ttab\tfile.txt\0"
-            });
+        }, cancellationToken: TestContext.Current.CancellationToken);
         var commit = repo.Run("commit-tree", tree.StandardOutput.Trim(), "-m", "Add paths").StandardOutput.Trim();
         repo.Run("update-ref", "refs/heads/main", commit);
 
@@ -707,7 +706,7 @@ public sealed class RepoBrowserFilterGitTests
         var vm = fixture.ViewModel;
         await vm.InitializeAsync();
         vm.FilterText = "file";
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.False(token.IsCancellationRequested);
 
         vm.Dispose();

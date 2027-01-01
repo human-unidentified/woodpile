@@ -33,9 +33,9 @@ public sealed class WorktreeLossGitTests : IDisposable
     [Fact]
     public async Task SubmoduleThatIsNotInitialized_HasNothingToLose()
     {
-        Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
 
-        await new WorktreeOps(_repo.Runner).RemoveAsync(_repo.RepoPath, _path, force: false);
+        await new WorktreeOps(_repo.Runner).RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(Directory.Exists(_path));
     }
 
@@ -49,13 +49,13 @@ public sealed class WorktreeLossGitTests : IDisposable
             Directory.CreateDirectory(Path.Combine(_repo.RepoPath, ".git", "worktrees", "linked", "modules"));
         }
         Directory.CreateDirectory(Path.Combine(_submodule, "nested"));
-        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, []));
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, [], TestContext.Current.CancellationToken));
         File.WriteAllText(Path.Combine(_submodule, "nested", "ignored.txt"), "keep");
         File.WriteAllText(Path.Combine(_repo.RepoPath, ".git", "info", "exclude"), "*.txt\n");
 
-        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, []));
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, [], TestContext.Current.CancellationToken));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (1, 1)));
+            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (1, 1), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("libs/child", error.Message);
         Assert.Equal("keep", File.ReadAllText(Path.Combine(_submodule, "nested", "ignored.txt")));
     }
@@ -64,10 +64,10 @@ public sealed class WorktreeLossGitTests : IDisposable
     public async Task InitializedGitlink_IsSafeOnlyWhenDisclosed()
     {
         InitializeSubmodule();
-        var submodules = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var submodules = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
 
-        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, submodules));
-        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, []));
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, submodules, TestContext.Current.CancellationToken));
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, [], TestContext.Current.CancellationToken));
     }
 
     [NeedsFact(MachineAbility.SymbolicLink)]
@@ -84,8 +84,8 @@ public sealed class WorktreeLossGitTests : IDisposable
     {
         Directory.Delete(_submodule);
         File.WriteAllText(_submodule, "replacement");
-        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, []));
-        Assert.True((await _reader.ReadChangesAsync(_path, [])).Files > 0);
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, [], TestContext.Current.CancellationToken));
+        Assert.True((await _reader.ReadChangesAsync(_path, [], TestContext.Current.CancellationToken)).Files > 0);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         Directory.Delete(_submodule);
         File.WriteAllText(_submodule, "replacement");
         Assert.Empty(_repo.Run("-C", _path, "status", "--porcelain").StandardOutput);
-        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, []));
+        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, [], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -108,10 +108,10 @@ public sealed class WorktreeLossGitTests : IDisposable
         _repo.Run("-C", _path, "submodule", "--quiet", "add", _child.RepoPath, "other child");
         _repo.Run("-C", _path, "commit", "--quiet", "-am", "Add gitlinks");
         File.WriteAllText(Path.Combine(_path, "other child", "child.txt"), "changed");
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
 
         Assert.Contains("other child", _repo.Run("-C", _path, "status", "--porcelain").StandardOutput);
-        Assert.True((await _reader.ReadChangesAsync(_path, shown)).Files > 0);
+        Assert.True((await _reader.ReadChangesAsync(_path, shown, TestContext.Current.CancellationToken)).Files > 0);
     }
 
     [Theory]
@@ -126,9 +126,9 @@ public sealed class WorktreeLossGitTests : IDisposable
         File.WriteAllText(gitFile, pointer + lineEnding);
 
         Assert.NotEmpty(_repo.Run("-C", _path, "rev-parse", "--git-dir").StandardOutput);
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
         Assert.Empty(shown);
-        Assert.Contains("libs/child", await _reader.ReadGitlinkSnapshotAsync(_path, shown));
+        Assert.Contains("libs/child", await _reader.ReadGitlinkSnapshotAsync(_path, shown, TestContext.Current.CancellationToken));
     }
 
     [NeedsFact(MachineAbility.SymbolicLink)]
@@ -184,12 +184,12 @@ public sealed class WorktreeLossGitTests : IDisposable
     public async Task StaleMetadataDoesNotDiscloseAnotherGitDirectory()
     {
         InitializeSubmodule();
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
         MoveCheckoutGitEntry();
         File.WriteAllText(Path.Combine(_submodule, ".git"), $"gitdir: {Path.Combine(_child.RepoPath, ".git")}\n");
 
-        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, shown));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, shown, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -203,10 +203,10 @@ public sealed class WorktreeLossGitTests : IDisposable
             return;
         }
         _repo.Run("-C", _path, "submodule", "--quiet", "add", "--name", "test-module", _child.RepoPath, name);
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
 
         Assert.Contains(shown, submodule => submodule.Path == name);
-        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, shown));
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, shown, TestContext.Current.CancellationToken));
     }
 
     [NeedsFact(MachineAbility.DenyList)]
@@ -230,10 +230,10 @@ public sealed class WorktreeLossGitTests : IDisposable
         _repo.Run("-C", _path, "submodule", "--quiet", "add", _child.RepoPath, "sibling");
         Directory.CreateDirectory(_submodule);
         File.WriteAllText(Path.Combine(_submodule, "keep"), "original");
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
 
         Assert.Contains(shown, submodule => submodule.Path == "sibling");
-        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, shown));
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, shown, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -256,10 +256,10 @@ public sealed class WorktreeLossGitTests : IDisposable
             File.WriteAllText(Path.Combine(nested, "keep"), "original");
         }
 
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
         Assert.Contains(shown, submodule => submodule.Path == "libs/child");
         Assert.Equal(initialized, shown.Any(submodule => submodule.Path == "libs/child/nested"));
-        var unsafePaths = await _reader.ReadUnsafeGitlinksAsync(_path, shown);
+        var unsafePaths = await _reader.ReadUnsafeGitlinksAsync(_path, shown, TestContext.Current.CancellationToken);
         Assert.Equal(initialized ? [] : ["libs/child/nested"], unsafePaths);
     }
 
@@ -271,8 +271,8 @@ public sealed class WorktreeLossGitTests : IDisposable
         _repo.Run("-C", _submodule, "update-index", "--add", "--cacheinfo", $"160000,{sha},nested");
         var nested = Path.Combine(_submodule, "nested");
         Directory.CreateDirectory(nested);
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
-        var snapshot = await _reader.ReadGitlinkSnapshotAsync(_path, shown);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
+        var snapshot = await _reader.ReadGitlinkSnapshotAsync(_path, shown, TestContext.Current.CancellationToken);
         Assert.Contains("libs/child/nested", snapshot);
         _repo.Run("-C", _submodule, "rm", "--cached", "-f", "--", "nested");
         Directory.CreateDirectory(nested);
@@ -280,7 +280,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         File.WriteAllText(file, "original");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (1, 1), snapshot));
+            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (1, 1), snapshot, TestContext.Current.CancellationToken));
 
         Assert.Contains("libs/child/nested", error.Message);
         Assert.Equal("original", File.ReadAllText(file));
@@ -292,15 +292,15 @@ public sealed class WorktreeLossGitTests : IDisposable
         InitializeSubmodule();
         _repo.Run("-C", _submodule, "submodule", "--quiet", "add", _child.RepoPath, "nested");
         var nested = Path.Combine(_submodule, "nested");
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
-        var snapshot = await _reader.ReadGitlinkSnapshotAsync(_path, shown);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
+        var snapshot = await _reader.ReadGitlinkSnapshotAsync(_path, shown, TestContext.Current.CancellationToken);
         Assert.Contains("libs/child/nested", snapshot);
         _repo.Run("-C", _submodule, "rm", "--cached", "-f", "--", "nested");
         var file = Path.Combine(nested, "keep.txt");
         File.WriteAllText(file, "original");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (1, 1), snapshot));
+            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (1, 1), snapshot, TestContext.Current.CancellationToken));
 
         Assert.Contains("libs/child/nested", error.Message);
         Assert.Equal("original", File.ReadAllText(file));
@@ -311,7 +311,7 @@ public sealed class WorktreeLossGitTests : IDisposable
     [InlineData(false)]
     public async Task SubmoduleInitThatFails_NeedsForceAlthoughNothingIsLost(bool realInit)
     {
-        Assert.False(await _reader.HasSubmoduleFoldersAsync(_path));
+        Assert.False(await _reader.HasSubmoduleFoldersAsync(_path, TestContext.Current.CancellationToken));
         if (realInit)
         {
             _repo.Run("config", "submodule.libs/child.url", Path.Combine(_repo.RepoPath, "missing"));
@@ -322,12 +322,12 @@ public sealed class WorktreeLossGitTests : IDisposable
             Directory.CreateDirectory(Path.Combine(_repo.RepoPath, ".git", "worktrees", "linked", "modules"));
         }
 
-        Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
-        Assert.True(await _reader.HasSubmoduleFoldersAsync(_path));
+        Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
+        Assert.True(await _reader.HasSubmoduleFoldersAsync(_path, TestContext.Current.CancellationToken));
 
         var worktrees = new WorktreeOps(_repo.Runner);
-        await Assert.ThrowsAsync<GitException>(() => worktrees.RemoveAsync(_repo.RepoPath, _path, force: false));
-        await worktrees.RemoveAsync(_repo.RepoPath, _path, force: true);
+        await Assert.ThrowsAsync<GitException>(() => worktrees.RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken));
+        await worktrees.RemoveAsync(_repo.RepoPath, _path, force: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(Directory.Exists(_path));
     }
 
@@ -344,15 +344,15 @@ public sealed class WorktreeLossGitTests : IDisposable
         RunInSubmodule("stash", "--quiet");
         TestDirectory.Delete(_path);
 
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
         Assert.Equal([new WorktreeSubmodule("libs/child", 1, 1)], WithoutGitDirectory(shown));
-        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (0, 0)));
+        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0), cancellationToken: TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (0, 0), cancellationToken: TestContext.Current.CancellationToken));
 
         // git does not refuse here, so only the question protects the submodule.
         var gitDir = Path.Combine(_repo.RepoPath, ".git", "worktrees", "linked");
         Assert.True(Directory.Exists(gitDir));
-        await new WorktreeOps(_repo.Runner).RemoveAsync(_repo.RepoPath, _path, force: false);
+        await new WorktreeOps(_repo.Runner).RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(Directory.Exists(gitDir));
     }
 
@@ -364,13 +364,13 @@ public sealed class WorktreeLossGitTests : IDisposable
         InitializeSubmodule();
         _repo.Run("config", "status.showUntrackedFiles", "no");
         RunInSubmodule("config", "status.showUntrackedFiles", "no");
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
-        Assert.Equal(0, await _reader.CountChangesAsync(_path));
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
+        Assert.Equal(0, await _reader.CountChangesAsync(_path, TestContext.Current.CancellationToken));
 
         File.WriteAllText(Path.Combine(_path, file), "new");
 
-        Assert.Equal(1, await _reader.CountChangesAsync(_path));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0)));
+        Assert.Equal(1, await _reader.CountChangesAsync(_path, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -378,10 +378,10 @@ public sealed class WorktreeLossGitTests : IDisposable
     {
         TestDirectory.Delete(_path);
 
-        Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
-        Assert.False(await _reader.HasSubmoduleFoldersAsync(_path));
-        Assert.Null(await _reader.ReadIgnoredExampleAsync(_path));
-        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (0, 0));
+        Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken));
+        Assert.False(await _reader.HasSubmoduleFoldersAsync(_path, TestContext.Current.CancellationToken));
+        Assert.Null(await _reader.ReadIgnoredExampleAsync(_path, TestContext.Current.CancellationToken));
+        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (0, 0), cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -391,30 +391,30 @@ public sealed class WorktreeLossGitTests : IDisposable
     {
         InitializeSubmodule();
         _repo.Run("config", "submodule.libs/child.ignore", ignore);
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
-        Assert.Equal(0, await _reader.CountChangesAsync(_path));
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
+        Assert.Equal(0, await _reader.CountChangesAsync(_path, TestContext.Current.CancellationToken));
 
         File.WriteAllText(Path.Combine(_submodule, "child.txt"), "edited");
         File.WriteAllText(Path.Combine(_submodule, "new.txt"), "new");
 
-        Assert.Equal(1, await _reader.CountChangesAsync(_path));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0)));
+        Assert.Equal(1, await _reader.CountChangesAsync(_path, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task ChangedSubmoduleThatIsListed_IsNotAChangedFile()
     {
         InitializeSubmodule();
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
         CommitInSubmodule("Moved");
-        Assert.Equal((1, 0), await _reader.ReadChangesAsync(_path, shown));
-        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, []));
+        Assert.Equal((1, 0), await _reader.ReadChangesAsync(_path, shown, TestContext.Current.CancellationToken));
+        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, [], TestContext.Current.CancellationToken));
 
         _repo.Run("-C", _path, "add", "libs/child");
         _repo.Run("-C", _path, "mv", ".gitmodules", "moved file.txt");
         File.WriteAllText(Path.Combine(_path, "new.txt"), "new");
 
-        Assert.Equal((3, 2), await _reader.ReadChangesAsync(_path, shown));
+        Assert.Equal((3, 2), await _reader.ReadChangesAsync(_path, shown, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -422,25 +422,25 @@ public sealed class WorktreeLossGitTests : IDisposable
     {
         InitializeSubmodule();
         File.WriteAllText(Path.Combine(_submodule, "child.txt"), "edited");
-        var submodules = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
-        var shown = await _reader.ReadChangesAsync(_path, submodules);
+        var submodules = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
+        var shown = await _reader.ReadChangesAsync(_path, submodules, TestContext.Current.CancellationToken);
         Assert.Equal((1, 0), shown);
-        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, submodules, shown);
+        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, submodules, shown, cancellationToken: TestContext.Current.CancellationToken);
 
         File.WriteAllText(Path.Combine(_path, "new.txt"), "late");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, submodules, shown));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, submodules, shown, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task FileInThePlaceOfASubmodule_IsAChangedFile()
     {
         InitializeSubmodule();
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
         TestDirectory.Delete(_submodule);
         File.WriteAllText(_submodule, "a file now");
 
-        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, shown));
+        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, shown, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -452,14 +452,14 @@ public sealed class WorktreeLossGitTests : IDisposable
         _child.Run("tag", "v1");
         RunInSubmodule("fetch", "--quiet", "--tags");
 
-        Assert.Equal(1, Assert.Single(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)).CommitsOnNoRemoteBranch);
+        Assert.Equal(1, Assert.Single(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken)).CommitsOnNoRemoteBranch);
     }
 
     [Fact]
     public async Task CleanWorktree_ShowsWhatOnlyItsSubmoduleHas()
     {
         InitializeSubmodule();
-        Assert.Equal([new WorktreeSubmodule("libs/child", 0, 0)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)));
+        Assert.Equal([new WorktreeSubmodule("libs/child", 0, 0)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken)));
 
         RunInSubmodule("switch", "--quiet", "-c", "local");
         CommitInSubmodule("On a branch");
@@ -471,10 +471,10 @@ public sealed class WorktreeLossGitTests : IDisposable
         RunInSubmodule("stash", "--quiet");
         _repo.Run("-C", _path, "commit", "--quiet", "-am", "Move the submodule");
 
-        Assert.Equal(0, await _reader.CountChangesAsync(_path));
-        Assert.Equal([new WorktreeSubmodule("libs/child", 2, 2)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)));
+        Assert.Equal(0, await _reader.CountChangesAsync(_path, TestContext.Current.CancellationToken));
+        Assert.Equal([new WorktreeSubmodule("libs/child", 2, 2)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken)));
         // git refuses here, and only "--force" deletes the submodule.
-        await Assert.ThrowsAsync<GitException>(() => new WorktreeOps(_repo.Runner).RemoveAsync(_repo.RepoPath, _path, force: false));
+        await Assert.ThrowsAsync<GitException>(() => new WorktreeOps(_repo.Runner).RemoveAsync(_repo.RepoPath, _path, force: false, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -484,7 +484,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         _repo.Run("-C", _path, "rm", "--quiet", "libs/child");
         _repo.Run("-C", _path, "commit", "--quiet", "-m", "Remove the submodule");
 
-        Assert.Equal("libs/child", Assert.Single(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)).Path);
+        Assert.Equal("libs/child", Assert.Single(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken)).Path);
     }
 
     [Fact]
@@ -493,7 +493,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         _repo.Run("clone", "--quiet", _child.RepoPath, Path.Combine(_path, "own"));
         _repo.Run("-C", _path, "add", "own");
 
-        Assert.Equal([new WorktreeSubmodule("own", 0, 0)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)));
+        Assert.Equal([new WorktreeSubmodule("own", 0, 0)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken)));
     }
 
     [Theory]
@@ -505,16 +505,16 @@ public sealed class WorktreeLossGitTests : IDisposable
         if (onlyTheGitFileIsGone)
         {
             CommitInSubmodule("Only here");
-            Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+            Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
             File.Delete(Path.Combine(_path, ".git"));
             Assert.Equal(
                 [new WorktreeSubmodule(Path.GetFullPath(_submodule), 1, 0)],
-                WithoutGitDirectory(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath)));
+                WithoutGitDirectory(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath, TestContext.Current.CancellationToken)));
             return;
         }
 
         TestDirectory.Delete(_path);
-        Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+        Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -529,22 +529,22 @@ public sealed class WorktreeLossGitTests : IDisposable
         holder.Run("-C", worktree, "submodule", "--quiet", "update", "--init");
         TestDirectory.Delete(worktree);
 
-        Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(clone));
+        Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(clone, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task IgnoredFiles_GiveAFileBeforeAFolder()
     {
-        Assert.Null(await _reader.ReadIgnoredExampleAsync(_path));
+        Assert.Null(await _reader.ReadIgnoredExampleAsync(_path, TestContext.Current.CancellationToken));
 
         File.WriteAllText(Path.Combine(_repo.RepoPath, ".git", "info", "exclude"), "build/\n.env\n");
         Directory.CreateDirectory(Path.Combine(_path, "build"));
         File.WriteAllText(Path.Combine(_path, "build", "out.txt"), "out");
-        Assert.Equal("build/", await _reader.ReadIgnoredExampleAsync(_path));
+        Assert.Equal("build/", await _reader.ReadIgnoredExampleAsync(_path, TestContext.Current.CancellationToken));
 
         File.WriteAllText(Path.Combine(_path, "libs", ".env"), "secret");
         File.WriteAllText(Path.Combine(_path, "libs", "new.txt"), "new");
-        Assert.Equal("libs/.env", await _reader.ReadIgnoredExampleAsync(_path));
+        Assert.Equal("libs/.env", await _reader.ReadIgnoredExampleAsync(_path, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -556,7 +556,7 @@ public sealed class WorktreeLossGitTests : IDisposable
     public async Task ChangeDuringTheQuestion_IsRefused(string change, bool changesConfirmed, bool refused)
     {
         InitializeSubmodule();
-        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path, TestContext.Current.CancellationToken);
         if (change == "commit")
         {
             CommitInSubmodule("Late");
@@ -566,7 +566,7 @@ public sealed class WorktreeLossGitTests : IDisposable
             File.WriteAllText(Path.Combine(_path, "new.txt"), "late");
         }
 
-        var error = await Record.ExceptionAsync(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, changesConfirmed ? (1, 1) : (0, 0)));
+        var error = await Record.ExceptionAsync(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, changesConfirmed ? (1, 1) : (0, 0), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(refused, error is InvalidOperationException);
         Assert.True(error is null || error.Message.StartsWith("Nothing was deleted. ", StringComparison.Ordinal), error?.Message);

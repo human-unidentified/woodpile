@@ -14,7 +14,7 @@ public sealed class StatusParserSpecialCaseGitTests
         repo.WriteFile("first.txt", "content");
         repo.Run("add", "first.txt");
 
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("main", status.Branch);
         var change = Assert.Single(status.Changes);

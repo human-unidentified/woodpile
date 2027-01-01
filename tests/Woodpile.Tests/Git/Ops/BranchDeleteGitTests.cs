@@ -39,7 +39,7 @@ public sealed class BranchDeleteGitTests : IDisposable
         var newer = _repo.Run("commit-tree", "-p", _tip, "-m", "Newer", _tip + "^{tree}").StandardOutput.Trim();
         var operations = OperationsWithBackupHook(() => _repo.Run("update-ref", "refs/heads/topic", newer));
 
-        var error = await Record.ExceptionAsync(() => operations.DeleteAsync(_repo.RepoPath, "topic", force: true));
+        var error = await Record.ExceptionAsync(() => operations.DeleteAsync(_repo.RepoPath, "topic", force: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(newer, FindSha("refs/heads/topic"));
         Assert.Equal(
@@ -82,7 +82,7 @@ public sealed class BranchDeleteGitTests : IDisposable
             StringComparison.Ordinal);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, branch, force: true));
+            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, branch, force: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.StartsWith($"Branch '{branch}' {reason} worktree '", error.Message, StringComparison.Ordinal);
         Assert.Contains(Path.GetFileName(folder), error.Message, StringComparison.Ordinal);
@@ -123,7 +123,7 @@ public sealed class BranchDeleteGitTests : IDisposable
         }
 
         var error = await Record.ExceptionAsync(
-            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force));
+            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(_tip, FindSha("refs/heads/topic"));
         Assert.StartsWith(
@@ -139,7 +139,7 @@ public sealed class BranchDeleteGitTests : IDisposable
         _repo.Run("config", "core.ignorecase", "false");
         _repo.Run("symbolic-ref", "HEAD", "refs/heads/Topic");
 
-        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true);
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(FindSha("refs/heads/topic"));
     }
@@ -150,7 +150,7 @@ public sealed class BranchDeleteGitTests : IDisposable
         _repo.Run("worktree", "add", "--quiet", "--detach", _worktree);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new BranchOps(_repo.Runner).DeleteAsync(_worktree, "main", force: true));
+            () => new BranchOps(_repo.Runner).DeleteAsync(_worktree, "main", force: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.NotNull(FindSha("refs/heads/main"));
         Assert.Empty(await ListBackupsAsync());
@@ -165,7 +165,7 @@ public sealed class BranchDeleteGitTests : IDisposable
         _repo.Run("pack-refs", "--all");
         var output = new List<string>();
 
-        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true, output.Add);
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true, output.Add, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(FindSha("refs/heads/topic"));
         Assert.Equal(
@@ -209,7 +209,7 @@ public sealed class BranchDeleteGitTests : IDisposable
         _repo.WriteFile(".git/refs/heads/topic.lock", string.Empty);
 
         await Assert.ThrowsAsync<GitException>(
-            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true));
+            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(_tip, FindSha("refs/heads/topic"));
         Assert.Empty(await ListBackupsAsync());
@@ -219,7 +219,7 @@ public sealed class BranchDeleteGitTests : IDisposable
     public async Task ForceDelete_MissingBranch_ReportsTheErrorOfGit()
     {
         var error = await Assert.ThrowsAsync<GitException>(
-            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "absent", force: true));
+            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "absent", force: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("'absent' not found", error.StandardError, StringComparison.Ordinal);
         Assert.Empty(await ListBackupsAsync());
@@ -230,7 +230,7 @@ public sealed class BranchDeleteGitTests : IDisposable
     {
         _repo.Run("symbolic-ref", "refs/heads/alias", "refs/heads/topic");
 
-        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "alias", force: true);
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "alias", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(FindSha("refs/heads/alias"));
         Assert.Equal(_tip, FindSha("refs/heads/topic"));
@@ -241,7 +241,7 @@ public sealed class BranchDeleteGitTests : IDisposable
     {
         _repo.Run("update-ref", "refs/heads/-x", _tip);
 
-        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "-x", force: true);
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "-x", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(FindSha("refs/heads/-x"));
         Assert.Equal(_tip, Assert.Single(await ListBackupsAsync()).Sha);
@@ -252,7 +252,7 @@ public sealed class BranchDeleteGitTests : IDisposable
     {
         _repo.WriteFile(".git/refs/heads/broken", "1234567890123456789012345678901234567890\n");
 
-        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "broken", force: true);
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "broken", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(Path.Combine(_repo.RepoPath, ".git", "refs", "heads", "broken")));
         Assert.Empty(await ListBackupsAsync());
@@ -263,7 +263,7 @@ public sealed class BranchDeleteGitTests : IDisposable
     {
         _repo.WriteFile(".git/BISECT_START", "topic\n");
 
-        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true);
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(FindSha("refs/heads/topic"));
     }
@@ -280,13 +280,13 @@ public sealed class BranchDeleteGitTests : IDisposable
         if (locked)
         {
             _repo.WriteFile(".git/refs/heads/tagged.lock", string.Empty);
-            await Assert.ThrowsAsync<GitException>(() => operations.DeleteAsync(_repo.RepoPath, "tagged", force: true));
+            await Assert.ThrowsAsync<GitException>(() => operations.DeleteAsync(_repo.RepoPath, "tagged", force: true, cancellationToken: TestContext.Current.CancellationToken));
             Assert.Equal(tag, Sha("refs/heads/tagged"));
             Assert.Empty(await ListBackupsAsync());
             return;
         }
 
-        await operations.DeleteAsync(_repo.RepoPath, "tagged", force: true);
+        await operations.DeleteAsync(_repo.RepoPath, "tagged", force: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(Path.Combine(_repo.RepoPath, ".git", "refs", "heads", "tagged")));
         Assert.Equal(_tip, Assert.Single(await ListBackupsAsync()).Sha);

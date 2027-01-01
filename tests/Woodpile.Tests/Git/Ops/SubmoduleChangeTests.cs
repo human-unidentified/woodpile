@@ -15,7 +15,7 @@ public sealed class SubmoduleChangeTests
         var newSha = MoveSubmoduleToNewCommit(parent, child);
         parent.Run("add", SubmodulePath);
 
-        var change = await new SubmoduleOps(parent.Runner).ReadChangeAsync(parent.RepoPath, SubmodulePath, staged: true);
+        var change = await new SubmoduleOps(parent.Runner).ReadChangeAsync(parent.RepoPath, SubmodulePath, staged: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.StartsWith(change.OldSha, oldSha);
         Assert.StartsWith(change.NewSha, newSha);
@@ -33,7 +33,7 @@ public sealed class SubmoduleChangeTests
         var oldSha = child.Run("rev-parse", "HEAD").StandardOutput.Trim();
         var newSha = MoveSubmoduleToNewCommit(parent, child);
 
-        var change = await new SubmoduleOps(parent.Runner).ReadChangeAsync(parent.RepoPath, SubmodulePath, staged: false);
+        var change = await new SubmoduleOps(parent.Runner).ReadChangeAsync(parent.RepoPath, SubmodulePath, staged: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.StartsWith(change.OldSha, oldSha);
         Assert.Equal(newSha, change.NewSha);
@@ -47,7 +47,7 @@ public sealed class SubmoduleChangeTests
         using var child = CreateChild();
         using var parent = CreateParentWithSubmodule(child);
 
-        var change = await new SubmoduleOps(parent.Runner).ReadChangeAsync(parent.RepoPath, SubmodulePath, staged: false);
+        var change = await new SubmoduleOps(parent.Runner).ReadChangeAsync(parent.RepoPath, SubmodulePath, staged: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(string.Empty, change.OldSha);
         Assert.Equal(string.Empty, change.NewSha);

@@ -135,7 +135,7 @@ public sealed class StashFolderLossGitTests
         repo.WriteFile("new/file.txt", "new\n");
         repo.WriteFile("new/x.ign", "ignored\n");
 
-        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, includeUntracked: true);
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, includeUntracked: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
         Assert.Equal("ignored\n", File.ReadAllText(FullPath(repo, "new/x.ign")));
@@ -192,7 +192,7 @@ public sealed class StashFolderLossGitTests
         repo.WriteFile("local.ign", "1\n");
         repo.Run("add", "--force", "--", "local.ign");
         repo.Run("commit", "--quiet", "-m", "Track the ignored file");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath, null);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, null, TestContext.Current.CancellationToken);
         repo.Run("rm", "--quiet", "--", "local.ign");
         repo.Commit("Later");
         // An ignored file in the way goes into the index before the stash, so the check must run before that.
@@ -251,7 +251,7 @@ public sealed class StashFolderLossGitTests
         using var repo = CreateRepo();
         var kept = ReplaceStagedPath(repo, fileInPlaceOfFolder);
 
-        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, includeUntracked: includeUntracked);
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, includeUntracked: includeUntracked, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
         Assert.Equal("mine\n", File.ReadAllText(FullPath(repo, kept)));
@@ -277,7 +277,7 @@ public sealed class StashFolderLossGitTests
                 return;
             }
 
-            await new StashOps(repo.Runner).CreateAsync(repo.RepoPath);
+            await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
             Assert.True(Directory.Exists(Path.Combine(target, ".git")));

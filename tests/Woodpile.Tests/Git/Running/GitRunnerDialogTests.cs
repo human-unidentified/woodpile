@@ -28,11 +28,11 @@ public sealed class GitRunnerDialogTests : IDisposable
                 await read;
             },
             cancellation.Token);
-        await waiting.Task.WaitAsync(Limit);
+        await waiting.Task.WaitAsync(Limit, TestContext.Current.CancellationToken);
 
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Limit));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Limit, TestContext.Current.CancellationToken));
         Assert.Equal("Cancelled", Assert.Single(_log.Entries).Error);
     }
 
@@ -40,17 +40,15 @@ public sealed class GitRunnerDialogTests : IDisposable
     public async Task GitThatDiesInTheTalk_GivesItsError()
     {
         // Git stops with an error at a command that it does not know.
-        var run = RunAsync(
-            async (input, output, token) =>
+        var run = RunAsync(async (input, output, token) =>
             {
                 await input.WriteAsync(Encoding.ASCII.GetBytes("nonsense\n"), token);
                 await input.FlushAsync(token);
                 var buffer = new byte[16];
                 await output.ReadExactlyAsync(buffer, token);
-            },
-            default);
+            }, TestContext.Current.CancellationToken);
 
-        var error = await Assert.ThrowsAsync<GitException>(() => run.WaitAsync(Limit));
+        var error = await Assert.ThrowsAsync<GitException>(() => run.WaitAsync(Limit, TestContext.Current.CancellationToken));
 
         Assert.Equal(128, error.ExitCode);
     }

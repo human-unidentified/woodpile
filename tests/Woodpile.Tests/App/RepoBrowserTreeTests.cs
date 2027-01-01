@@ -296,7 +296,7 @@ public sealed class RepoBrowserTreeTests
 
         gate.Close();
         // A fast git ends before the first await. The closed gate must not block the thread that opens it.
-        var expanding = Task.Run(() => viewModel.ExpandAsync(src));
+        var expanding = Task.Run(() => viewModel.ExpandAsync(src), TestContext.Current.CancellationToken);
         await gate.Reached;
         viewModel.Dispose();
         gate.Open();
@@ -317,7 +317,7 @@ public sealed class RepoBrowserTreeTests
         repo.WriteFile("other.txt", "other");
         repo.Commit("Second");
         repo.Run("tag", "refs/heads/release");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "harbor",
             BrowserReference.Named("refs/heads/release"));
         await viewModel.InitializeAsync();
@@ -343,7 +343,7 @@ public sealed class RepoBrowserTreeTests
     {
         using var repo = CreateRepo();
         repo.Branch("temp");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "harbor", "temp");
         await viewModel.InitializeAsync();
         Assert.True(viewModel.Rows.Count > 0);
@@ -410,7 +410,7 @@ public sealed class RepoBrowserTreeTests
         Assert.Equal(failedRef, viewModel.Banner);
 
         repo.Branch("temp");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var unavailable = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "harbor",
             BrowserReference.Named("refs/heads/temp"));
         await unavailable.InitializeAsync();
@@ -426,7 +426,7 @@ public sealed class RepoBrowserTreeTests
     public async Task FolderReadErrorBanner_ClearsAfterSelectingAnExistingRow()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "repo",
             BrowserReference.Named("refs/heads/main"), _ => true,
             (reference, _) => Task.FromResult(reference),

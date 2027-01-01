@@ -26,7 +26,7 @@ public sealed class MergePendingMessageTests
         repo.WriteFile("file.txt", "base");
         repo.Commit("Base");
 
-        Assert.Null(await MergeOps.ReadPendingMessageAsync(GitDir(repo)));
+        Assert.Null(await MergeOps.ReadPendingMessageAsync(GitDir(repo), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -34,9 +34,9 @@ public sealed class MergePendingMessageTests
     {
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
 
-        var message = await MergeOps.ReadPendingMessageAsync(GitDir(repo));
+        var message = await MergeOps.ReadPendingMessageAsync(GitDir(repo), TestContext.Current.CancellationToken);
 
         Assert.Equal("Merge branch 'feature'", message);
     }
@@ -46,9 +46,9 @@ public sealed class MergePendingMessageTests
     {
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateFeatureCommit(repo, "feature.txt", "feature");
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", MergeMode.Squash);
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", MergeMode.Squash, cancellationToken: TestContext.Current.CancellationToken);
 
-        var message = await MergeOps.ReadPendingMessageAsync(GitDir(repo));
+        var message = await MergeOps.ReadPendingMessageAsync(GitDir(repo), TestContext.Current.CancellationToken);
 
         Assert.StartsWith("Squashed commit of the following:", message);
         Assert.Contains("Feature change", message);
@@ -60,9 +60,9 @@ public sealed class MergePendingMessageTests
         using var repo = new TempRepo();
         var operations = await StartConflictAsync(repo);
 
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Null(await MergeOps.ReadPendingMessageAsync(GitDir(repo)));
+        Assert.Null(await MergeOps.ReadPendingMessageAsync(GitDir(repo), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class MergePendingMessageTests
         using var repo = new TempRepo();
         var operations = await StartConflictAsync(repo);
 
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, message: "Merge feature, keep both lines\n\nSecond paragraph.");
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, message: "Merge feature, keep both lines\n\nSecond paragraph.", cancellationToken: TestContext.Current.CancellationToken);
 
         var log = repo.Run("log", "-1", "--format=%B").StandardOutput.Trim();
         Assert.Equal("Merge feature, keep both lines\n\nSecond paragraph.", log.Replace("\r\n", "\n"));
@@ -87,7 +87,7 @@ public sealed class MergePendingMessageTests
         using var repo = new TempRepo();
         var operations = await StartConflictAsync(repo);
 
-        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, message: message);
+        await operations.ContinueAsync(repo.RepoPath, RepoState.Merging, message: message, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.StartsWith("Merge branch 'feature'", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
     }

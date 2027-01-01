@@ -17,7 +17,7 @@ public sealed class RemoteOpsGitTests
         repo.Run("config", "remote.origin.partialclonefilter", "blob:none");
         repo.Run("remote", "add", "fork", "https://example.invalid/fork.git");
 
-        var remotes = await new RemoteOps(repo.Runner).ListAsync(repo.RepoPath);
+        var remotes = await new RemoteOps(repo.Runner).ListAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [("fork", "https://example.invalid/fork.git"), ("origin", "https://example.invalid/repo.git")],
@@ -42,7 +42,7 @@ public sealed class RemoteOpsGitTests
             while (!File.Exists(started))
             {
                 Assert.False(fetch.IsCompleted, "The fetch ended before the remote command started.");
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
             }
 
             await cancellation.CancelAsync();
@@ -75,7 +75,7 @@ public sealed class RemoteOpsGitTests
             repo.Run("reset", "--hard", "HEAD~1");
             repo.Checkout("main");
 
-            await new RemoteOps(repo.Runner).FastForwardAsync(repo.RepoPath, "origin", "feature", "feature");
+            await new RemoteOps(repo.Runner).FastForwardAsync(repo.RepoPath, "origin", "feature", "feature", cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(remoteSha, repo.Run("rev-parse", "feature").StandardOutput.Trim());
             Assert.Equal("main", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
@@ -108,7 +108,7 @@ public sealed class RemoteOpsGitTests
             repo.Checkout("main");
 
             await Assert.ThrowsAsync<GitException>(() =>
-                new RemoteOps(repo.Runner).FastForwardAsync(repo.RepoPath, "origin", "feature", "feature"));
+                new RemoteOps(repo.Runner).FastForwardAsync(repo.RepoPath, "origin", "feature", "feature", cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -123,7 +123,7 @@ public sealed class RemoteOpsGitTests
         repo.Run("remote", "add", "origin", "https://example.com/team/repo.git");
         var operations = new RemoteOps(repo.Runner);
 
-        var url = await operations.ReadRemoteUrlAsync(repo.RepoPath);
+        var url = await operations.ReadRemoteUrlAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("https://example.com/team/repo.git", url);
     }
@@ -134,7 +134,7 @@ public sealed class RemoteOpsGitTests
         using var repo = new TempRepo();
         var operations = new RemoteOps(repo.Runner);
 
-        var url = await operations.ReadRemoteUrlAsync(repo.RepoPath);
+        var url = await operations.ReadRemoteUrlAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(url);
     }
@@ -160,7 +160,7 @@ public sealed class RemoteOpsGitTests
             repo.Run("branch", "-D", "feature");
             repo.Run("fetch", "--quiet", "origin");
 
-            var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "origin/feature");
+            var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "origin/feature", cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal("main", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
@@ -189,9 +189,7 @@ public sealed class RemoteOpsGitTests
             Assert.Equal(0, repo.Run("rev-parse", "--verify", "--quiet", "refs/remotes/origin/topic").ExitCode);
             other.Run("push", "--quiet", "origin", "--delete", "topic");
 
-            await new RemoteOps(repo.Runner).FetchWithOptionsAsync(
-                repo.RepoPath,
-                new FetchOptions(Prune: prune, Tags: false, RemoteName: "origin", AllRemotes: false));
+            await new RemoteOps(repo.Runner).FetchWithOptionsAsync(repo.RepoPath, new FetchOptions(Prune: prune, Tags: false, RemoteName: "origin", AllRemotes: false), cancellationToken: TestContext.Current.CancellationToken);
 
             var trackingRefs = repo.Run("for-each-ref", "--format=%(refname)", "refs/remotes/origin/topic").StandardOutput;
             Assert.Equal(!prune, trackingRefs.Contains("refs/remotes/origin/topic", StringComparison.Ordinal));

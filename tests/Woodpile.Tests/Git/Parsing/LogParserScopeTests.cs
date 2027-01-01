@@ -76,15 +76,13 @@ public sealed class LogParserScopeTests
 
         var parser = new LogParser(repo.Runner);
         var withoutRevision = new List<Commit>();
-        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches))
+        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches, TestContext.Current.CancellationToken))
         {
             withoutRevision.Add(commit);
         }
 
         var withRevision = new List<Commit>();
-        await foreach (var commit in parser.ReadHistoryAsync(
-            repo.RepoPath,
-            HistoryScope.AllBranches.WithRevision(unreachable)))
+        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches.WithRevision(unreachable), TestContext.Current.CancellationToken))
         {
             withRevision.Add(commit);
         }
@@ -114,7 +112,7 @@ public sealed class LogParserScopeTests
 
         var parser = new LogParser(repo.Runner);
         var commits = new List<Commit>();
-        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches))
+        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches, TestContext.Current.CancellationToken))
         {
             commits.Add(commit);
         }

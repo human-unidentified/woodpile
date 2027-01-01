@@ -1,8 +1,9 @@
 using System.Reflection;
 using Woodpile.Tests.Fixtures;
-using Xunit.Abstractions;
+using Xunit.Sdk;
+using Xunit.v3;
 
-[assembly: TestCollectionOrderer("Woodpile.Tests.Fixtures." + nameof(LargestClassFirst), "Woodpile.Tests")]
+[assembly: TestCollectionOrderer(typeof(LargestClassFirst))]
 
 namespace Woodpile.Tests.Fixtures;
 
@@ -14,10 +15,13 @@ public sealed class LargestClassFirst : ITestCollectionOrderer
 {
     private const string ClassPrefix = "Test collection for ";
 
-    public IEnumerable<ITestCollection> OrderTestCollections(IEnumerable<ITestCollection> testCollections) =>
+    public IReadOnlyCollection<TTestCollection> OrderTestCollections<TTestCollection>(
+        IReadOnlyCollection<TTestCollection> testCollections)
+        where TTestCollection : ITestCollection =>
         testCollections
-            .OrderByDescending(collection => CountTests(collection.DisplayName))
-            .ThenBy(collection => collection.DisplayName, StringComparer.Ordinal);
+            .OrderByDescending(collection => CountTests(collection.TestCollectionDisplayName))
+            .ThenBy(collection => collection.TestCollectionDisplayName, StringComparer.Ordinal)
+            .ToList();
 
     internal static int CountTests(string collectionName)
     {

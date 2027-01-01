@@ -19,7 +19,7 @@ public sealed class RepoBrowserViewModelTests
         const string uniqueName = "00000000000000000000";
         Assert.Empty(repo.Run("rev-parse", $"--disambiguate={uniqueName}").StandardOutput.Trim());
         repo.Branch(uniqueName);
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost
         {
             Refs =
@@ -66,7 +66,7 @@ public sealed class RepoBrowserViewModelTests
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         var prefix = sha[..7];
         repo.Branch(prefix);
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost
         {
             Refs =
@@ -113,7 +113,7 @@ public sealed class RepoBrowserViewModelTests
         repo.Branch(name);
         repo.Run("tag", name);
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost
         {
             Refs =
@@ -144,7 +144,7 @@ public sealed class RepoBrowserViewModelTests
         Assert.Empty(repo.Run("rev-parse", $"--disambiguate={branchName}").StandardOutput.Trim());
         repo.Branch(branchName);
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost
         {
             Refs =
@@ -168,7 +168,7 @@ public sealed class RepoBrowserViewModelTests
         const string missingHex = "0123456789abcdef";
         Assert.Empty(repo.Run("rev-parse", $"--disambiguate={missingHex}").StandardOutput.Trim());
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost { Refs = [new RefInfo("main", RefKind.LocalBranch, sha)] };
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "main");
         await viewModel.InitializeAsync();
@@ -196,14 +196,13 @@ public sealed class RepoBrowserViewModelTests
         var path = Directory.CreateTempSubdirectory("woodpile-browser-sha256-prefix-").FullName;
         try
         {
-            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"]);
-            await repo.Runner.RunAsync(path,
-                ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"]);
-            var sha = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"])).StandardOutput.Trim();
+            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"], cancellationToken: TestContext.Current.CancellationToken);
+            await repo.Runner.RunAsync(path, ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"], cancellationToken: TestContext.Current.CancellationToken);
+            var sha = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput.Trim();
             var prefix = sha[..40];
             const string plainBranch = "0000000000000000000000000000000000000000";
-            Assert.Empty((await repo.Runner.RunAsync(path, ["rev-parse", $"--disambiguate={plainBranch}"])).StandardOutput.Trim());
-            var session = await RepoSession.OpenAsync(repo.Runner, path);
+            Assert.Empty((await repo.Runner.RunAsync(path, ["rev-parse", $"--disambiguate={plainBranch}"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput.Trim());
+            var session = await RepoSession.OpenAsync(repo.Runner, path, cancellationToken: TestContext.Current.CancellationToken);
             var host = new FakeHost { Refs = [new RefInfo("main", RefKind.LocalBranch, sha)] };
             using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "main");
             await viewModel.InitializeAsync();
@@ -212,8 +211,8 @@ public sealed class RepoBrowserViewModelTests
             Assert.Equal(sha, viewModel.CommitSha);
             Assert.True(await viewModel.SelectInputAsync(sha[..12]));
             Assert.Equal(sha, viewModel.Reference);
-            await repo.Runner.RunAsync(path, ["branch", prefix]);
-            await repo.Runner.RunAsync(path, ["branch", plainBranch]);
+            await repo.Runner.RunAsync(path, ["branch", prefix], cancellationToken: TestContext.Current.CancellationToken);
+            await repo.Runner.RunAsync(path, ["branch", plainBranch], cancellationToken: TestContext.Current.CancellationToken);
             host.Refs =
             [
                 new RefInfo("main", RefKind.LocalBranch, sha),
@@ -243,11 +242,10 @@ public sealed class RepoBrowserViewModelTests
         var path = Directory.CreateTempSubdirectory("woodpile-browser-sha256-prefix-").FullName;
         try
         {
-            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"]);
-            await repo.Runner.RunAsync(path,
-                ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"]);
-            var sha = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"])).StandardOutput.Trim();
-            var session = await RepoSession.OpenAsync(repo.Runner, path);
+            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"], cancellationToken: TestContext.Current.CancellationToken);
+            await repo.Runner.RunAsync(path, ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"], cancellationToken: TestContext.Current.CancellationToken);
+            var sha = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput.Trim();
+            var session = await RepoSession.OpenAsync(repo.Runner, path, cancellationToken: TestContext.Current.CancellationToken);
             var host = new FakeHost { Refs = [new RefInfo("main", RefKind.LocalBranch, sha)] };
             using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", sha[..40]);
 
@@ -271,11 +269,10 @@ public sealed class RepoBrowserViewModelTests
         var path = Directory.CreateTempSubdirectory("woodpile-browser-sha256-").FullName;
         try
         {
-            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"]);
-            await repo.Runner.RunAsync(path,
-                ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"]);
-            var session = await RepoSession.OpenAsync(repo.Runner, path);
-            var sha = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"])).StandardOutput.Trim();
+            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"], cancellationToken: TestContext.Current.CancellationToken);
+            await repo.Runner.RunAsync(path, ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"], cancellationToken: TestContext.Current.CancellationToken);
+            var session = await RepoSession.OpenAsync(repo.Runner, path, cancellationToken: TestContext.Current.CancellationToken);
+            var sha = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput.Trim();
             using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "repo", sha);
 
             await viewModel.InitializeAsync();
@@ -298,7 +295,7 @@ public sealed class RepoBrowserViewModelTests
         repo.Branch("shared");
         repo.Run("tag", "-a", "shared", "-m", "annotated");
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost
         {
             Refs =
@@ -339,7 +336,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task Input_BeforeRefsLoadedDoesNotGuessShortName()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "main");
         await viewModel.InitializeAsync();
         Assert.False(await viewModel.SelectInputAsync("main"));
@@ -350,7 +347,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task InitializeAsync_UnbornBranch_ShowsEmptyRepository()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "main");
 
         await viewModel.InitializeAsync();
@@ -365,18 +362,18 @@ public sealed class RepoBrowserViewModelTests
     public async Task InitialIdentity_UsesFullBranchAndDetachedSnapshot()
     {
         using var repo = new TempRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
-        var unborn = BrowserReference.FromHead(await session.ReadHeadAsync());
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
+        var unborn = BrowserReference.FromHead(await session.ReadHeadAsync(TestContext.Current.CancellationToken));
         Assert.Equal("refs/heads/main", unborn.Value);
         Assert.False(unborn.IsSnapshot);
 
         repo.WriteFile("a.txt", "a\n");
         repo.Commit("First");
-        var branch = BrowserReference.FromHead(await session.ReadHeadAsync());
+        var branch = BrowserReference.FromHead(await session.ReadHeadAsync(TestContext.Current.CancellationToken));
         Assert.Equal(unborn, branch);
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         repo.Run("checkout", "--detach", sha);
-        var detached = BrowserReference.FromHead(await session.ReadHeadAsync());
+        var detached = BrowserReference.FromHead(await session.ReadHeadAsync(TestContext.Current.CancellationToken));
         Assert.True(detached.IsSnapshot);
         Assert.Equal(sha, detached.Value);
         Assert.NotEqual(branch, detached);
@@ -386,7 +383,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task InitializeAsync_Branch_ResolvesCommitAndBuildsTitle()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "main");
 
@@ -403,7 +400,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task InitializeAsync_FullSha_ShowsShortShaInTitle()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", head);
 
@@ -418,7 +415,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task InitializeAsync_UnknownRef_ShowsBannerAndIsNotAvailable()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "gone");
 
         await viewModel.InitializeAsync();
@@ -431,7 +428,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task RefreshAsync_RepositoryFolderRemoved_ShowsRepositoryNotAvailable()
     {
         var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "main");
         await viewModel.InitializeAsync();
         repo.Dispose();
@@ -446,7 +443,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task HostClosed_RaisesCloseRequested()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost();
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "harbor", "main");
         var requested = 0;
@@ -461,7 +458,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task RefsChanged_BranchMoved_ReadsTheNewCommit()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost();
         using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "harbor", "main");
         await viewModel.InitializeAsync();
@@ -481,7 +478,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task RefsChanged_HandsTheBackgroundTaskToTheObserver()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost();
         var observed = new List<Task>();
         using var viewModel = new RepoBrowserViewModel(
@@ -497,7 +494,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task RefsChanged_FullShaDoesNotReloadSnapshot()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost();
         var observed = new List<Task>();
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
@@ -515,7 +512,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task Dispose_UnsubscribesFromTheTabAndIgnoresLaterEvents()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost();
         var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "harbor", "main");
         var requested = 0;
@@ -534,7 +531,7 @@ public sealed class RepoBrowserViewModelTests
     public async Task OpenAndClose_20Times_FreesTheModel()
     {
         using var repo = CreateRepo();
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var host = new FakeHost();
         var cache = new RepoTreeCache();
         var references = new List<WeakReference>();

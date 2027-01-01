@@ -18,7 +18,7 @@ public sealed class RepositoryHealthOpsGitTests
         repo.Run("config", "--local", "core.untrackedCache", "false");
         var operations = new RepositoryHealthOps(repo.Runner);
 
-        var missing = await operations.ReadAsync(repo.RepoPath);
+        var missing = await operations.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(missing.FsmonitorEnabled);
         Assert.False(missing.UntrackedCacheEnabled);
@@ -30,7 +30,7 @@ public sealed class RepositoryHealthOpsGitTests
         repo.Run("config", "--local", "core.untrackedCache", "keep");
         repo.Run("commit-graph", "write", "--reachable");
 
-        var present = await operations.ReadAsync(repo.RepoPath);
+        var present = await operations.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.True(present.FsmonitorEnabled);
         Assert.True(present.UntrackedCacheEnabled);
@@ -50,7 +50,7 @@ public sealed class RepositoryHealthOpsGitTests
         File.WriteAllBytes(Path.Combine(infoDir, "commit-graph"), [1, 2, 3]);
         var operations = new RepositoryHealthOps(repo.Runner);
 
-        var health = await operations.ReadAsync(repo.RepoPath);
+        var health = await operations.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(health.HasChangedPathFilters);
         Assert.False(health.HasChangedPathFiltersKnown);
@@ -72,7 +72,7 @@ public sealed class RepositoryHealthOpsGitTests
             ]);
         var operations = new RepositoryHealthOps(repo.Runner);
 
-        var health = await operations.ReadAsync(repo.RepoPath);
+        var health = await operations.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(health.HasChangedPathFilters);
         Assert.False(health.HasChangedPathFiltersKnown);
@@ -99,7 +99,7 @@ public sealed class RepositoryHealthOpsGitTests
         using var repo = new TempRepo();
         var log = new ErrorLog();
 
-        await new RepositoryHealthOps(new GitRunner(repo.Runner.ExecutablePath, log)).ReadAsync(repo.RepoPath);
+        await new RepositoryHealthOps(new GitRunner(repo.Runner.ExecutablePath, log)).ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Empty(log.Errors);
     }
@@ -128,10 +128,7 @@ public sealed class RepositoryHealthOpsGitTests
         var commonDir = Path.Combine(repo.RepoPath, ".git");
         var operations = new RepositoryHealthOps(repo.Runner);
 
-        var result = await operations.OptimizeAsync(
-            repo.RepoPath,
-            allowFsmonitor: false,
-            statusBeforeMs: 650);
+        var result = await operations.OptimizeAsync(repo.RepoPath, allowFsmonitor: false, statusBeforeMs: 650, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Health.HasCommitGraph);
         Assert.True(result.Health.UntrackedCacheEnabled);
@@ -158,12 +155,12 @@ public sealed class RepositoryHealthOpsGitTests
         repo.Run("add", "staged.txt");
         repo.Run("commit-graph", "write", "--reachable");
         var operations = new RepositoryHealthOps(repo.Runner);
-        Assert.False((await operations.ReadAsync(repo.RepoPath)).HasChangedPathFilters);
+        Assert.False((await operations.ReadAsync(repo.RepoPath, TestContext.Current.CancellationToken)).HasChangedPathFilters);
         var refsBefore = repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput;
         var statusBefore = repo.Run("status", "--porcelain=v2").StandardOutput;
         var indexBefore = repo.Run("ls-files", "--stage").StandardOutput;
 
-        var result = await operations.OptimizeAsync(repo.RepoPath, allowFsmonitor: false, statusBeforeMs: 0);
+        var result = await operations.OptimizeAsync(repo.RepoPath, allowFsmonitor: false, statusBeforeMs: 0, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Health.HasChangedPathFilters);
         Assert.Equal(refsBefore, repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput);
@@ -182,10 +179,7 @@ public sealed class RepositoryHealthOpsGitTests
         repo.Run("config", "--local", "core.untrackedCache", "false");
         var operations = new RepositoryHealthOps(repo.Runner);
 
-        var result = await operations.OptimizeAsync(
-            repo.RepoPath,
-            allowFsmonitor: true,
-            statusBeforeMs: 650);
+        var result = await operations.OptimizeAsync(repo.RepoPath, allowFsmonitor: true, statusBeforeMs: 650, cancellationToken: TestContext.Current.CancellationToken);
 
         var keep = RepositoryHealthOps.ShouldKeepFsmonitor(result.FsmonitorBeforeMs, result.FsmonitorAfterMs);
         Assert.Equal(!keep, result.FsmonitorReverted);

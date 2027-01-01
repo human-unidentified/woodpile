@@ -38,7 +38,7 @@ public sealed class UnbornDiscardGitTests : IDisposable
         main.Tabs.Add(_tab);
         main.ActiveTab = _tab;
         _tab.SetRefreshMode(RefreshMode.Paused);
-        await _tab.RefreshStatusAsync();
+        await _tab.RefreshStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.False(main.CanDiscard);
         Assert.Equal(DisabledActionRules.DiscardAllWithoutCommitsReason, main.DiscardToolTip);

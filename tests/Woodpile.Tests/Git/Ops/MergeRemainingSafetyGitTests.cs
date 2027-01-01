@@ -50,11 +50,8 @@ public sealed class MergeRemainingSafetyGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath,
-            lowerThreshold ? ["cherry-pick", "-Xfind-renames=20%", first, deletion, addition, target]
-                : ["cherry-pick", first, deletion, addition, target],
-            new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, lowerThreshold ? ["cherry-pick", "-Xfind-renames=20%", first, deletion, addition, target]
+                : ["cherry-pick", first, deletion, addition, target], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -63,7 +60,7 @@ public sealed class MergeRemainingSafetyGitTests
         var todo = File.ReadAllBytes(Path.Combine(repo.RepoPath, ".git", "sequencer", "todo"));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("new/target.local", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -99,8 +96,7 @@ public sealed class MergeRemainingSafetyGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["revert", "-m", "2", first, second], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["revert", "-m", "2", first, second], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -111,8 +107,7 @@ public sealed class MergeRemainingSafetyGitTests
         var ops = new MergeOps(repo.Runner);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => skip
-            ? ops.SkipAsync(repo.RepoPath, RepoState.Reverting)
-            : ops.ContinueAsync(repo.RepoPath, RepoState.Reverting));
+            ? ops.SkipAsync(repo.RepoPath, RepoState.Reverting, cancellationToken: TestContext.Current.CancellationToken) : ops.ContinueAsync(repo.RepoPath, RepoState.Reverting, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("target.local", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -147,8 +142,7 @@ public sealed class MergeRemainingSafetyGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["cherry-pick", first, rename, addition], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", first, rename, addition], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -158,8 +152,7 @@ public sealed class MergeRemainingSafetyGitTests
         var ops = new MergeOps(repo.Runner);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => skip
-            ? ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking)
-            : ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+            ? ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken) : ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("new/target.local", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -186,7 +179,7 @@ public sealed class MergeRemainingSafetyGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", first, next], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", first, next], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -199,8 +192,7 @@ public sealed class MergeRemainingSafetyGitTests
         var ops = new MergeOps(repo.Runner);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => skip
-            ? ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking)
-            : ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+            ? ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken) : ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("could not be checked", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -240,8 +232,7 @@ public sealed class MergeRemainingSafetyGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["cherry-pick", "-m", "2", first, merge], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", "-m", "2", first, merge], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -251,8 +242,7 @@ public sealed class MergeRemainingSafetyGitTests
         var ops = new MergeOps(repo.Runner);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => skip
-            ? ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking)
-            : ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+            ? ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken) : ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("target.local", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -325,7 +315,7 @@ public sealed class MergeRemainingSafetyGitTests
         repo.Commit("Main");
         var start = command == "revert" ? last : first;
         var end = command == "revert" ? first : last;
-        var result = await repo.Runner.RunAsync(repo.RepoPath, [command, start, middle, end], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, [command, start, middle, end], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");

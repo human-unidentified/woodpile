@@ -115,7 +115,7 @@ public sealed class CommitGuardOpsGitTests : IDisposable
         _repo.WriteFile("blob.dat", "\0" + AwsKey);
         _repo.Run("add", "-A");
 
-        var report = await new CommitGuardOps(_repo.Runner) { LargeFileBytes = 1024, MaxReadBytes = 1024 }.ScanAsync(_repo.RepoPath, _allowed);
+        var report = await new CommitGuardOps(_repo.Runner) { LargeFileBytes = 1024, MaxReadBytes = 1024 }.ScanAsync(_repo.RepoPath, _allowed, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [("big.bin", CommitGuardRules.LargeFile), ("big.txt", CommitGuardRules.LargeFile)],
@@ -131,9 +131,9 @@ public sealed class CommitGuardOpsGitTests : IDisposable
         _repo.WriteFile(".env", "c");
         _repo.Run("add", "-A");
 
-        var files = await new CommitGuardOps(_repo.Runner) { MaxFiles = 1 }.ScanAsync(_repo.RepoPath, _allowed);
-        var bytes = await new CommitGuardOps(_repo.Runner) { MaxTotalBytes = 2 }.ScanAsync(_repo.RepoPath, _allowed);
-        var time = await new CommitGuardOps(_repo.Runner) { TimeLimit = TimeSpan.Zero }.ScanAsync(_repo.RepoPath, _allowed);
+        var files = await new CommitGuardOps(_repo.Runner) { MaxFiles = 1 }.ScanAsync(_repo.RepoPath, _allowed, TestContext.Current.CancellationToken);
+        var bytes = await new CommitGuardOps(_repo.Runner) { MaxTotalBytes = 2 }.ScanAsync(_repo.RepoPath, _allowed, TestContext.Current.CancellationToken);
+        var time = await new CommitGuardOps(_repo.Runner) { TimeLimit = TimeSpan.Zero }.ScanAsync(_repo.RepoPath, _allowed, TestContext.Current.CancellationToken);
 
         Assert.Equal((2, 1, 3), (files.UncheckedFiles, bytes.UncheckedFiles, time.UncheckedFiles));
         // The name rules need no content, so no limit hides them.

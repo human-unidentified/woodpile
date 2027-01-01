@@ -26,7 +26,7 @@ public sealed class BrowserNavigationQueueTests
         Assert.Equal(BrowserPathSelection.Superseded, await first);
         Assert.Equal(BrowserPathSelection.Superseded, await second);
         initialization.SetResult();
-        Assert.Equal(BrowserPathSelection.Exact, await third.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(BrowserPathSelection.Exact, await third.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(["third.txt"], navigated);
         queue.Close();
     }
@@ -54,12 +54,12 @@ public sealed class BrowserNavigationQueueTests
         queue.Start();
 
         var first = queue.Post(Request("first.txt"));
-        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var second = queue.Post(Request("second.txt"));
 
-        Assert.Equal(BrowserPathSelection.Superseded, await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(BrowserPathSelection.Superseded, await first.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.True(firstToken.IsCancellationRequested);
-        Assert.Equal(BrowserPathSelection.Exact, await second.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(BrowserPathSelection.Exact, await second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(["first.txt", "second.txt"], navigated);
         queue.Close();
     }
@@ -82,8 +82,8 @@ public sealed class BrowserNavigationQueueTests
         queue.Close();
         initialization.SetResult();
 
-        Assert.Equal(BrowserPathSelection.Superseded, await pending.WaitAsync(TimeSpan.FromSeconds(5)));
-        await queue.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(BrowserPathSelection.Superseded, await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        await queue.Completion.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(0, navigated);
         Assert.Equal(BrowserPathSelection.Superseded, await queue.Post(Request("second.txt")));
     }
@@ -107,11 +107,11 @@ public sealed class BrowserNavigationQueueTests
         };
         queue.Start();
 
-        var older = await queue.Post(Request("older.txt")).WaitAsync(TimeSpan.FromSeconds(5));
+        var older = await queue.Post(Request("older.txt")).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(BrowserPathSelection.Superseded, older);
         Assert.NotNull(newer);
-        Assert.Equal(BrowserPathSelection.Exact, await newer.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(BrowserPathSelection.Exact, await newer.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(["newer.txt"], navigated);
         queue.Close();
     }
@@ -126,11 +126,11 @@ public sealed class BrowserNavigationQueueTests
                 (_, _) => Task.FromResult(BrowserPathSelection.Exact));
             queue.Start();
             var pending = queue.Post(Request("first.txt"));
-            Assert.Equal(BrowserPathSelection.Exact, await pending.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal(BrowserPathSelection.Exact, await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
-            var first = Task.Run(queue.Close);
-            var second = Task.Run(queue.Close);
-            await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+            var first = Task.Run(queue.Close, TestContext.Current.CancellationToken);
+            var second = Task.Run(queue.Close, TestContext.Current.CancellationToken);
+            await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(BrowserPathSelection.Superseded, await queue.Post(Request("second.txt")));
         }
     }

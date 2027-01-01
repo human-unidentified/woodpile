@@ -21,10 +21,7 @@ public sealed class RemoteBranchMenuActionsTests
         repo.WriteFile("file.txt", "two\n");
         repo.Commit("Second");
 
-        var backup = await new RewriteOps(repo.Runner).ResetWithBackupAsync(
-            repo.RepoPath,
-            "refs/remotes/origin/feature",
-            mode);
+        var backup = await new RewriteOps(repo.Runner).ResetWithBackupAsync(repo.RepoPath, "refs/remotes/origin/feature", mode, TestContext.Current.CancellationToken);
 
         Assert.Equal(remoteTip, Head(repo));
         Assert.StartsWith("refs/woodpile/backup/", backup.RefName);
@@ -42,7 +39,7 @@ public sealed class RemoteBranchMenuActionsTests
         using var repo = new TempRepo();
         repo.Run("remote", "add", "origin", remoteUrl);
 
-        var read = await new RemoteOps(repo.Runner).ReadRemoteUrlAsync(repo.RepoPath, "origin");
+        var read = await new RemoteOps(repo.Runner).ReadRemoteUrlAsync(repo.RepoPath, "origin", TestContext.Current.CancellationToken);
         var web = RemoteOps.ToWebUrl(read);
 
         Assert.NotNull(web);

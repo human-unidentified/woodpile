@@ -25,11 +25,11 @@ public sealed class PartialDiscardBackupGitTests
         var file = await ReadDiffAsync(repo);
         Assert.Equal(2, file.Hunks.Count);
 
-        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)]);
+        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(changed);
         Assert.Equal(baseText.Replace("line 38\n", "line 38 edited\n", StringComparison.Ordinal), Read(repo));
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(BackupKind.Discard, backup.Kind);
         Assert.Equal([Name], TreePaths(repo, backup.RefName));
         Assert.Equal(edited, repo.Run("show", $"{backup.RefName}:{Name}").StandardOutput);
@@ -59,12 +59,11 @@ public sealed class PartialDiscardBackupGitTests
         }
 
         Assert.Equal(2, selected.Count);
-        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(
-            repo.RepoPath, file, DiffSelectionMap.ToHunkGroups(map, selected, file));
+        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, DiffSelectionMap.ToHunkGroups(map, selected, file), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(changed);
         Assert.Equal("a\nb\nc\nd\ne\nF\n", Read(repo));
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal([Name], TreePaths(repo, backup.RefName));
         Assert.Equal("A\nb\nc\nd\ne\nF\n", repo.Run("show", $"{backup.RefName}:{Name}").StandardOutput);
     }
@@ -79,11 +78,11 @@ public sealed class PartialDiscardBackupGitTests
         var file = await ReadDiffAsync(repo);
         repo.WriteFile(Name, "newer\n");
 
-        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)]);
+        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(changed);
         Assert.Equal("newer\n", Read(repo));
-        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -100,13 +99,12 @@ public sealed class PartialDiscardBackupGitTests
             BeforeCreateDiscardBackupForTests = () => throw new IOException("Backup failed."),
         };
 
-        var error = await Assert.ThrowsAsync<DiscardException>(() => new PartialChangeOps(repo.Runner, backups).DiscardAsync(
-            repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)]));
+        var error = await Assert.ThrowsAsync<DiscardException>(() => new PartialChangeOps(repo.Runner, backups).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.StartsWith($"Nothing was discarded. The edits in '{Name}' could not be backed up first.\nBackup failed.", error.Message);
         Assert.Equal("edited\n", Read(repo));
         Assert.Empty(Directory.EnumerateDirectories(Path.Combine(repo.RepoPath, ".git"), "woodpile-discard-*"));
-        Assert.Empty(await backups.ListBackupsAsync(repo.RepoPath));
+        Assert.Empty(await backups.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         AssertNoTempIndex(repo);
     }
 
@@ -126,12 +124,12 @@ public sealed class PartialDiscardBackupGitTests
         File.WriteAllBytes(Path.Combine(repo.RepoPath, Name), raw);
         var file = await ReadDiffAsync(repo);
 
-        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)]);
+        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(changed);
-        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         using var stream = new MemoryStream();
-        await repo.Runner.RunToStreamAsync(repo.RepoPath, ["cat-file", "blob", $"{backup.RefName}:{Name}"], stream);
+        await repo.Runner.RunToStreamAsync(repo.RepoPath, ["cat-file", "blob", $"{backup.RefName}:{Name}"], stream, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(raw, stream.ToArray());
     }
 

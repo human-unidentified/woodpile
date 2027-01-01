@@ -36,7 +36,7 @@ public sealed class RemotePullBackupTests
             await PullAsync(repo, kind);
 
             Assert.NotEqual(oldHead, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
-            var backups = await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath);
+            var backups = await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
             var backup = Assert.Single(backups);
             Assert.Equal(oldHead, backup.Sha);
         }
@@ -60,7 +60,7 @@ public sealed class RemotePullBackupTests
 
             await PullAsync(repo, kind);
 
-            Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+            Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -87,7 +87,7 @@ public sealed class RemotePullBackupTests
             await PullAsync(repo, kind);
 
             Assert.Equal(remoteSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
-            Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+            Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -115,8 +115,8 @@ public sealed class RemotePullBackupTests
 
             await PullAsync(repo, kind);
 
-            Assert.Equal(RepoState.Rebasing, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
-            var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+            Assert.Equal(RepoState.Rebasing, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
+            var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
             Assert.Equal(oldHead, backup.Sha);
         }
         finally
@@ -138,9 +138,9 @@ public sealed class RemotePullBackupTests
             other.Commit("Remote commit");
             other.Run("push", "--quiet", "origin", "main");
 
-            await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
+            await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions(), cancellationToken: TestContext.Current.CancellationToken);
 
-            Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+            Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         }
         finally
         {

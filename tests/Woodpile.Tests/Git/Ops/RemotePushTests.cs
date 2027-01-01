@@ -23,9 +23,9 @@ public sealed class RemotePushTests
             repo.Run("push", "--quiet", "upstream", "feature");
             var operations = new RemoteOps(repo.Runner);
 
-            await operations.DeleteBranchAsync(repo.RepoPath, "upstream", "feature", repo.Run("rev-parse", "feature").StandardOutput.Trim());
+            await operations.DeleteBranchAsync(repo.RepoPath, "upstream", "feature", repo.Run("rev-parse", "feature").StandardOutput.Trim(), cancellationToken: TestContext.Current.CancellationToken);
 
-            var heads = (await repo.Runner.RunAsync(barePath, ["branch", "--list"])).StandardOutput;
+            var heads = (await repo.Runner.RunAsync(barePath, ["branch", "--list"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput;
             Assert.DoesNotContain("feature", heads);
         }
         finally
@@ -58,7 +58,7 @@ public sealed class RemotePushTests
             }
 
             var exception = await Assert.ThrowsAsync<GitException>(
-                () => new RemoteOps(repo.Runner).DeleteBranchAsync(repo.RepoPath, "origin", "topic", seen));
+                () => new RemoteOps(repo.Runner).DeleteBranchAsync(repo.RepoPath, "origin", "topic", seen, cancellationToken: TestContext.Current.CancellationToken));
 
             Assert.Contains(
                 goneOnRemote ? "changed or was already deleted there" : "[remote rejected] (pre-receive hook declined)",
@@ -81,14 +81,9 @@ public sealed class RemotePushTests
             repo.Commit("Base commit");
             repo.Run("remote", "add", "upstream", barePath);
 
-            await new RemoteOps(repo.Runner).PushWithOptionsAsync(
-                repo.RepoPath,
-                new PushOptions("upstream", "main", "main", Track: true));
+            await new RemoteOps(repo.Runner).PushWithOptionsAsync(repo.RepoPath, new PushOptions("upstream", "main", "main", Track: true), cancellationToken: TestContext.Current.CancellationToken);
 
-            var pushed = await repo.Runner.RunAsync(
-                barePath,
-                ["rev-parse", "--verify", "refs/heads/main"],
-                new GitOptions { BackgroundRead = true, ThrowOnError = false });
+            var pushed = await repo.Runner.RunAsync(barePath, ["rev-parse", "--verify", "refs/heads/main"], new GitOptions { BackgroundRead = true, ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(0, pushed.ExitCode);
             Assert.Equal("upstream/main", repo.Run("rev-parse", "--abbrev-ref", "main@{u}").StandardOutput.Trim());
         }
@@ -131,10 +126,7 @@ public sealed class RemotePushTests
 
             await Assert.ThrowsAsync<GitException>(push);
 
-            var pushed = await repo.Runner.RunAsync(
-                barePath,
-                ["rev-parse", "refs/heads/main"],
-                new GitOptions { BackgroundRead = true });
+            var pushed = await repo.Runner.RunAsync(barePath, ["rev-parse", "refs/heads/main"], new GitOptions { BackgroundRead = true }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(foreignSha, pushed.StandardOutput.Trim());
         }
         finally
@@ -163,14 +155,9 @@ public sealed class RemotePushTests
             var rewrittenSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
             var operations = new RemoteOps(repo.Runner);
-            await operations.PushWithOptionsAsync(
-                repo.RepoPath,
-                new PushOptions("origin", "main", "main", ForcePush: true));
+            await operations.PushWithOptionsAsync(repo.RepoPath, new PushOptions("origin", "main", "main", ForcePush: true), cancellationToken: TestContext.Current.CancellationToken);
 
-            var pushed = await repo.Runner.RunAsync(
-                barePath,
-                ["rev-parse", "refs/heads/main"],
-                new GitOptions { BackgroundRead = true });
+            var pushed = await repo.Runner.RunAsync(barePath, ["rev-parse", "refs/heads/main"], new GitOptions { BackgroundRead = true }, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(rewrittenSha, pushed.StandardOutput.Trim());
         }
         finally

@@ -28,9 +28,7 @@ public sealed class RemotePullTests
             repo.Commit("Local commit");
             repo.Run("config", "pull.rebase", configured);
 
-            await new RemoteOps(repo.Runner).PullWithOptionsAsync(
-                repo.RepoPath,
-                new PullOptions("origin", "main", Rebase: rebase));
+            await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main", Rebase: rebase), cancellationToken: TestContext.Current.CancellationToken);
 
             var parents = repo.Run("log", "-1", "--format=%P").StandardOutput.Trim().Split(' ');
             Assert.Equal(rebase ? 1 : 2, parents.Length);
@@ -55,9 +53,7 @@ public sealed class RemotePullTests
             other.Run("push", "--quiet", "origin", "main");
             var remoteSha = other.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
-            var result = await new RemoteOps(repo.Runner).PullWithOptionsAsync(
-                repo.RepoPath,
-                new PullOptions("origin", "main", FastForwardOnly: true));
+            var result = await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main", FastForwardOnly: true), cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(remoteSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
@@ -85,9 +81,7 @@ public sealed class RemotePullTests
             repo.Commit("Local commit");
             var localSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
-            await Assert.ThrowsAsync<GitException>(() => new RemoteOps(repo.Runner).PullWithOptionsAsync(
-                repo.RepoPath,
-                new PullOptions("origin", "main", FastForwardOnly: true)));
+            await Assert.ThrowsAsync<GitException>(() => new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main", FastForwardOnly: true), cancellationToken: TestContext.Current.CancellationToken));
 
             Assert.Equal(localSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
             Assert.False(File.Exists(Path.Combine(repo.RepoPath, "remote.txt")));
@@ -113,12 +107,10 @@ public sealed class RemotePullTests
             repo.WriteFile("file.txt", "local");
             repo.Commit("Local change");
 
-            var result = await new RemoteOps(repo.Runner).PullWithOptionsAsync(
-                repo.RepoPath,
-                new PullOptions("origin", "main"));
+            var result = await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main"), cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(1, result.ExitCode);
-            Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+            Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {

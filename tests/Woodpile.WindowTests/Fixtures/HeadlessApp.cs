@@ -52,7 +52,30 @@ public sealed class HeadlessApp : IDisposable
             TestDirectory.Delete(ProfileFolder);
         }
         Bin = new FakeBin();
-        await _session.Dispatch(() => RunApp(test, Bin), CancellationToken.None);
+        // The dispatch task runs continuations on its own thread. Continue on the thread pool, so the test and the
+        // session disposal at the end of the collection do not run on that thread and wait for themselves.
+        var dispatched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _session.Dispatch(() => RunApp(test, Bin), CancellationToken.None).ContinueWith(
+            task =>
+            {
+                if (task.IsFaulted)
+                {
+                    dispatched.TrySetException(task.Exception!.InnerExceptions);
+                }
+                else if (task.IsCanceled)
+                {
+                    dispatched.TrySetCanceled();
+                }
+                else
+                {
+                    dispatched.TrySetResult();
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        await dispatched.Task;
+
         var errors = WindowDriver.ReadUiErrors();
         if (expectedUiError is null)
         {

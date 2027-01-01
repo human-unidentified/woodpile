@@ -49,7 +49,7 @@ public sealed class PartialDiscardFailureGitTests : IDisposable
         Assert.StartsWith($"Nothing was discarded. '{Name}' is as it was before the discard.\n", error.Message);
         Assert.Equal(before, File.ReadAllBytes(FullPath));
         Assert.Empty(Copies(".git"));
-        var backup = Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
         Assert.Equal(BackupKind.Discard, backup.Kind);
         Assert.Equal(Edited, _repo.Run("show", $"{backup.RefName}:{Name}").StandardOutput);
         Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_repo.RepoPath, ".git"), "woodpile-backup-*"));

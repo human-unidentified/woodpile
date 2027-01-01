@@ -27,9 +27,9 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         var service = Service();
         var repository = Repository();
 
-        var first = await service.LoadBlobAsync(repository, "a.cs", oid, 4, default);
+        var first = await service.LoadBlobAsync(repository, "a.cs", oid, 4, TestContext.Current.CancellationToken);
         var commands = _log.Entries.Count;
-        var second = await service.LoadBlobAsync(repository, "copy.cs", oid, 4, default);
+        var second = await service.LoadBlobAsync(repository, "copy.cs", oid, 4, TestContext.Current.CancellationToken);
 
         Assert.NotNull(first);
         Assert.NotNull(second);
@@ -50,7 +50,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         var oid = _repo.Run("rev-parse", "HEAD:bom.cs").StandardOutput.Trim();
         var service = Service();
 
-        var colors = await service.LoadBlobAsync(Repository(), "bom.cs", oid, 2, default);
+        var colors = await service.LoadBlobAsync(Repository(), "bom.cs", oid, 2, TestContext.Current.CancellationToken);
 
         Assert.NotNull(colors);
         var first = new DiffLine(DiffLineKind.Context, null, null, "int a = 1;");
@@ -70,7 +70,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         var oid = _repo.Run("rev-parse", "HEAD:crlf.cs").StandardOutput.Trim();
         var service = Service();
 
-        var colors = await service.LoadBlobAsync(Repository(), "crlf.cs", oid, 2, default);
+        var colors = await service.LoadBlobAsync(Repository(), "crlf.cs", oid, 2, TestContext.Current.CancellationToken);
 
         Assert.NotNull(colors);
         var first = new DiffLine(DiffLineKind.Context, null, null, "int a = 1;\r");
@@ -91,7 +91,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         var oid = _repo.Run("rev-parse", "HEAD:bom-cr.cs").StandardOutput.Trim();
         var service = Service();
 
-        var colors = await service.LoadBlobAsync(Repository(), "bom-cr.cs", oid, 2, default);
+        var colors = await service.LoadBlobAsync(Repository(), "bom-cr.cs", oid, 2, TestContext.Current.CancellationToken);
 
         Assert.NotNull(colors);
         var first = new DiffLine(DiffLineKind.Context, null, null, "int a = 1;\r");
@@ -109,7 +109,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         var oid = _repo.Run("rev-parse", "HEAD:a.txt").StandardOutput.Trim();
         var service = Service();
 
-        var colors = await service.LoadBlobAsync(Repository(), "a.txt", oid, 1, default);
+        var colors = await service.LoadBlobAsync(Repository(), "a.txt", oid, 1, TestContext.Current.CancellationToken);
 
         Assert.Null(colors);
         Assert.Empty(_log.Entries);
@@ -122,7 +122,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         _repo.Commit("First");
         var service = Service();
 
-        var colors = await service.LoadBlobAsync(Repository(), "a.cs", new string('0', 40), 1, default);
+        var colors = await service.LoadBlobAsync(Repository(), "a.cs", new string('0', 40), 1, TestContext.Current.CancellationToken);
 
         Assert.Null(colors);
     }
@@ -137,10 +137,10 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         var repository = Repository();
 
         service.Use(SyntaxPreferences.Default with { MaxFileMegabytes = 1 });
-        var small = await service.LoadBlobAsync(repository, "big.cs", oid, 1, default);
+        var small = await service.LoadBlobAsync(repository, "big.cs", oid, 1, TestContext.Current.CancellationToken);
 
         service.Use(SyntaxPreferences.Default with { MaxFileMegabytes = 10 });
-        var large = await service.LoadBlobAsync(repository, "big.cs", oid, 1, default);
+        var large = await service.LoadBlobAsync(repository, "big.cs", oid, 1, TestContext.Current.CancellationToken);
 
         Assert.Null(small);
         Assert.NotNull(large);

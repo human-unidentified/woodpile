@@ -23,7 +23,7 @@ public sealed class PathIndexRebuildTests : IDisposable
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
         var builder = new PathIndexBuilder(repo.Runner, ProcessPriorityClass.Normal);
         var index = new PathIndex();
-        await builder.BuildAsync(repo.RepoPath, index, cachePath);
+        await builder.BuildAsync(repo.RepoPath, index, cachePath, cancellationToken: TestContext.Current.CancellationToken);
 
         var bytes = File.ReadAllBytes(cachePath);
         for (var i = bytes.Length - 20; i < bytes.Length; i++)
@@ -37,12 +37,12 @@ public sealed class PathIndexRebuildTests : IDisposable
         var secondSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         var loaded = PathIndexCache.Load(cachePath);
         Assert.NotNull(loaded);
-        await builder.BuildAsync(repo.RepoPath, loaded!, cachePath);
+        await builder.BuildAsync(repo.RepoPath, loaded!, cachePath, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Contains(secondSha, loaded!.Search("second"));
+        Assert.Contains(secondSha, loaded!.Search("second", cancellationToken: TestContext.Current.CancellationToken));
         var reloaded = PathIndexCache.Load(cachePath);
         Assert.NotNull(reloaded);
-        Assert.Contains(secondSha, reloaded!.Search("second"));
+        Assert.Contains(secondSha, reloaded!.Search("second", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -55,17 +55,17 @@ public sealed class PathIndexRebuildTests : IDisposable
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
         var coordinator = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
 
-        var first = coordinator.GetOrLoad(commonDir, cachePath);
-        var second = coordinator.GetOrLoad(commonDir + Path.DirectorySeparatorChar, cachePath);
+        var first = coordinator.GetOrLoad(commonDir, cachePath, TestContext.Current.CancellationToken);
+        var second = coordinator.GetOrLoad(commonDir + Path.DirectorySeparatorChar, cachePath, TestContext.Current.CancellationToken);
         Assert.Same(first, second);
-        await coordinator.BuildAsync(commonDir, repo.Runner, repo.RepoPath, cachePath);
+        await coordinator.BuildAsync(commonDir, repo.Runner, repo.RepoPath, cachePath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(first.IsComplete);
 
         repo.WriteFile("second.txt", "two\n");
         repo.Commit("Second");
         var secondSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        await coordinator.BuildAsync(commonDir, repo.Runner, repo.RepoPath, cachePath);
-        Assert.Contains(secondSha, first.Search("second"));
+        await coordinator.BuildAsync(commonDir, repo.Runner, repo.RepoPath, cachePath, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Contains(secondSha, first.Search("second", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     public void Dispose() => TestDirectory.Delete(_tempDirectory);

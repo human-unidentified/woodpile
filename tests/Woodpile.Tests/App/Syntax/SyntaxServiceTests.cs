@@ -149,7 +149,7 @@ public sealed class SyntaxServiceTests
     {
         var lines = Lines("a.cs");
 
-        var wait = _service.WaitForColorsAsync(lines, NoDeadline, default);
+        var wait = _service.WaitForColorsAsync(lines, NoDeadline, TestContext.Current.CancellationToken);
         (await _loader.NextCallAsync()).Complete();
         await wait;
 
@@ -163,7 +163,7 @@ public sealed class SyntaxServiceTests
         var diff = ((SyntaxDiffLines)lines).Syntax;
 
         var deadline = new TaskCompletionSource();
-        var wait = _service.WaitForColorsAsync(lines, deadline.Task, default);
+        var wait = _service.WaitForColorsAsync(lines, deadline.Task, TestContext.Current.CancellationToken);
         var call = await _loader.NextCallAsync();
         Assert.False(wait.IsCompleted);
         deadline.SetResult();
@@ -200,8 +200,7 @@ public sealed class SyntaxServiceTests
     [Fact]
     public async Task WaitForColors_OfLinesWithoutColors_EndsAtOnce()
     {
-        var wait = _service.WaitForColorsAsync(
-            [new DiffLine(DiffLineKind.Added, null, 1, "x")], NoDeadline, default);
+        var wait = _service.WaitForColorsAsync([new DiffLine(DiffLineKind.Added, null, 1, "x")], NoDeadline, TestContext.Current.CancellationToken);
 
         Assert.True(wait.IsCompletedSuccessfully);
         await wait;
@@ -212,7 +211,7 @@ public sealed class SyntaxServiceTests
     [Fact]
     public void WaitForColors_AfterTheDeadline_DoesNotWait_AndStartsNothing()
     {
-        var wait = _service.WaitForColorsAsync(Lines("a.cs"), Task.CompletedTask, default);
+        var wait = _service.WaitForColorsAsync(Lines("a.cs"), Task.CompletedTask, TestContext.Current.CancellationToken);
 
         Assert.True(wait.IsCompletedSuccessfully);
         Assert.Empty(_loader.Calls);
@@ -224,7 +223,7 @@ public sealed class SyntaxServiceTests
         Attach("a.cs").Show(0, 0);
         await _loader.NextCallAsync();
 
-        var wait = _service.WaitForColorsAsync(Lines("b.cs"), NoDeadline, default);
+        var wait = _service.WaitForColorsAsync(Lines("b.cs"), NoDeadline, TestContext.Current.CancellationToken);
 
         Assert.True(wait.IsCompletedSuccessfully);
     }
@@ -433,7 +432,7 @@ public sealed class SyntaxServiceTests
     {
         _service.Use(SyntaxPreferences.Default with { Enabled = false });
 
-        var wait = _service.WaitForColorsAsync(Lines("a.cs"), NoDeadline, default);
+        var wait = _service.WaitForColorsAsync(Lines("a.cs"), NoDeadline, TestContext.Current.CancellationToken);
 
         Assert.True(wait.IsCompletedSuccessfully);
         Assert.Empty(_ui.Timers);
@@ -444,7 +443,7 @@ public sealed class SyntaxServiceTests
     public async Task WaitForColors_OfALargeFile_EndsAtOnce_AndTheLoadGoesOn()
     {
         var lines = Lines("a.cs");
-        var wait = _service.WaitForColorsAsync(lines, NoDeadline, default);
+        var wait = _service.WaitForColorsAsync(lines, NoDeadline, TestContext.Current.CancellationToken);
         var call = await _loader.NextCallAsync();
 
         call.LargeFile!();
@@ -459,7 +458,7 @@ public sealed class SyntaxServiceTests
     [Fact]
     public async Task TurnedOff_EndsTheWait_AndClearsTheCacheAfterTheRunningLoad()
     {
-        var wait = _service.WaitForColorsAsync(Lines("a.cs"), NoDeadline, default);
+        var wait = _service.WaitForColorsAsync(Lines("a.cs"), NoDeadline, TestContext.Current.CancellationToken);
         var call = await _loader.NextCallAsync();
 
         _service.Use(SyntaxPreferences.Default with { Enabled = false });

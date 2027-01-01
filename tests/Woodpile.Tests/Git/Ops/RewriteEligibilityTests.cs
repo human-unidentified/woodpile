@@ -24,9 +24,9 @@ public sealed class RewriteEligibilityTests
         var third = Head(repo);
         var operations = new RewriteOps(repo.Runner);
 
-        var firstEligibility = await operations.CheckEligibilityAsync(repo.RepoPath, first);
-        var secondEligibility = await operations.CheckEligibilityAsync(repo.RepoPath, second);
-        var thirdEligibility = await operations.CheckEligibilityAsync(repo.RepoPath, third);
+        var firstEligibility = await operations.CheckEligibilityAsync(repo.RepoPath, first, TestContext.Current.CancellationToken);
+        var secondEligibility = await operations.CheckEligibilityAsync(repo.RepoPath, second, TestContext.Current.CancellationToken);
+        var thirdEligibility = await operations.CheckEligibilityAsync(repo.RepoPath, third, TestContext.Current.CancellationToken);
 
         Assert.True(firstEligibility.CanRewrite);
         Assert.True(firstEligibility.IsRoot);
@@ -48,8 +48,8 @@ public sealed class RewriteEligibilityTests
         repo.Run("update-ref", "refs/remotes/origin/main", first);
         var operations = new RewriteOps(repo.Runner);
 
-        var published = await operations.CheckEligibilityAsync(repo.RepoPath, first);
-        var local = await operations.CheckEligibilityAsync(repo.RepoPath, Head(repo));
+        var published = await operations.CheckEligibilityAsync(repo.RepoPath, first, TestContext.Current.CancellationToken);
+        var local = await operations.CheckEligibilityAsync(repo.RepoPath, Head(repo), TestContext.Current.CancellationToken);
 
         Assert.False(published.CanRewrite);
         Assert.Equal("Already pushed to a remote. Reword, Fixup and Drop are unavailable.", published.Reason);
@@ -69,8 +69,8 @@ public sealed class RewriteEligibilityTests
         repo.Run("update-ref", "refs/remotes/origin/main", first);
         var operations = new RewriteOps(repo.Runner);
 
-        var blocked = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, RewriteAction.Fixup);
-        var reword = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, RewriteAction.Reword);
+        var blocked = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, RewriteAction.Fixup, TestContext.Current.CancellationToken);
+        var reword = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, RewriteAction.Reword, TestContext.Current.CancellationToken);
 
         Assert.Equal("The previous commit is already pushed to a remote. Fixup is unavailable.", blocked);
         Assert.Null(reword);
@@ -96,9 +96,9 @@ public sealed class RewriteEligibilityTests
         var afterSha = Head(repo);
         var operations = new RewriteOps(repo.Runner);
 
-        var otherBranch = await operations.CheckEligibilityAsync(repo.RepoPath, sideSha);
-        var beforeMerge = await operations.CheckEligibilityAsync(repo.RepoPath, baseSha);
-        var afterMerge = await operations.CheckEligibilityAsync(repo.RepoPath, afterSha);
+        var otherBranch = await operations.CheckEligibilityAsync(repo.RepoPath, sideSha, TestContext.Current.CancellationToken);
+        var beforeMerge = await operations.CheckEligibilityAsync(repo.RepoPath, baseSha, TestContext.Current.CancellationToken);
+        var afterMerge = await operations.CheckEligibilityAsync(repo.RepoPath, afterSha, TestContext.Current.CancellationToken);
 
         Assert.False(otherBranch.CanRewrite);
         Assert.False(beforeMerge.CanRewrite);
@@ -118,7 +118,7 @@ public sealed class RewriteEligibilityTests
         var log = new MemoryCommandLog();
         var operations = new RewriteOps(new GitRunner(repo.Runner.ExecutablePath, log));
 
-        var eligibility = await operations.CheckEligibilityAsync(repo.RepoPath, first);
+        var eligibility = await operations.CheckEligibilityAsync(repo.RepoPath, first, TestContext.Current.CancellationToken);
 
         Assert.True(eligibility.CanRewrite);
         var mergeQuery = Assert.Single(log.Entries, entry => entry.Arguments.Contains("--merges"));

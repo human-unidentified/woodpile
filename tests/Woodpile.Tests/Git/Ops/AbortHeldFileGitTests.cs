@@ -26,7 +26,7 @@ public sealed class AbortHeldFileGitTests
         await StartConflictAsync(repo, operations, state);
         using var held = new FileStream(Path.Combine(repo.RepoPath, ".git", heldFile), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => operations.AbortAsync(repo.RepoPath, state));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => operations.AbortAsync(repo.RepoPath, state, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("Git could not finish the abort. Try again.", error.Message);
     }
@@ -48,15 +48,15 @@ public sealed class AbortHeldFileGitTests
         var gitDir = Path.Combine(repo.RepoPath, ".git");
         var identities = new OperationIdentityReader(repo.Runner);
         var infos = new OperationInfoReader(repo.Runner);
-        var identity = await identities.ReadAsync(repo.RepoPath, gitDir, state);
-        var info = await infos.ReadAsync(repo.RepoPath, state, gitDir);
+        var identity = await identities.ReadAsync(repo.RepoPath, gitDir, state, TestContext.Current.CancellationToken);
+        var info = await infos.ReadAsync(repo.RepoPath, state, gitDir, TestContext.Current.CancellationToken);
 
         // A handle that deletes on close lets only readers with FileShare.Delete open the file.
         using var deleting = new FileStream(
             Path.Combine(gitDir, file), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.DeleteOnClose);
 
-        Assert.Equal(identity, await identities.ReadAsync(repo.RepoPath, gitDir, state));
-        Assert.Equal(info, await infos.ReadAsync(repo.RepoPath, state, gitDir));
+        Assert.Equal(identity, await identities.ReadAsync(repo.RepoPath, gitDir, state, TestContext.Current.CancellationToken));
+        Assert.Equal(info, await infos.ReadAsync(repo.RepoPath, state, gitDir, TestContext.Current.CancellationToken));
     }
 
     private static async Task StartConflictAsync(TempRepo repo, MergeOps operations, RepoState state)

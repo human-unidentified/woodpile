@@ -27,7 +27,7 @@ public sealed class DashNameTests
         using var repo = CreateRepo();
         repo.Branch("topic");
 
-        await Assert.ThrowsAsync<GitException>(() => new BranchOps(repo.Runner).RenameAsync(repo.RepoPath, "topic", "-f"));
+        await Assert.ThrowsAsync<GitException>(() => new BranchOps(repo.Runner).RenameAsync(repo.RepoPath, "topic", "-f", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("refs/heads/main\nrefs/heads/topic", Refs(repo, "refs/heads"));
     }
@@ -38,7 +38,7 @@ public sealed class DashNameTests
         using var repo = CreateRepo();
         repo.Run("update-ref", "refs/heads/-x", "HEAD");
 
-        await new BranchOps(repo.Runner).RenameAsync(repo.RepoPath, "-x", "topic");
+        await new BranchOps(repo.Runner).RenameAsync(repo.RepoPath, "-x", "topic", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("refs/heads/main\nrefs/heads/topic", Refs(repo, "refs/heads"));
     }
@@ -50,9 +50,9 @@ public sealed class DashNameTests
         repo.Run("update-ref", "refs/heads/-f", "HEAD");
         var operations = new BranchOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "-m"));
-        await Assert.ThrowsAsync<GitException>(() => operations.CreateAndCheckoutAsync(repo.RepoPath, "-m"));
-        await operations.CreateAsync(repo.RepoPath, "from-dash", "-f");
+        await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "-m", cancellationToken: TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<GitException>(() => operations.CreateAndCheckoutAsync(repo.RepoPath, "-m", cancellationToken: TestContext.Current.CancellationToken));
+        await operations.CreateAsync(repo.RepoPath, "from-dash", "-f", TestContext.Current.CancellationToken);
 
         Assert.Equal("refs/heads/-f\nrefs/heads/from-dash\nrefs/heads/main", Refs(repo, "refs/heads"));
     }
@@ -64,7 +64,7 @@ public sealed class DashNameTests
         repo.Run("update-ref", "refs/heads/-f", "HEAD");
         repo.WriteFile("file.txt", "local change");
 
-        await new BranchOps(repo.Runner).CreateAndCheckoutAsync(repo.RepoPath, "topic", "-f");
+        await new BranchOps(repo.Runner).CreateAndCheckoutAsync(repo.RepoPath, "topic", "-f", TestContext.Current.CancellationToken);
 
         Assert.Equal("refs/heads/topic", Head(repo));
         Assert.Equal("local change", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
@@ -77,7 +77,7 @@ public sealed class DashNameTests
         repo.Run("update-ref", "refs/heads/-f", "HEAD");
         repo.WriteFile("file.txt", "local change");
 
-        await new BranchOps(repo.Runner).CheckoutAsync(repo.RepoPath, "-f");
+        await new BranchOps(repo.Runner).CheckoutAsync(repo.RepoPath, "-f", TestContext.Current.CancellationToken);
 
         Assert.Equal("refs/heads/-f", Head(repo));
         Assert.Equal("local change", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
@@ -91,7 +91,7 @@ public sealed class DashNameTests
         repo.Run("update-ref", "refs/remotes/origin/main", "HEAD");
 
         await Assert.ThrowsAsync<GitException>(() =>
-            new BranchOps(repo.Runner).CheckoutRemoteAsLocalAsync(repo.RepoPath, "-f", "origin/main"));
+            new BranchOps(repo.Runner).CheckoutRemoteAsLocalAsync(repo.RepoPath, "-f", "origin/main", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("refs/heads/main", Refs(repo, "refs/heads"));
     }
@@ -104,7 +104,7 @@ public sealed class DashNameTests
         repo.Run("config", "remote.-x.fetch", "+refs/heads/*:refs/remotes/-x/*");
         repo.Run("update-ref", "refs/remotes/-x/main", "HEAD");
 
-        await new BranchOps(repo.Runner).CheckoutRemoteAsLocalAsync(repo.RepoPath, "topic", "-x/main");
+        await new BranchOps(repo.Runner).CheckoutRemoteAsLocalAsync(repo.RepoPath, "topic", "-x/main", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("refs/heads/topic", Head(repo));
         Assert.Equal("-x", repo.Run("config", "branch.topic.remote").StandardOutput.Trim());
@@ -117,10 +117,10 @@ public sealed class DashNameTests
         repo.Run("update-ref", "refs/heads/-x", "HEAD");
         var operations = new BranchOps(repo.Runner);
 
-        await operations.TrackAsync(repo.RepoPath, "-x", "main");
+        await operations.TrackAsync(repo.RepoPath, "-x", "main", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("refs/heads/main", repo.Run("config", "branch.-x.merge").StandardOutput.Trim());
-        await operations.UntrackAsync(repo.RepoPath, "-x");
-        await operations.DeleteAsync(repo.RepoPath, "-x");
+        await operations.UntrackAsync(repo.RepoPath, "-x", cancellationToken: TestContext.Current.CancellationToken);
+        await operations.DeleteAsync(repo.RepoPath, "-x", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("refs/heads/main", Refs(repo, "refs/heads"));
     }
@@ -134,10 +134,10 @@ public sealed class DashNameTests
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         var operations = new TagOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "-f", sha, message));
+        await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "-f", sha, message, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(string.Empty, Refs(repo, "refs/tags"));
-        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "-f"));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "-f", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class DashNameTests
         using var repo = CreateRepo();
         repo.Run("update-ref", "refs/tags/-l", "HEAD");
 
-        await new TagOps(repo.Runner).DeleteAsync(repo.RepoPath, "-l");
+        await new TagOps(repo.Runner).DeleteAsync(repo.RepoPath, "-l", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(string.Empty, Refs(repo, "refs/tags"));
     }
@@ -162,11 +162,11 @@ public sealed class DashNameTests
             repo.Run("tag", "v1");
             var operations = new TagOps(repo.Runner);
 
-            await operations.PushAsync(repo.RepoPath, "-x", "v1");
-            Assert.Contains("v1", (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput);
-            await operations.DeleteRemoteAsync(repo.RepoPath, "-x", "v1", repo.Run("rev-parse", "v1").StandardOutput.Trim());
+            await operations.PushAsync(repo.RepoPath, "-x", "v1", cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Contains("v1", (await repo.Runner.RunAsync(barePath, ["tag", "--list"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput);
+            await operations.DeleteRemoteAsync(repo.RepoPath, "-x", "v1", repo.Run("rev-parse", "v1").StandardOutput.Trim(), cancellationToken: TestContext.Current.CancellationToken);
 
-            Assert.DoesNotContain("v1", (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput);
+            Assert.DoesNotContain("v1", (await repo.Runner.RunAsync(barePath, ["tag", "--list"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput);
         }
         finally
         {

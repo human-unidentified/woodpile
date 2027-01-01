@@ -114,7 +114,7 @@ public sealed class DiscardStepsGitTests : IDisposable
     public async Task FileSavedBeforeTheRestore_KeepsTheEditAndIsNamed(bool all, string at)
     {
         var error = await Assert.ThrowsAsync<DiscardException>(
-            () => DiscardAsync(all, step => { if (step == at) { _repo.WriteFile("a.txt", "saved during the discard"); } }));
+            () => DiscardAsync(all, step => { if (step == at) { _repo.WriteFile("a.txt", "saved during the discard"); } }, TestContext.Current.CancellationToken));
 
         Assert.Equal(
             "'a.txt' changed on disk during the discard, so it was not discarded. Everything else was discarded.",
@@ -132,7 +132,7 @@ public sealed class DiscardStepsGitTests : IDisposable
         File.Delete(Full("a.txt"));
 
         var error = await Assert.ThrowsAsync<DiscardException>(
-            () => DiscardAsync(all, step => { if (step == "new2.txt") { _repo.WriteFile("a.txt/work.txt", "new work"); } }));
+            () => DiscardAsync(all, step => { if (step == "new2.txt") { _repo.WriteFile("a.txt/work.txt", "new work"); } }, TestContext.Current.CancellationToken));
 
         Assert.StartsWith("'a.txt' changed on disk during the discard", error.Message);
         Assert.Equal("new work", Read("a.txt/work.txt"));
@@ -154,7 +154,7 @@ public sealed class DiscardStepsGitTests : IDisposable
             {
                 _repo.WriteFile(".git/index.lock", string.Empty);
             }
-        }));
+        }, TestContext.Current.CancellationToken));
 
         Assert.Contains("Git did not restore every file.", error.Message);
         Assert.Contains("'a.txt' changed on disk during the discard", error.Message);

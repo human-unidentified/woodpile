@@ -38,7 +38,7 @@ public sealed class OverwriteFourthReviewGitTests
         if (collision)
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, "main"));
+                () => new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, "main", cancellationToken: TestContext.Current.CancellationToken));
             Assert.Contains("new/target.local", error.Message);
             Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
             Assert.Equal(index, File.ReadAllBytes(Path.Combine(repo.RepoPath, ".git", "index")));
@@ -46,7 +46,7 @@ public sealed class OverwriteFourthReviewGitTests
         }
         else
         {
-            await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, "main");
+            await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, "main", cancellationToken: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal("ignored bytes\n", File.ReadAllText(Path.Combine(repo.RepoPath, local)));
@@ -68,7 +68,7 @@ public sealed class OverwriteFourthReviewGitTests
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, rename, AppExecutableLocator.Locate()));
+            () => new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, rename, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("old/target.local", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -92,7 +92,7 @@ public sealed class OverwriteFourthReviewGitTests
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
 
         var error = await Record.ExceptionAsync(
-            () => new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, rename, AppExecutableLocator.Locate()));
+            () => new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, rename, AppExecutableLocator.Locate(), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("ignored bytes\n", File.ReadAllText(Path.Combine(repo.RepoPath, "old", "target.local")));
         Assert.Contains("old/target.local", Assert.IsType<InvalidOperationException>(error).Message);
@@ -140,7 +140,7 @@ public sealed class OverwriteFourthReviewGitTests
             R "{folder}/tracked.txt" new/tracked.txt
 
             """.ReplaceLineEndings("\n");
-        await repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet", "--force"], new GitOptions { StandardInput = input });
+        await repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet", "--force"], new GitOptions { StandardInput = input }, cancellationToken: TestContext.Current.CancellationToken);
         repo.Run("reset", "--quiet", "--hard", "main");
         repo.WriteFile("new/target.local", "ignored bytes\n");
 
@@ -176,14 +176,14 @@ public sealed class OverwriteFourthReviewGitTests
         if (collision)
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side"));
+                () => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken));
             Assert.Contains("new/target.local", error.Message);
             Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
             Assert.Equal(index, File.ReadAllBytes(Path.Combine(repo.RepoPath, ".git", "index")));
         }
         else
         {
-            await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side");
+            await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal("ignored bytes\n", File.ReadAllText(Path.Combine(repo.RepoPath, local)));
@@ -213,7 +213,7 @@ public sealed class OverwriteFourthReviewGitTests
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side"));
+            () => new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("new/target.local", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -241,7 +241,7 @@ public sealed class OverwriteFourthReviewGitTests
         repo.Run("config", "merge.autostash", "true");
         repo.WriteFile("old/target.local", "stashed\n");
         repo.Run("add", "-f", "--", "old/target.local");
-        var merge = await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new GitOptions { ThrowOnError = false });
+        var merge = await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, merge.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -257,7 +257,7 @@ public sealed class OverwriteFourthReviewGitTests
 
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Merging));
+            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Merging, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("new/target.local", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -288,8 +288,7 @@ public sealed class OverwriteFourthReviewGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["cherry-pick", first, bulk], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", first, bulk], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -303,7 +302,7 @@ public sealed class OverwriteFourthReviewGitTests
             repo.Run("config", "merge.renameLimit", limit);
         }
 
-        await new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking);
+        await new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken);
 
         if (localFile)
         {
@@ -331,8 +330,7 @@ public sealed class OverwriteFourthReviewGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["cherry-pick", first, next], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", first, next], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -343,7 +341,7 @@ public sealed class OverwriteFourthReviewGitTests
         var todo = File.ReadAllBytes(Path.Combine(repo.RepoPath, ".git", "sequencer", "todo"));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("could not be checked", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -389,8 +387,7 @@ public sealed class OverwriteFourthReviewGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["cherry-pick", first, deletion, recreate, addition, target], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", first, deletion, recreate, addition, target], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -399,11 +396,11 @@ public sealed class OverwriteFourthReviewGitTests
 
         if (skip)
         {
-            await ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking);
+            await ops.SkipAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken);
         }
         else
         {
-            await ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking);
+            await ops.ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal("ignored bytes\n", File.ReadAllText(Path.Combine(repo.RepoPath, "new", "target.local")));
@@ -432,7 +429,7 @@ public sealed class OverwriteFourthReviewGitTests
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
         repo.Run("switch", "feature");
-        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "main"], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "main"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -451,7 +448,7 @@ public sealed class OverwriteFourthReviewGitTests
         var todo = File.ReadAllBytes(todoPath);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Rebasing));
+            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Rebasing, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains(kind == "squash" ? "target.local" : "could not be checked", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -475,7 +472,7 @@ public sealed class OverwriteFourthReviewGitTests
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
         repo.Run("switch", "feature");
-        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "main"], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["rebase", "main"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
@@ -485,7 +482,7 @@ public sealed class OverwriteFourthReviewGitTests
         var index = File.ReadAllBytes(Path.Combine(repo.RepoPath, ".git", "index"));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Rebasing));
+            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.Rebasing, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("could not be checked", error.Message);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
@@ -523,15 +520,14 @@ public sealed class OverwriteFourthReviewGitTests
         repo.Run("switch", "main");
         repo.WriteFile("conflict.txt", "main\n");
         repo.Commit("Main");
-        var result = await repo.Runner.RunAsync(
-            repo.RepoPath, ["cherry-pick", current, addition], new GitOptions { ThrowOnError = false });
+        var result = await repo.Runner.RunAsync(repo.RepoPath, ["cherry-pick", current, addition], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         repo.WriteFile("conflict.txt", "resolved\n");
         repo.Run("add", "--", "conflict.txt");
         repo.WriteFile("new/target.local", "ignored bytes\n");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+            () => new MergeOps(repo.Runner).ContinueAsync(repo.RepoPath, RepoState.CherryPicking, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("new/target.local", error.Message);
         Assert.Equal("ignored bytes\n", File.ReadAllText(Path.Combine(repo.RepoPath, "new", "target.local")));

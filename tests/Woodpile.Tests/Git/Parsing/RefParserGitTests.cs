@@ -27,7 +27,7 @@ public sealed class RefParserGitTests
         repo.Run("tag", "-a", "v2.0", "-m", "Annotated tag");
 
         var parser = new RefParser(repo.Runner);
-        var refs = await parser.ReadRefsAsync(repo.RepoPath);
+        var refs = await parser.ReadRefsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         var main = Assert.Single(refs, r => r.Kind == RefKind.LocalBranch && r.Name == "main");
         Assert.True(main.IsCurrent);
@@ -58,13 +58,13 @@ public sealed class RefParserGitTests
         repo.Run("tag", "v1.0");
 
         var parser = new RefParser(repo.Runner);
-        var snapshot = await parser.ReadRefsSnapshotAsync(repo.RepoPath);
+        var snapshot = await parser.ReadRefsSnapshotAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Contains("refs/heads/main", snapshot.RawOutput);
         Assert.Contains("refs/heads/topic", snapshot.RawOutput);
         Assert.Contains("refs/tags/v1.0", snapshot.RawOutput);
         Assert.Equal(RefParser.ParseRefs(snapshot.RawOutput), snapshot.Refs);
-        Assert.Equal(await parser.ReadRefsAsync(repo.RepoPath), snapshot.Refs);
+        Assert.Equal(await parser.ReadRefsAsync(repo.RepoPath, TestContext.Current.CancellationToken), snapshot.Refs);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class RefParserGitTests
         repo.Run("checkout", "--quiet", "--detach", "HEAD");
 
         var parser = new RefParser(repo.Runner);
-        var head = await parser.ReadHeadAsync(repo.RepoPath);
+        var head = await parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.True(head.IsDetached);
         Assert.Null(head.Branch);
@@ -92,7 +92,7 @@ public sealed class RefParserGitTests
         repo.Commit("Base commit");
 
         var parser = new RefParser(repo.Runner);
-        var head = await parser.ReadHeadAsync(repo.RepoPath);
+        var head = await parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(head.IsDetached);
         Assert.Equal("main", head.Branch);
@@ -105,7 +105,7 @@ public sealed class RefParserGitTests
         using var repo = new TempRepo();
         var parser = new RefParser(repo.Runner);
 
-        var head = await parser.ReadHeadAsync(repo.RepoPath);
+        var head = await parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(head.IsDetached);
         Assert.Equal("main", head.Branch);
@@ -254,8 +254,8 @@ public sealed class RefParserGitTests
         repo.Run("symbolic-ref", "HEAD", "refs/heads/alias");
         var parser = new RefParser(repo.Runner);
 
-        var head = await parser.ReadHeadAsync(repo.RepoPath);
-        var refs = await parser.ReadRefsAsync(repo.RepoPath);
+        var head = await parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
+        var refs = await parser.ReadRefsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Equal("refs/heads/main", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
         Assert.Equal(new HeadInfo(false, "main", oid), head);
@@ -274,7 +274,7 @@ public sealed class RefParserGitTests
         repo.Run("symbolic-ref", "HEAD", "refs/heads/alias");
 
         Assert.Equal("refs/heads/missing", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
-        Assert.Equal(new HeadInfo(false, "missing", null), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+        Assert.Equal(new HeadInfo(false, "missing", null), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public sealed class RefParserGitTests
         repo.Run("symbolic-ref", "refs/heads/second", "refs/heads/first");
         repo.Run("symbolic-ref", "HEAD", "refs/heads/first");
 
-        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -312,13 +312,13 @@ public sealed class RefParserGitTests
         if (resolves)
         {
             Assert.Equal(oid, repo.Run("rev-parse", "--verify", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
-            Assert.Equal(new HeadInfo(false, "main", oid), await parser.ReadHeadAsync(repo.RepoPath));
+            Assert.Equal(new HeadInfo(false, "main", oid), await parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         }
         else
         {
             Assert.Equal("refs/heads/main", repo.Run("symbolic-ref", reference).StandardOutput.TrimEnd('\r', '\n'));
             Assert.Throws<GitException>(() => repo.Run("rev-parse", "--verify", "HEAD"));
-            await Assert.ThrowsAsync<GitException>(() => parser.ReadHeadAsync(repo.RepoPath));
+            await Assert.ThrowsAsync<GitException>(() => parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
         }
     }
 
@@ -332,11 +332,11 @@ public sealed class RefParserGitTests
         repo.Run("symbolic-ref", "refs/heads/back", liveHeadRef);
         repo.Run("symbolic-ref", "HEAD", "refs/heads/back");
         Assert.Throws<GitException>(() => repo.Run("symbolic-ref", "HEAD"));
-        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"));
+        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"), TestContext.Current.CancellationToken);
         repo.Run("symbolic-ref", "HEAD", "refs/heads/main");
 
         await Assert.ThrowsAsync<GitException>(() =>
-            new RefParser(repo.Runner).ResolveHeadSnapshotAsync(repo.RepoPath, snapshot, 40, default));
+            new RefParser(repo.Runner).ResolveHeadSnapshotAsync(repo.RepoPath, snapshot, 40, TestContext.Current.CancellationToken));
     }
 
     [NeedsFact(MachineAbility.LockFile)]
@@ -367,7 +367,7 @@ public sealed class RefParserGitTests
 
         Assert.Equal("ORIG_HEAD", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
         Assert.Equal(oid, repo.Run("rev-parse", "--verify", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
-        Assert.Equal(new HeadInfo(false, "ORIG_HEAD", oid), await new RefParser(runner).ReadHeadAsync(repo.RepoPath));
+        Assert.Equal(new HeadInfo(false, "ORIG_HEAD", oid), await new RefParser(runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -380,7 +380,7 @@ public sealed class RefParserGitTests
         repo.Run("symbolic-ref", "HEAD", "refs/heads/broken");
 
         Assert.Throws<GitException>(() => repo.Run("show-ref", "--verify", "--hash", "--", "refs/heads/broken"));
-        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -392,7 +392,7 @@ public sealed class RefParserGitTests
         repo.Run("tag", "refs/heads/missing");
         repo.Run("symbolic-ref", "HEAD", "refs/heads/missing");
 
-        Assert.Equal(new HeadInfo(false, "missing", null), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+        Assert.Equal(new HeadInfo(false, "missing", null), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -403,7 +403,7 @@ public sealed class RefParserGitTests
         repo.Commit("Base commit");
         repo.Run("checkout", "--quiet", "-b", "(detached)");
 
-        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath);
+        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(head.IsDetached);
         Assert.Equal("(detached)", head.Branch);
@@ -419,7 +419,7 @@ public sealed class RefParserGitTests
         const string branch = "feature/ветка-(detached)";
         repo.Run("checkout", "--quiet", "-b", branch);
 
-        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath);
+        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(head.IsDetached);
         Assert.Equal(branch, head.Branch);
@@ -439,7 +439,7 @@ public sealed class RefParserGitTests
         repo.Run("checkout", "--quiet", "-b", branch);
         repo.WriteFile(".git/HEAD", $"ref: refs/heads/{branch}\t  \t\r\n");
 
-        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath);
+        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(head.IsDetached);
         Assert.Equal(branch, head.Branch);
@@ -454,7 +454,7 @@ public sealed class RefParserGitTests
         try
         {
             var exception = await Assert.ThrowsAsync<GitException>(
-                () => new RefParser(repo.Runner).ReadHeadAsync(path));
+                () => new RefParser(repo.Runner).ReadHeadAsync(path, TestContext.Current.CancellationToken));
             Assert.NotEqual(0, exception.ExitCode);
         }
         finally
@@ -474,7 +474,7 @@ public sealed class RefParserGitTests
         repo.WriteFile("file.txt", "other");
         repo.Commit("Other one");
         repo.Run("checkout", "--quiet", "main");
-        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"));
+        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"), TestContext.Current.CancellationToken);
         repo.Run("checkout", "--quiet", "other");
         var log = new HeadSwitchLog(entry =>
         {
@@ -485,7 +485,7 @@ public sealed class RefParserGitTests
         });
         var parser = new RefParser(new GitRunner(repo.Runner.ExecutablePath, log));
 
-        var head = await parser.ResolveHeadSnapshotAsync(repo.RepoPath, snapshot, 40, default);
+        var head = await parser.ResolveHeadSnapshotAsync(repo.RepoPath, snapshot, 40, TestContext.Current.CancellationToken);
 
         Assert.Equal(new HeadInfo(false, "main", mainSha), head);
         Assert.Collection(log.Entries,
@@ -504,12 +504,12 @@ public sealed class RefParserGitTests
         repo.WriteFile("file.txt", "second");
         repo.Commit("Second");
         repo.Run("checkout", "--quiet", "--detach", detachedSha);
-        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"));
+        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"), TestContext.Current.CancellationToken);
 
         repo.Checkout("main");
         var log = new MemoryCommandLog();
         var parser = new RefParser(new GitRunner(repo.Runner.ExecutablePath, log));
-        var head = await parser.ResolveHeadSnapshotAsync(repo.RepoPath, snapshot, 40, default);
+        var head = await parser.ResolveHeadSnapshotAsync(repo.RepoPath, snapshot, 40, TestContext.Current.CancellationToken);
         repo.Run("checkout", "--quiet", "--detach", detachedSha);
 
         Assert.Equal(new HeadInfo(true, null, detachedSha), head);
@@ -526,7 +526,7 @@ public sealed class RefParserGitTests
         repo.Run("worktree", "add", "--quiet", "--detach", worktree);
         repo.Run("commit", "--quiet", "--allow-empty", "-m", "Main");
 
-        Assert.Equal(new HeadInfo(true, null, detachedSha), await new RefParser(repo.Runner).ReadHeadAsync(worktree));
+        Assert.Equal(new HeadInfo(true, null, detachedSha), await new RefParser(repo.Runner).ReadHeadAsync(worktree, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -538,10 +538,10 @@ public sealed class RefParserGitTests
         repo.Run("-C", path, "-c", "user.name=Example", "-c", "user.email=dev@example.com",
             "commit", "--quiet", "--allow-empty", "-m", "Base");
         var oid = repo.Run("-C", path, "rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
-        await File.WriteAllTextAsync(Path.Combine(path, ".git", "HEAD"), oid + "\r\n");
+        await File.WriteAllTextAsync(Path.Combine(path, ".git", "HEAD"), oid + "\r\n", TestContext.Current.CancellationToken);
 
         Assert.Equal(64, oid.Length);
-        Assert.Equal(new HeadInfo(true, null, oid), await new RefParser(repo.Runner).ReadHeadAsync(path));
+        Assert.Equal(new HeadInfo(true, null, oid), await new RefParser(repo.Runner).ReadHeadAsync(path, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -555,15 +555,15 @@ public sealed class RefParserGitTests
         var headFile = Path.Combine(path, ".git", "HEAD");
         var parser = new RefParser(repo.Runner);
         var wrongOid = new string('a', wrongWidth);
-        await File.WriteAllTextAsync(headFile, wrongOid + "\n");
+        await File.WriteAllTextAsync(headFile, wrongOid + "\n", TestContext.Current.CancellationToken);
 
         Assert.Throws<GitException>(() => repo.Run("-C", path, "rev-parse", "--verify", "HEAD"));
-        await Assert.ThrowsAsync<GitException>(() => parser.ReadHeadAsync(path));
+        await Assert.ThrowsAsync<GitException>(() => parser.ReadHeadAsync(path, TestContext.Current.CancellationToken));
 
         var oid = new string('b', width);
-        await File.WriteAllTextAsync(headFile, oid + "\n\n");
+        await File.WriteAllTextAsync(headFile, oid + "\n\n", TestContext.Current.CancellationToken);
         Assert.Equal(oid, repo.Run("-C", path, "rev-parse", "--verify", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
-        Assert.Equal(new HeadInfo(true, null, oid), await parser.ReadHeadAsync(path));
+        Assert.Equal(new HeadInfo(true, null, oid), await parser.ReadHeadAsync(path, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -579,7 +579,7 @@ public sealed class RefParserGitTests
 
         Assert.Equal("refs/heads/main", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
         Assert.Equal(oid, repo.Run("rev-parse", "--verify", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
-        Assert.Equal(new HeadInfo(false, "main", oid), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+        Assert.Equal(new HeadInfo(false, "main", oid), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -593,7 +593,7 @@ public sealed class RefParserGitTests
         using var repo = new TempRepo();
         repo.WriteFile(".git/HEAD", contents);
 
-        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [NeedsFact(MachineAbility.GitReftable)]
@@ -623,7 +623,7 @@ public sealed class RefParserGitTests
         var log = new MemoryCommandLog();
         var parser = new RefParser(new Woodpile.Git.Running.GitRunner(repo.Runner.ExecutablePath, log));
 
-        await parser.ReadHeadAsync(repo.RepoPath);
+        await parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Collection(log.Entries,
             entry => Assert.Contains("--absolute-git-dir", entry.Arguments),
@@ -651,7 +651,7 @@ public sealed class RefParserGitTests
         });
         var parser = new RefParser(new Woodpile.Git.Running.GitRunner(repo.Runner.ExecutablePath, log));
 
-        var head = await parser.ReadHeadAsync(repo.RepoPath);
+        var head = await parser.ReadHeadAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.False(head.IsDetached);
         Assert.Equal("other", head.Branch);

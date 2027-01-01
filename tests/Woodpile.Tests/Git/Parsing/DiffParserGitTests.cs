@@ -17,7 +17,7 @@ public sealed class DiffParserGitTests
 
         repo.WriteFile("tracked.txt", "one\nthree\n");
         var parser = new DiffParser(repo.Runner);
-        var working = await parser.ReadWorkingDiffAsync(repo.RepoPath);
+        var working = await parser.ReadWorkingDiffAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var workingFile = Assert.Single(working);
         Assert.Equal("tracked.txt", workingFile.NewPath);
         Assert.Contains(workingFile.Hunks[0].Lines, l => l.Kind == DiffLineKind.Removed && l.Text == "two");
@@ -25,17 +25,17 @@ public sealed class DiffParserGitTests
 
         repo.WriteFile("added.txt", "hello\n");
         repo.Run("add", "added.txt");
-        var staged = await parser.ReadWorkingDiffAsync(repo.RepoPath, staged: true);
+        var staged = await parser.ReadWorkingDiffAsync(repo.RepoPath, staged: true, cancellationToken: TestContext.Current.CancellationToken);
         var stagedFile = Assert.Single(staged);
         Assert.Equal("added.txt", stagedFile.NewPath);
         Assert.True(stagedFile.IsNewFile);
 
-        var commitDiff = await parser.ReadCommitDiffAsync(repo.RepoPath, head);
+        var commitDiff = await parser.ReadCommitDiffAsync(repo.RepoPath, head, cancellationToken: TestContext.Current.CancellationToken);
         var commitFile = Assert.Single(commitDiff);
         Assert.Equal("tracked.txt", commitFile.NewPath);
         Assert.True(commitFile.IsNewFile);
 
-        var commitChanges = await parser.ReadCommitFileChangesAsync(repo.RepoPath, head);
+        var commitChanges = await parser.ReadCommitFileChangesAsync(repo.RepoPath, head, TestContext.Current.CancellationToken);
         var change = Assert.Single(commitChanges);
         Assert.Equal("tracked.txt", change.Path);
         Assert.Equal(FileChangeStatus.Added, change.Status);
@@ -52,7 +52,7 @@ public sealed class DiffParserGitTests
         repo.Run("mv", oldPath, newPath);
 
         var parser = new DiffParser(repo.Runner);
-        var files = await parser.ReadWorkingDiffAsync(repo.RepoPath, newPath, staged: true, oldPath: oldPath);
+        var files = await parser.ReadWorkingDiffAsync(repo.RepoPath, newPath, staged: true, oldPath: oldPath, cancellationToken: TestContext.Current.CancellationToken);
 
         var file = Assert.Single(files);
         Assert.True(file.IsRenamed);
@@ -74,7 +74,7 @@ public sealed class DiffParserGitTests
         repo.Run("add", newPath);
 
         var parser = new DiffParser(repo.Runner);
-        var files = await parser.ReadWorkingDiffAsync(repo.RepoPath, newPath, staged: true, oldPath: oldPath);
+        var files = await parser.ReadWorkingDiffAsync(repo.RepoPath, newPath, staged: true, oldPath: oldPath, cancellationToken: TestContext.Current.CancellationToken);
 
         var file = Assert.Single(files);
         Assert.True(file.IsRenamed);
@@ -98,18 +98,18 @@ public sealed class DiffParserGitTests
         var headSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
         var parser = new DiffParser(repo.Runner);
-        var change = Assert.Single(await parser.ReadCommitFileChangesAsync(repo.RepoPath, headSha));
+        var change = Assert.Single(await parser.ReadCommitFileChangesAsync(repo.RepoPath, headSha, TestContext.Current.CancellationToken));
         Assert.Equal(FileChangeStatus.Renamed, change.Status);
         Assert.Equal(oldPath, change.OldPath);
         Assert.Equal(newPath, change.Path);
 
-        var commitFile = Assert.Single(await parser.ReadCommitDiffAsync(repo.RepoPath, headSha, change.Path, change.OldPath));
+        var commitFile = Assert.Single(await parser.ReadCommitDiffAsync(repo.RepoPath, headSha, change.Path, change.OldPath, cancellationToken: TestContext.Current.CancellationToken));
         Assert.True(commitFile.IsRenamed);
         Assert.Equal(oldPath, commitFile.OldPath);
         Assert.Equal(newPath, commitFile.NewPath);
         Assert.Empty(commitFile.Hunks);
 
-        var comparisonFile = Assert.Single(await parser.ReadComparisonDiffAsync(repo.RepoPath, baseSha, headSha, change.Path, change.OldPath));
+        var comparisonFile = Assert.Single(await parser.ReadComparisonDiffAsync(repo.RepoPath, baseSha, headSha, change.Path, change.OldPath, cancellationToken: TestContext.Current.CancellationToken));
         Assert.True(comparisonFile.IsRenamed);
         Assert.Empty(comparisonFile.Hunks);
     }
@@ -128,7 +128,7 @@ public sealed class DiffParserGitTests
         var headSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
         var parser = new DiffParser(repo.Runner);
-        var file = Assert.Single(await parser.ReadCommitDiffAsync(repo.RepoPath, headSha, newPath, oldPath));
+        var file = Assert.Single(await parser.ReadCommitDiffAsync(repo.RepoPath, headSha, newPath, oldPath, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(file.IsRenamed);
         var hunk = Assert.Single(file.Hunks);
@@ -151,7 +151,7 @@ public sealed class DiffParserGitTests
         var headSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
         var parser = new DiffParser(repo.Runner);
-        var files = await parser.ReadCommitDiffAsync(repo.RepoPath, headSha, ["one.txt", "three.txt"]);
+        var files = await parser.ReadCommitDiffAsync(repo.RepoPath, headSha, ["one.txt", "three.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, files.Count);
         Assert.Contains(files, file => file.NewPath == "one.txt");

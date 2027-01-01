@@ -23,9 +23,9 @@ public sealed class SingleInstanceGitTests
 
             using var repo = new TempRepo();
             using var process = Start(executable, ["status", "held lock text"], repo.RepoPath);
-            var error = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync().WaitAsync(Limit);
+            var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+            var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(Limit, TestContext.Current.CancellationToken);
 
             Assert.True(process.ExitCode == 0, $"{await output} {await error}");
             using var metadata = JsonDocument.Parse(
@@ -73,7 +73,7 @@ public sealed class SingleInstanceGitTests
             Assert.True(acquired, "The started copy did not take the lock.");
 
             process.Kill();
-            await process.WaitForExitAsync().WaitAsync(Limit);
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(Limit, TestContext.Current.CancellationToken);
 
             var free = WaitUntil(() =>
             {

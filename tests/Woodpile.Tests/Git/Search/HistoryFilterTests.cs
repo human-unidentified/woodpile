@@ -13,7 +13,7 @@ public sealed class HistoryFilterTests
             ("Alice", Local(2025, 3, 10, 12)),
             ("Bob", Local(2025, 3, 11, 12)));
 
-        Assert.Equal([0, 1], index.Filter(HistoryFilter.Empty));
+        Assert.Equal([0, 1], index.Filter(HistoryFilter.Empty, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -25,10 +25,10 @@ public sealed class HistoryFilterTests
             ("Alicia", Local(2025, 3, 12, 12)),
             ("Carol", Local(2025, 3, 13, 12)));
 
-        Assert.Equal([0], index.Filter(new HistoryFilter(["alice"], null, null)));
-        Assert.Equal([0, 2], index.Filter(new HistoryFilter(["ALICE", "Alicia"], null, null)));
-        Assert.Equal([0, 1], index.Filter(new HistoryFilter(["Alice", "Bob"], null, null)));
-        Assert.Empty(index.Filter(new HistoryFilter(["Unknown"], null, null)));
+        Assert.Equal([0], index.Filter(new HistoryFilter(["alice"], null, null), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([0, 2], index.Filter(new HistoryFilter(["ALICE", "Alicia"], null, null), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([0, 1], index.Filter(new HistoryFilter(["Alice", "Bob"], null, null), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Empty(index.Filter(new HistoryFilter(["Unknown"], null, null), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -43,11 +43,11 @@ public sealed class HistoryFilterTests
 
         var from = new DateOnly(2025, 3, 10);
         var to = new DateOnly(2025, 3, 12);
-        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], from, to)));
-        Assert.Equal([1, 2, 3, 4], index.Filter(new HistoryFilter([], from, null)));
-        Assert.Equal([0, 1, 2, 3], index.Filter(new HistoryFilter([], null, to)));
-        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], from, from.AddDays(2))));
-        Assert.Empty(index.Filter(new HistoryFilter([], to, from)));
+        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], from, to), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([1, 2, 3, 4], index.Filter(new HistoryFilter([], from, null), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([0, 1, 2, 3], index.Filter(new HistoryFilter([], null, to), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], from, from.AddDays(2)), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Empty(index.Filter(new HistoryFilter([], to, from), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public sealed class HistoryFilterTests
         var localDate = DateOnly.FromDateTime(instant.ToLocalTime().DateTime);
         var index = CreateIndex(("Alice", instant));
 
-        Assert.Equal([0], index.Filter(new HistoryFilter([], localDate, localDate)));
-        Assert.Empty(index.Filter(new HistoryFilter([], localDate.AddDays(1), localDate.AddDays(1))));
-        Assert.Empty(index.Filter(new HistoryFilter([], localDate.AddDays(-1), localDate.AddDays(-1))));
+        Assert.Equal([0], index.Filter(new HistoryFilter([], localDate, localDate), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Empty(index.Filter(new HistoryFilter([], localDate.AddDays(1), localDate.AddDays(1)), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Empty(index.Filter(new HistoryFilter([], localDate.AddDays(-1), localDate.AddDays(-1)), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public sealed class HistoryFilterTests
         var index = CreateIndex(("Alice", instant));
 
         Assert.Equal(instant, index.GetDate(0));
-        Assert.Equal([0], index.Filter(new HistoryFilter([], date, date), TimeZoneInfo.Utc));
-        Assert.Empty(index.Filter(new HistoryFilter([], date.AddDays(1), date.AddDays(1)), TimeZoneInfo.Utc));
+        Assert.Equal([0], index.Filter(new HistoryFilter([], date, date), TimeZoneInfo.Utc, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Empty(index.Filter(new HistoryFilter([], date.AddDays(1), date.AddDays(1)), TimeZoneInfo.Utc, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -86,10 +86,10 @@ public sealed class HistoryFilterTests
         var march7 = new DateOnly(2026, 3, 7);
         var march8 = new DateOnly(2026, 3, 8);
 
-        Assert.Equal([1], index.Filter(new HistoryFilter([], march8, null), zone));
-        Assert.Equal([0], index.Filter(new HistoryFilter([], null, march7), zone));
-        Assert.Equal([0], index.Filter(new HistoryFilter([], march7, march7), zone));
-        Assert.Empty(index.Filter(new HistoryFilter([], null, march7.AddDays(-1)), zone));
+        Assert.Equal([1], index.Filter(new HistoryFilter([], march8, null), zone, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([0], index.Filter(new HistoryFilter([], null, march7), zone, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([0], index.Filter(new HistoryFilter([], march7, march7), zone, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Empty(index.Filter(new HistoryFilter([], null, march7.AddDays(-1)), zone, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -110,10 +110,10 @@ public sealed class HistoryFilterTests
         var october31 = new DateOnly(2026, 10, 31);
         var november1 = new DateOnly(2026, 11, 1);
 
-        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], november1, november1), zone));
-        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], november1, null), zone));
-        Assert.Equal([0], index.Filter(new HistoryFilter([], null, october31), zone));
-        Assert.Equal([0, 1, 2, 3], index.Filter(new HistoryFilter([], october31, november1), zone));
+        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], november1, november1), zone, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([1, 2, 3], index.Filter(new HistoryFilter([], november1, null), zone, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([0], index.Filter(new HistoryFilter([], null, october31), zone, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([0, 1, 2, 3], index.Filter(new HistoryFilter([], october31, november1), zone, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class HistoryFilterTests
             ("Bob", Local(2025, 3, 12, 9)));
 
         var filter = new HistoryFilter(["Alice"], new DateOnly(2025, 3, 1), new DateOnly(2025, 3, 15));
-        Assert.Equal([0], index.Filter(filter));
+        Assert.Equal([0], index.Filter(filter, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class HistoryFilterTests
             ("Alice", Local(2025, 3, 10, 12)),
             ("Alice", Local(2025, 3, 10, 12)));
 
-        Assert.Equal([2, 3], index.FilterRange(new HistoryFilter(["Alice"], null, null), 2, 4));
+        Assert.Equal([2, 3], index.FilterRange(new HistoryFilter(["Alice"], null, null), 2, 4, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(["Alice", "Bob"], index.GetAuthors());
     }
 

@@ -20,15 +20,15 @@ public sealed class RestoreUntrackedFilesTests
         repo.WriteFile(committed, "old\n");
         repo.WriteFile("keep.txt", "keep\n");
         repo.Commit("First");
-        var backup = (await operations.CreateBackupAsync(repo.RepoPath)).RefName;
+        var backup = (await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).RefName;
         repo.Run("rm", "--quiet", committed);
         repo.Commit("Second");
         repo.WriteFile(untracked, "mine\n");
         repo.WriteFile("keep.txt", "edit\n");
         repo.WriteFile("other.txt", "other\n");
 
-        var scan = await operations.ScanRestoreAsync(repo.RepoPath, backup, stashLocalChanges);
-        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges);
+        var scan = await operations.ScanRestoreAsync(repo.RepoPath, backup, stashLocalChanges, TestContext.Current.CancellationToken);
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal([listed], scan.Files);
         Assert.NotNull(stash);
@@ -49,14 +49,14 @@ public sealed class RestoreUntrackedFilesTests
         repo.WriteFile("dir", "old\n");
         repo.WriteFile("keep.txt", "keep\n");
         repo.Commit("First");
-        var backup = (await operations.CreateBackupAsync(repo.RepoPath)).RefName;
+        var backup = (await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).RefName;
         repo.Run("rm", "--quiet", "dir");
         repo.Commit("Second");
         repo.WriteFile(added, "mine\n");
         repo.Run("add", "--intent-to-add", added);
         repo.WriteFile("keep.txt", "edit\n");
 
-        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges);
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotNull(stash);
         Assert.Equal("old\n", Read(repo, "dir"));
@@ -78,14 +78,14 @@ public sealed class RestoreUntrackedFilesTests
         var operations = new RewriteOps(repo.Runner);
         repo.WriteFile(committed, "old\n");
         repo.Commit("First");
-        var backup = (await operations.CreateBackupAsync(repo.RepoPath)).RefName;
+        var backup = (await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).RefName;
         repo.Run("rm", "--quiet", committed);
         repo.Run("-c", "protocol.file.allow=always", "submodule", "add", "--quiet", library.RepoPath, submodule);
         repo.Commit("Second");
 
-        var scan = await operations.ScanRestoreAsync(repo.RepoPath, backup, stashLocalChanges);
+        var scan = await operations.ScanRestoreAsync(repo.RepoPath, backup, stashLocalChanges, TestContext.Current.CancellationToken);
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(
             $"{submodule} is a submodule and the backup has a file there. Move the folder out of the repository, then try again.",

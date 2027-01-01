@@ -27,8 +27,8 @@ public sealed class MergeDiffTests
         var firstParent = repo.Run("rev-parse", "HEAD^1").StandardOutput.Trim();
         var parser = new DiffParser(repo.Runner);
 
-        var mergeDiff = await parser.ReadCommitDiffAsync(repo.RepoPath, mergeSha);
-        var firstParentDiff = await parser.ReadComparisonDiffAsync(repo.RepoPath, firstParent, mergeSha);
+        var mergeDiff = await parser.ReadCommitDiffAsync(repo.RepoPath, mergeSha, cancellationToken: TestContext.Current.CancellationToken);
+        var firstParentDiff = await parser.ReadComparisonDiffAsync(repo.RepoPath, firstParent, mergeSha, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(firstParentDiff.Select(file => file.NewPath), mergeDiff.Select(file => file.NewPath));
         Assert.Contains(mergeDiff, file => file.NewPath == "a.txt"
@@ -36,8 +36,8 @@ public sealed class MergeDiffTests
         Assert.Contains(mergeDiff, file => file.NewPath == "new.txt" && file.IsNewFile);
         Assert.DoesNotContain(mergeDiff, file => file.NewPath == "other.txt");
 
-        var mergeChanges = await parser.ReadCommitFileChangesAsync(repo.RepoPath, mergeSha);
-        var firstParentChanges = await parser.ReadComparisonFileChangesAsync(repo.RepoPath, firstParent, mergeSha);
+        var mergeChanges = await parser.ReadCommitFileChangesAsync(repo.RepoPath, mergeSha, TestContext.Current.CancellationToken);
+        var firstParentChanges = await parser.ReadComparisonFileChangesAsync(repo.RepoPath, firstParent, mergeSha, TestContext.Current.CancellationToken);
         Assert.Equal(
             firstParentChanges.Select(change => (change.Path, change.Status)),
             mergeChanges.Select(change => (change.Path, change.Status)));

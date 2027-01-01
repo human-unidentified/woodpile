@@ -12,11 +12,11 @@ public sealed class PathIndexBuildCoordinatorTests
     public void Release_DropsTheIndex()
     {
         var coordinator = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
-        var index = coordinator.GetOrLoad(CommonDir, CachePath);
+        var index = coordinator.GetOrLoad(CommonDir, CachePath, TestContext.Current.CancellationToken);
 
         coordinator.Release(CommonDir + Path.DirectorySeparatorChar);
 
-        Assert.NotSame(index, coordinator.GetOrLoad(CommonDir, CachePath));
+        Assert.NotSame(index, coordinator.GetOrLoad(CommonDir, CachePath, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -24,11 +24,11 @@ public sealed class PathIndexBuildCoordinatorTests
     {
         var coordinator = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
         var other = Path.Combine(Path.GetTempPath(), "woodpile-other", ".git");
-        var index = coordinator.GetOrLoad(other, CachePath);
+        var index = coordinator.GetOrLoad(other, CachePath, TestContext.Current.CancellationToken);
 
         coordinator.Release(CommonDir);
 
-        Assert.Same(index, coordinator.GetOrLoad(other, CachePath));
+        Assert.Same(index, coordinator.GetOrLoad(other, CachePath, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -39,19 +39,19 @@ public sealed class PathIndexBuildCoordinatorTests
         var coordinator = new PathIndexBuildCoordinator(_ =>
         {
             isLoading.Set();
-            canFinish.Wait(TimeSpan.FromSeconds(30));
+            canFinish.Wait(TimeSpan.FromSeconds(30), cancellationToken: TestContext.Current.CancellationToken);
             return new PathIndex();
         }, ProcessPriorityClass.Normal);
-        var load = Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath));
-        Assert.True(isLoading.Wait(TimeSpan.FromSeconds(10)));
+        var load = Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(isLoading.Wait(TimeSpan.FromSeconds(10), cancellationToken: TestContext.Current.CancellationToken));
 
-        var release = Task.Run(() => coordinator.Release(CommonDir));
-        var isReleased = await Task.WhenAny(release, Task.Delay(TimeSpan.FromSeconds(5))) == release;
+        var release = Task.Run(() => coordinator.Release(CommonDir), TestContext.Current.CancellationToken);
+        var isReleased = await Task.WhenAny(release, Task.Delay(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken)) == release;
         canFinish.Set();
         var late = await load;
 
         Assert.True(isReleased);
-        Assert.NotSame(late, coordinator.GetOrLoad(CommonDir, CachePath));
+        Assert.NotSame(late, coordinator.GetOrLoad(CommonDir, CachePath, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -62,12 +62,12 @@ public sealed class PathIndexBuildCoordinatorTests
         var coordinator = new PathIndexBuildCoordinator(_ =>
         {
             Interlocked.Increment(ref loads);
-            canFinish.Wait(TimeSpan.FromSeconds(30));
+            canFinish.Wait(TimeSpan.FromSeconds(30), cancellationToken: TestContext.Current.CancellationToken);
             return new PathIndex();
         }, ProcessPriorityClass.Normal);
         var indexes = new PathIndex[2];
         var callers = Enumerable.Range(0, indexes.Length)
-            .Select(caller => new Thread(() => indexes[caller] = coordinator.GetOrLoad(CommonDir, CachePath)))
+            .Select(caller => new Thread(() => indexes[caller] = coordinator.GetOrLoad(CommonDir, CachePath, cancellationToken: TestContext.Current.CancellationToken)))
             .ToArray();
         foreach (var caller in callers)
         {
@@ -96,9 +96,9 @@ public sealed class PathIndexBuildCoordinatorTests
         var loads = 0;
         var coordinator = new PathIndexBuildCoordinator(_ => ++loads == 1 ? throw new InvalidOperationException() : index, ProcessPriorityClass.Normal);
 
-        Assert.Throws<InvalidOperationException>(() => coordinator.GetOrLoad(CommonDir, CachePath));
+        Assert.Throws<InvalidOperationException>(() => coordinator.GetOrLoad(CommonDir, CachePath, TestContext.Current.CancellationToken));
 
-        Assert.Same(index, coordinator.GetOrLoad(CommonDir, CachePath));
+        Assert.Same(index, coordinator.GetOrLoad(CommonDir, CachePath, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -75,7 +75,7 @@ public sealed class RepoTreeOpsBlobTests
         var ops = new RepoTreeOps(new GitRunner(repo.Runner.ExecutablePath, log));
         var entry = await FindAsync(ops, repo, "big.txt");
 
-        var content = await ops.ReadBlobAsync(repo.RepoPath, entry.Oid, entry.Size!.Value, 1000);
+        var content = await ops.ReadBlobAsync(repo.RepoPath, entry.Oid, entry.Size!.Value, 1000, TestContext.Current.CancellationToken);
 
         Assert.Equal(BlobContentKind.TooLarge, content.Kind);
         Assert.Equal(2000, content.Size);
@@ -98,9 +98,9 @@ public sealed class RepoTreeOpsBlobTests
         var entry = await FindAsync(ops, repo, "data.bin");
         var target = Path.Combine(repo.RepoPath, "saved.out");
 
-        await ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target);
+        await ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target, TestContext.Current.CancellationToken);
 
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(target));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.GetFiles(repo.RepoPath, "*.tmp"));
     }
 
@@ -115,9 +115,9 @@ public sealed class RepoTreeOpsBlobTests
         var entry = await FindAsync(ops, repo, "w.txt");
         var target = Path.Combine(repo.RepoPath, "saved.out");
 
-        await ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target);
+        await ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target, TestContext.Current.CancellationToken);
 
-        Assert.Equal("a\r\nb\r\n"u8.ToArray(), await File.ReadAllBytesAsync(target));
+        Assert.Equal("a\r\nb\r\n"u8.ToArray(), await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -130,9 +130,9 @@ public sealed class RepoTreeOpsBlobTests
         var entry = await FindAsync(ops, repo, "a.txt");
         var target = Path.Combine(repo.RepoPath, new string('文', 80) + ".txt");
 
-        await ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target);
+        await ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target, TestContext.Current.CancellationToken);
 
-        Assert.Equal("a\n", await File.ReadAllTextAsync(target));
+        Assert.Equal("a\n", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.GetFiles(repo.RepoPath, "*.tmp"));
     }
 
@@ -143,13 +143,13 @@ public sealed class RepoTreeOpsBlobTests
         repo.WriteFile("a.txt", "a\n");
         repo.Commit("First");
         var target = Path.Combine(repo.RepoPath, "saved.out");
-        await File.WriteAllTextAsync(target, "keep me");
+        await File.WriteAllTextAsync(target, "keep me", TestContext.Current.CancellationToken);
         var ops = new RepoTreeOps(repo.Runner);
 
         await Assert.ThrowsAsync<GitException>(
-            () => ops.SaveBlobAsync(repo.RepoPath, new string('0', 40), target));
+            () => ops.SaveBlobAsync(repo.RepoPath, new string('0', 40), target, TestContext.Current.CancellationToken));
 
-        Assert.Equal("keep me", await File.ReadAllTextAsync(target));
+        Assert.Equal("keep me", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.GetFiles(repo.RepoPath, "*.tmp"));
     }
 
@@ -160,7 +160,7 @@ public sealed class RepoTreeOpsBlobTests
         var ops = new RepoTreeOps(repo.Runner);
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => ops.ReadBlobAsync(repo.RepoPath, new string('0', 40), -1, Limit));
+            () => ops.ReadBlobAsync(repo.RepoPath, new string('0', 40), -1, Limit, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed class RepoTreeOpsBlobTests
         var ops = new RepoTreeOps(repo.Runner);
         var entry = await FindAsync(ops, repo, "big.txt");
 
-        var content = await ops.ReadBlobAsync(repo.RepoPath, entry.Oid, 10, 1000);
+        var content = await ops.ReadBlobAsync(repo.RepoPath, entry.Oid, 10, 1000, TestContext.Current.CancellationToken);
 
         Assert.Equal(BlobContentKind.TooLarge, content.Kind);
         Assert.Equal(string.Empty, content.Text);
@@ -201,14 +201,14 @@ public sealed class RepoTreeOpsBlobTests
         repo.Commit("First");
         var log = new BlameTestHelpers.RecordingLog();
         var ops = new RepoTreeOps(new GitRunner(repo.Runner.ExecutablePath, log));
-        var entries = await ops.ListAsync(repo.RepoPath, "HEAD");
+        var entries = await ops.ListAsync(repo.RepoPath, "HEAD", TestContext.Current.CancellationToken);
         var exact = entries.Single(entry => entry.Name == "exact.txt");
         var over = entries.Single(entry => entry.Name == "over.txt");
 
         log.Entries.Clear();
-        var exactContent = await ops.ReadBlobAsync(repo.RepoPath, exact.Oid, exact.Size!.Value, 4);
+        var exactContent = await ops.ReadBlobAsync(repo.RepoPath, exact.Oid, exact.Size!.Value, 4, TestContext.Current.CancellationToken);
         log.Entries.Clear();
-        var overContent = await ops.ReadBlobAsync(repo.RepoPath, over.Oid, over.Size!.Value, 4);
+        var overContent = await ops.ReadBlobAsync(repo.RepoPath, over.Oid, over.Size!.Value, 4, TestContext.Current.CancellationToken);
 
         Assert.Equal(BlobContentKind.Text, exactContent.Kind);
         Assert.Equal("abcd", exactContent.Text);

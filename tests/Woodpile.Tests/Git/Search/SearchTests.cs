@@ -33,11 +33,11 @@ public sealed class SearchTests
             Commit("cccccccccccccccccccccccccccccccccccccccc", "Ivan", "Fix logout", 300),
         ]);
 
-        Assert.Equal([0, 2], index.SearchMetadata(SearchQuery.Parse("IVAN")));
-        Assert.Equal([2], index.SearchMetadata(SearchQuery.Parse("msg:logout")));
-        Assert.Equal([1], index.SearchMetadata(SearchQuery.Parse("BBBB")));
-        Assert.Equal([1], index.SearchMetadata(SearchQuery.Parse("sha:bbbbbb")));
-        Assert.Empty(index.SearchMetadata(SearchQuery.Parse("file:docs")));
+        Assert.Equal([0, 2], index.SearchMetadata(SearchQuery.Parse("IVAN"), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([2], index.SearchMetadata(SearchQuery.Parse("msg:logout"), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([1], index.SearchMetadata(SearchQuery.Parse("BBBB"), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal([1], index.SearchMetadata(SearchQuery.Parse("sha:bbbbbb"), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Empty(index.SearchMetadata(SearchQuery.Parse("file:docs"), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, index.IndexOfSha("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
         Assert.Equal(1, index.TryGetIndex("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
         Assert.Equal(-1, index.TryGetIndex("not-a-sha"));

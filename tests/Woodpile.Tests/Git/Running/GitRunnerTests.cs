@@ -22,11 +22,11 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_Success_ReturnsOutputAndLogsCommand()
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
         var log = new MemoryCommandLog();
         var runner = new GitRunner(_runner.ExecutablePath, log);
 
-        var result = await runner.RunAsync(_tempDirectory, ["rev-parse", "--is-inside-work-tree"], new GitOptions { BackgroundRead = true });
+        var result = await runner.RunAsync(_tempDirectory, ["rev-parse", "--is-inside-work-tree"], new GitOptions { BackgroundRead = true }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal("true", result.StandardOutput.Trim());
@@ -42,10 +42,10 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_NonZeroExit_ThrowsGitExceptionWithStderrAndExitCode()
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
 
         var exception = await Assert.ThrowsAsync<GitException>(() =>
-            _runner.RunAsync(_tempDirectory, ["rev-parse", "--verify", "missing-ref"]));
+            _runner.RunAsync(_tempDirectory, ["rev-parse", "--verify", "missing-ref"], cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.NotEqual(0, exception.ExitCode);
         Assert.Contains("fatal", exception.StandardError, StringComparison.OrdinalIgnoreCase);
@@ -56,12 +56,9 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_NonZeroExit_CanReturnResultWhenErrorIsExpected()
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
 
-        var result = await _runner.RunAsync(
-            _tempDirectory,
-            ["rev-parse", "--verify", "missing-ref"],
-            new GitOptions { ThrowOnError = false });
+        var result = await _runner.RunAsync(_tempDirectory, ["rev-parse", "--verify", "missing-ref"], new GitOptions { ThrowOnError = false }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("fatal", result.StandardError, StringComparison.OrdinalIgnoreCase);
@@ -70,10 +67,7 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_WithStandardInput_SendsText()
     {
-        var result = await _runner.RunAsync(
-            _tempDirectory,
-            ["hash-object", "--stdin"],
-            new GitOptions { StandardInput = "hello" });
+        var result = await _runner.RunAsync(_tempDirectory, ["hash-object", "--stdin"], new GitOptions { StandardInput = "hello" }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(40, result.StandardOutput.Trim().Length);
@@ -82,10 +76,10 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_HandlesCyrillicOutput()
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
-        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.name", "Иван Петров"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
+        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.name", "Иван Петров"], cancellationToken: TestContext.Current.CancellationToken);
 
-        var result = await _runner.RunAsync(_tempDirectory, ["config", "--local", "--get", "user.name"]);
+        var result = await _runner.RunAsync(_tempDirectory, ["config", "--local", "--get", "user.name"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("Иван Петров", result.StandardOutput.Trim());
     }
@@ -93,7 +87,7 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_Cancellation_KillsLongRunningCommand()
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
         var probe = new ShellPidProbe(_tempDirectory);
         using var cts = new CancellationTokenSource();
 
@@ -113,7 +107,7 @@ public sealed class GitRunnerTests : IDisposable
     public async Task RunAsync_WithOutputCallback_ReceivesOutput()
     {
         var chunks = new List<string>();
-        var result = await _runner.RunAsync(_tempDirectory, ["--version"], onOutput: chunks.Add);
+        var result = await _runner.RunAsync(_tempDirectory, ["--version"], onOutput: chunks.Add, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains(chunks, chunk => chunk.Contains("git version", StringComparison.OrdinalIgnoreCase));
@@ -123,7 +117,7 @@ public sealed class GitRunnerTests : IDisposable
     public async Task RunAsync_WithOutputCallback_WritesCommandLineFirst()
     {
         var chunks = new List<string>();
-        await _runner.RunAsync(_tempDirectory, ["--version"], onOutput: chunks.Add);
+        await _runner.RunAsync(_tempDirectory, ["--version"], onOutput: chunks.Add, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("$ git --version\n", chunks[0]);
     }
@@ -132,11 +126,7 @@ public sealed class GitRunnerTests : IDisposable
     public async Task RunAsync_WithOutputCallback_WritesExitCodeOnFailure()
     {
         var chunks = new List<string>();
-        var result = await _runner.RunAsync(
-            _tempDirectory,
-            ["rev-parse", "--verify", "no-such-ref"],
-            new GitOptions { ThrowOnError = false },
-            chunks.Add);
+        var result = await _runner.RunAsync(_tempDirectory, ["rev-parse", "--verify", "no-such-ref"], new GitOptions { ThrowOnError = false }, chunks.Add, TestContext.Current.CancellationToken);
 
         Assert.NotEqual(0, result.ExitCode);
         Assert.Equal($"Exit code {result.ExitCode}\n", chunks[^1]);
@@ -145,19 +135,15 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task StreamAsync_SplitsBySeparatorAndHandlesCyrillic()
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
-        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.name", "Иван Петров"]);
-        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.email", "test@example.com"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
+        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.name", "Иван Петров"], cancellationToken: TestContext.Current.CancellationToken);
+        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.email", "test@example.com"], cancellationToken: TestContext.Current.CancellationToken);
         File.WriteAllText(Path.Combine(_tempDirectory, "file.txt"), "hello");
-        await _runner.RunAsync(_tempDirectory, ["add", "file.txt"]);
-        await _runner.RunAsync(_tempDirectory, ["commit", "-m", "Первый коммит"]);
+        await _runner.RunAsync(_tempDirectory, ["add", "file.txt"], cancellationToken: TestContext.Current.CancellationToken);
+        await _runner.RunAsync(_tempDirectory, ["commit", "-m", "Первый коммит"], cancellationToken: TestContext.Current.CancellationToken);
 
         var records = new List<string>();
-        await foreach (var record in _runner.StreamAsync(
-            _tempDirectory,
-            ["log", "-z", "--format=%s"],
-            '\0',
-            new GitOptions { BackgroundRead = true }))
+        await foreach (var record in _runner.StreamAsync(_tempDirectory, ["log", "-z", "--format=%s"], '\0', new GitOptions { BackgroundRead = true }, TestContext.Current.CancellationToken))
         {
             records.Add(record);
         }
@@ -169,11 +155,7 @@ public sealed class GitRunnerTests : IDisposable
     public async Task StreamAsync_WithStandardInput_SendsText()
     {
         var records = new List<string>();
-        await foreach (var record in _runner.StreamAsync(
-            _tempDirectory,
-            ["hash-object", "--stdin"],
-            '\0',
-            new GitOptions { StandardInput = "hello" }))
+        await foreach (var record in _runner.StreamAsync(_tempDirectory, ["hash-object", "--stdin"], '\0', new GitOptions { StandardInput = "hello" }, TestContext.Current.CancellationToken))
         {
             records.Add(record);
         }
@@ -184,11 +166,11 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task StreamAsync_NonZeroExit_ThrowsGitException()
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
 
         var exception = await Assert.ThrowsAsync<GitException>(async () =>
         {
-            await foreach (var _ in _runner.StreamAsync(_tempDirectory, ["log", "-z", "--format=%s"], '\0'))
+            await foreach (var _ in _runner.StreamAsync(_tempDirectory, ["log", "-z", "--format=%s"], '\0', cancellationToken: TestContext.Current.CancellationToken))
             {
             }
         });
@@ -201,7 +183,7 @@ public sealed class GitRunnerTests : IDisposable
     [InlineData(false)]
     public async Task StreamAsync_StoppedBeforeTheEnd_LogsTheCommand(bool cancel)
     {
-        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);
         var log = new MemoryCommandLog();
         var runner = new GitRunner(_runner.ExecutablePath, log);
         using var cancellation = new CancellationTokenSource();
@@ -283,12 +265,9 @@ public sealed class GitRunnerTests : IDisposable
         string[] arguments = ["show", "--no-show-signature", "--encoding=UTF-8", "--format=", "--patch", "HEAD"];
         using var budget = new PatchReadBudget();
 
-        var bytes = (await runner.ReadPatchAsync(_tempDirectory, arguments, budget)).Output;
+        var bytes = (await runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellationToken: TestContext.Current.CancellationToken)).Output;
 
-        var expected = await _runner.RunAsync(
-            _tempDirectory,
-            arguments,
-            new GitOptions { BackgroundRead = true });
+        var expected = await _runner.RunAsync(_tempDirectory, arguments, new GitOptions { BackgroundRead = true }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(Encoding.UTF8.GetBytes(expected.StandardOutput), bytes);
         Assert.Equal(bytes.Length, budget.UsedOutputBytes);
         var entry = Assert.Single(log.Entries);
@@ -311,7 +290,7 @@ public sealed class GitRunnerTests : IDisposable
         using var budget = new PatchReadBudget();
 
         var exception = await Assert.ThrowsAsync<GitException>(
-            () => runner.ReadPatchAsync(_tempDirectory, ["rev-parse", "--verify", "missing-ref"], budget));
+            () => runner.ReadPatchAsync(_tempDirectory, ["rev-parse", "--verify", "missing-ref"], budget, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.NotEqual(0, exception.ExitCode);
         Assert.Contains("fatal", exception.StandardError, StringComparison.OrdinalIgnoreCase);
@@ -332,7 +311,7 @@ public sealed class GitRunnerTests : IDisposable
         string[] arguments = ["show", "--no-show-signature", "--format=", "--patch", "HEAD"];
 
         await Assert.ThrowsAsync<PatchReadLimitException>(
-            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget));
+            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(budget.IsExhausted);
         Assert.False(budget.IsTimedOut);
@@ -343,7 +322,7 @@ public sealed class GitRunnerTests : IDisposable
         Assert.True(entry.Duration >= TimeSpan.Zero);
 
         await Assert.ThrowsAsync<PatchReadLimitException>(
-            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget));
+            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Single(log.Entries);
     }
 
@@ -358,7 +337,7 @@ public sealed class GitRunnerTests : IDisposable
         var probe = new ShellPidProbe(_tempDirectory);
         string[] arguments = ["-c", ShellPidProbe.Alias("slow", $"{ShellPidProbe.Block}; echo done > marker"), "slow"];
 
-        var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget);
+        var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellationToken: TestContext.Current.CancellationToken);
         await probe.WaitForProcessAsync();
         probe.Release();
         TimeOut(budget, null);
@@ -409,7 +388,7 @@ public sealed class GitRunnerTests : IDisposable
         string[] arguments = ["-c", "alias.big=!yes error | head -c 400000 >&2; exit 1", "big"];
 
         var exception = await Assert.ThrowsAsync<GitException>(
-            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget));
+            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(exception.StandardErrorTruncated);
         Assert.Equal(256 * 1024, Encoding.UTF8.GetByteCount(exception.StandardError));
@@ -429,7 +408,7 @@ public sealed class GitRunnerTests : IDisposable
         using var budget = new PatchReadBudget();
 
         var exception = await Assert.ThrowsAnyAsync<Exception>(
-            () => runner.ReadPatchAsync(_tempDirectory, ["show", "HEAD"], budget));
+            () => runner.ReadPatchAsync(_tempDirectory, ["show", "HEAD"], budget, cancellationToken: TestContext.Current.CancellationToken));
 
         var entry = Assert.Single(log.Entries);
         Assert.Null(entry.ExitCode);

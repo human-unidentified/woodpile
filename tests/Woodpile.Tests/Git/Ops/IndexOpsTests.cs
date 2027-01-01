@@ -18,12 +18,12 @@ public sealed class IndexOpsTests
         var parser = new StatusParser(repo.Runner);
         var index = new IndexOps(repo.Runner);
 
-        await index.StageAsync(repo.RepoPath, ["file.txt"]);
-        var stagedStatus = await parser.ReadStatusAsync(repo.RepoPath);
+        await index.StageAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
+        var stagedStatus = await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(stagedStatus.Changes, c => c.Path == "file.txt" && c.IsStaged);
 
-        await index.UnstageAsync(repo.RepoPath, ["file.txt"]);
-        var unstagedStatus = await parser.ReadStatusAsync(repo.RepoPath);
+        await index.UnstageAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
+        var unstagedStatus = await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(unstagedStatus.Changes, c => c.IsStaged);
         Assert.Contains(unstagedStatus.Changes, c => c.Path == "file.txt" && !c.IsStaged);
     }
@@ -36,7 +36,7 @@ public sealed class IndexOpsTests
         var log = new MemoryCommandLog();
         var index = new IndexOps(new GitRunner(repo.Runner.ExecutablePath, log));
 
-        await Assert.ThrowsAsync<GitException>(() => index.UnstageAllAsync(repo.RepoPath));
+        await Assert.ThrowsAsync<GitException>(() => index.UnstageAllAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("rm"));
         Assert.Equal("file.txt", repo.Run("ls-files").StandardOutput.Trim());
@@ -50,7 +50,7 @@ public sealed class IndexOpsTests
         var log = new MemoryCommandLog();
         var index = new IndexOps(new GitRunner(repo.Runner.ExecutablePath, log));
 
-        await Assert.ThrowsAsync<GitException>(() => index.UnstageAsync(repo.RepoPath, ["file.txt"]));
+        await Assert.ThrowsAsync<GitException>(() => index.UnstageAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("rm"));
         Assert.Equal("file.txt", repo.Run("ls-files").StandardOutput.Trim());
@@ -62,9 +62,9 @@ public sealed class IndexOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "content");
         var index = new IndexOps(repo.Runner);
-        await index.StageAsync(repo.RepoPath, ["file.txt"]);
+        await index.StageAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
-        await index.UnstageAllAsync(repo.RepoPath);
+        await index.UnstageAllAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(string.Empty, repo.Run("ls-files").StandardOutput.Trim());
     }
@@ -76,9 +76,9 @@ public sealed class IndexOpsTests
         repo.WriteFile("file.txt", "content");
         repo.WriteFile("other.txt", "other");
         var index = new IndexOps(repo.Runner);
-        await index.StageAsync(repo.RepoPath, ["file.txt", "other.txt"]);
+        await index.StageAsync(repo.RepoPath, ["file.txt", "other.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
-        await index.UnstageAsync(repo.RepoPath, ["file.txt"]);
+        await index.UnstageAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("other.txt", repo.Run("ls-files").StandardOutput.Trim());
     }
@@ -105,10 +105,10 @@ public sealed class IndexOpsTests
         repo.Commit("Base");
         repo.WriteFile("file.txt", "changed");
 
-        await new IndexOps(repo.Runner).RestoreWorktreeAsync(repo.RepoPath, ["file.txt"]);
+        await new IndexOps(repo.Runner).RestoreWorktreeAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("base", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(status.Changes);
     }
 
@@ -121,14 +121,14 @@ public sealed class IndexOpsTests
         repo.WriteFile("file.txt", "changed");
         repo.WriteFile("new.txt", "untracked");
         var index = new IndexOps(repo.Runner);
-        await index.StageAsync(repo.RepoPath, ["file.txt"]);
+        await index.StageAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("file.txt", "changed again");
 
-        await index.RestoreIndexAndWorktreeAsync(repo.RepoPath, ["file.txt"]);
+        await index.RestoreIndexAndWorktreeAsync(repo.RepoPath, ["file.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("base", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
         Assert.Equal("untracked", File.ReadAllText(Path.Combine(repo.RepoPath, "new.txt")));
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(status.Changes, change => change.Path == "file.txt");
         Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
     }
@@ -147,7 +147,7 @@ public sealed class IndexOpsTests
         repo.Run("add", "added.txt");
         repo.WriteFile("later.txt", "edited after the question");
 
-        await new IndexOps(repo.Runner).RestoreIndexAndWorktreeAsync(repo.RepoPath, ["deleted.txt", "new.txt", "old.txt", "added.txt"]);
+        await new IndexOps(repo.Runner).RestoreIndexAndWorktreeAsync(repo.RepoPath, ["deleted.txt", "new.txt", "old.txt", "added.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("edited after the question", File.ReadAllText(Path.Combine(repo.RepoPath, "later.txt")));
         Assert.Equal(" M later.txt\0", repo.Run("status", "--porcelain", "-z").StandardOutput);
@@ -165,17 +165,17 @@ public sealed class IndexOpsTests
         var parser = new StatusParser(repo.Runner);
         var index = new IndexOps(repo.Runner);
 
-        await index.StageAsync(repo.RepoPath, ["data[1].txt"]);
-        var staged = await parser.ReadStatusAsync(repo.RepoPath);
+        await index.StageAsync(repo.RepoPath, ["data[1].txt"], cancellationToken: TestContext.Current.CancellationToken);
+        var staged = await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(staged.Changes, c => c.Path == "data[1].txt" && c.IsStaged);
         Assert.Contains(staged.Changes, c => c.Path == "data1.txt" && !c.IsStaged);
 
-        await index.UnstageAsync(repo.RepoPath, ["data[1].txt"]);
-        var unstaged = await parser.ReadStatusAsync(repo.RepoPath);
+        await index.UnstageAsync(repo.RepoPath, ["data[1].txt"], cancellationToken: TestContext.Current.CancellationToken);
+        var unstaged = await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(unstaged.Changes, c => c.Path == "data[1].txt" && !c.IsStaged);
         Assert.Contains(unstaged.Changes, c => c.Path == "data1.txt" && !c.IsStaged);
 
-        await index.RestoreWorktreeAsync(repo.RepoPath, ["data[1].txt"]);
+        await index.RestoreWorktreeAsync(repo.RepoPath, ["data[1].txt"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("base1", File.ReadAllText(Path.Combine(repo.RepoPath, "data[1].txt")));
         Assert.Equal("changed2", File.ReadAllText(Path.Combine(repo.RepoPath, "data1.txt")));
     }
@@ -193,10 +193,10 @@ public sealed class IndexOpsTests
         repo.WriteFile("file.txt", modified);
 
         var parser = new DiffParser(repo.Runner);
-        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken)).Single();
         Assert.Equal(2, diff.Hunks.Count);
         var patch = PatchBuilder.BuildHunk(diff, 0, reverse: false);
-        await new IndexOps(repo.Runner).ApplyPatchToWorktreeAsync(repo.RepoPath, patch, reverse: true);
+        await new IndexOps(repo.Runner).ApplyPatchToWorktreeAsync(repo.RepoPath, patch, reverse: true, cancellationToken: TestContext.Current.CancellationToken);
 
         var content = File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt"));
         Assert.Contains("line 2\r\n", content);
@@ -211,11 +211,11 @@ public sealed class IndexOpsTests
         using var repo = new TempRepo();
         repo.WriteFile("new.txt", "content");
         var index = new IndexOps(repo.Runner);
-        await index.StageAsync(repo.RepoPath, ["new.txt"]);
+        await index.StageAsync(repo.RepoPath, ["new.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
-        await index.UnstageAsync(repo.RepoPath, ["new.txt"]);
+        await index.UnstageAsync(repo.RepoPath, ["new.txt"], cancellationToken: TestContext.Current.CancellationToken);
 
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(status.Changes, c => c.Path == "new.txt" && !c.IsStaged && c.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
     }
 
@@ -230,9 +230,9 @@ public sealed class IndexOpsTests
         File.Delete(Path.Combine(repo.RepoPath, "deleted.txt"));
         repo.WriteFile("new.txt", "new");
 
-        await new IndexOps(repo.Runner).StageAllAsync(repo.RepoPath);
+        await new IndexOps(repo.Runner).StageAllAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(["deleted.txt", "modified.txt", "new.txt"], status.Changes.Where(c => c.IsStaged).Select(c => c.Path).Order().ToArray());
         Assert.DoesNotContain(status.Changes, change => !change.IsStaged);
     }
@@ -246,11 +246,11 @@ public sealed class IndexOpsTests
         repo.WriteFile("file.txt", "changed");
         repo.WriteFile("new.txt", "new");
         var index = new IndexOps(repo.Runner);
-        await index.StageAllAsync(repo.RepoPath);
+        await index.StageAllAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        await index.UnstageAllAsync(repo.RepoPath);
+        await index.UnstageAllAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(status.Changes, change => change.IsStaged);
         Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Modified);
         Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
@@ -264,11 +264,11 @@ public sealed class IndexOpsTests
         repo.WriteFile("one.txt", "one");
         repo.WriteFile("two.txt", "two");
         var index = new IndexOps(repo.Runner);
-        await index.StageAllAsync(repo.RepoPath);
+        await index.StageAllAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        await index.UnstageAllAsync(repo.RepoPath);
+        await index.UnstageAllAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, status.Changes.Count(change => !change.IsStaged && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked));
         Assert.DoesNotContain(status.Changes, change => change.IsStaged);
     }
@@ -288,12 +288,12 @@ public sealed class IndexOpsTests
 
         var parser = new StatusParser(repo.Runner);
         var index = new IndexOps(repo.Runner);
-        await index.StageAsync(repo.RepoPath, paths);
-        var staged = await parser.ReadStatusAsync(repo.RepoPath);
+        await index.StageAsync(repo.RepoPath, paths, cancellationToken: TestContext.Current.CancellationToken);
+        var staged = await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(3000, staged.Changes.Count(change => change.IsStaged));
 
-        await index.UnstageAsync(repo.RepoPath, paths);
-        var unstaged = await parser.ReadStatusAsync(repo.RepoPath);
+        await index.UnstageAsync(repo.RepoPath, paths, cancellationToken: TestContext.Current.CancellationToken);
+        var unstaged = await parser.ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(unstaged.Changes, change => change.IsStaged);
     }
 
@@ -304,10 +304,10 @@ public sealed class IndexOpsTests
         repo.WriteFile("file.txt", "content");
         var index = new IndexOps(repo.Runner);
 
-        await index.StageAsync(repo.RepoPath, []);
-        await index.UnstageAsync(repo.RepoPath, []);
+        await index.StageAsync(repo.RepoPath, [], cancellationToken: TestContext.Current.CancellationToken);
+        await index.UnstageAsync(repo.RepoPath, [], cancellationToken: TestContext.Current.CancellationToken);
 
-        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(status.Changes, change => change.IsStaged);
     }
 }

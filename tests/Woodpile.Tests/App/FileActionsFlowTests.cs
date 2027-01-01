@@ -56,14 +56,14 @@ public sealed class FileActionsFlowTests : IDisposable
         var opened = Assert.Single(_shell.OpenedFiles);
         Assert.StartsWith(_store.OpenedRoot, opened, StringComparison.Ordinal);
         Assert.True(File.Exists(opened));
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(opened));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(opened, TestContext.Current.CancellationToken));
         var payloadDirectory = Path.GetDirectoryName(opened)!;
         Assert.Equal(OpenedCopyStore.PayloadFolderName, Path.GetFileName(payloadDirectory));
         Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(payloadDirectory)!, OpenedCopyStore.MetadataName)));
         Assert.Empty(_dialogs.Shown);
         Assert.Single(statuses);
         Assert.Equal(Now, Assert.Single(cleanups));
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(_repo.RepoPath, "data", "file.bin")));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(_repo.RepoPath, "data", "file.bin"), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -79,8 +79,8 @@ public sealed class FileActionsFlowTests : IDisposable
         await flow.OpenHistoricalAsync(session, Snapshot("big.psd"), CancellationToken.None);
 
         Assert.Equal(2, _shell.OpenedFiles.Count);
-        Assert.Equal("a\r\nb\r\n"u8.ToArray(), await File.ReadAllBytesAsync(_shell.OpenedFiles[0]));
-        Assert.Equal(pointer, await File.ReadAllTextAsync(_shell.OpenedFiles[1]));
+        Assert.Equal("a\r\nb\r\n"u8.ToArray(), await File.ReadAllBytesAsync(_shell.OpenedFiles[0], TestContext.Current.CancellationToken));
+        Assert.Equal(pointer, await File.ReadAllTextAsync(_shell.OpenedFiles[1], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class FileActionsFlowTests : IDisposable
     {
         CommitBytes("a.txt", "one"u8.ToArray(), "One");
         var runner = new GitRunner(_repo.Runner.ExecutablePath);
-        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         runner.StartGate = gate.Task;
         using var cancellation = new CancellationTokenSource();
@@ -176,7 +176,7 @@ public sealed class FileActionsFlowTests : IDisposable
         _dialogs.Answer(true);
         await flow.OpenHistoricalAsync(session, Snapshot(path), CancellationToken.None);
         var opened = Assert.Single(_shell.OpenedFiles);
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(opened));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(opened, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -205,8 +205,8 @@ public sealed class FileActionsFlowTests : IDisposable
         Assert.Equal(2, _shell.OpenedFiles.Count);
         Assert.NotEqual(_shell.OpenedFiles[0], _shell.OpenedFiles[1]);
         Assert.NotEqual(Path.GetDirectoryName(_shell.OpenedFiles[0]), Path.GetDirectoryName(_shell.OpenedFiles[1]));
-        Assert.Equal("A", await File.ReadAllTextAsync(_shell.OpenedFiles[0]));
-        Assert.Equal("B", await File.ReadAllTextAsync(_shell.OpenedFiles[1]));
+        Assert.Equal("A", await File.ReadAllTextAsync(_shell.OpenedFiles[0], TestContext.Current.CancellationToken));
+        Assert.Equal("B", await File.ReadAllTextAsync(_shell.OpenedFiles[1], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public sealed class FileActionsFlowTests : IDisposable
         var name = Path.GetFileName(opened);
         Assert.True(name.Length <= SafeFileName.MaxLength);
         Assert.EndsWith(".txt", name, StringComparison.Ordinal);
-        Assert.Equal("long", await File.ReadAllTextAsync(opened));
+        Assert.Equal("long", await File.ReadAllTextAsync(opened, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public sealed class FileActionsFlowTests : IDisposable
         var call = Assert.Single(_shell.EditedFiles);
         Assert.Equal("code", call.Command);
         Assert.Equal(Path.Combine(_repo.RepoPath, "a.txt"), call.Path);
-        Assert.Equal("working\n", await File.ReadAllTextAsync(call.Path));
+        Assert.Equal("working\n", await File.ReadAllTextAsync(call.Path, TestContext.Current.CancellationToken));
         Assert.Empty(_dialogs.Shown);
     }
 
@@ -337,7 +337,7 @@ public sealed class FileActionsFlowTests : IDisposable
     {
         var head = CommitBytes("a.txt", "one\n"u8.ToArray(), "First");
         var runner = new GitRunner(_repo.Runner.ExecutablePath);
-        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         runner.StartGate = gate.Task;
         _dialogs.Answer(FakeDialogs.Close);
@@ -441,9 +441,9 @@ public sealed class FileActionsFlowTests : IDisposable
         await flow.SaveAsAsync(session, Snapshot("win.txt", suggested: "win.txt"), CancellationToken.None);
         await flow.SaveAsAsync(session, Snapshot("big.psd", suggested: "big.psd"), CancellationToken.None);
 
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(binaryTarget));
-        Assert.Equal("x\r\ny\r\n"u8.ToArray(), await File.ReadAllBytesAsync(textTarget));
-        Assert.Equal(pointer, await File.ReadAllTextAsync(lfsTarget));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(binaryTarget, TestContext.Current.CancellationToken));
+        Assert.Equal("x\r\ny\r\n"u8.ToArray(), await File.ReadAllBytesAsync(textTarget, TestContext.Current.CancellationToken));
+        Assert.Equal(pointer, await File.ReadAllTextAsync(lfsTarget, TestContext.Current.CancellationToken));
         Assert.Equal(3, statuses.Count);
         Assert.All(statuses, status => Assert.StartsWith("Saved ", status, StringComparison.Ordinal));
         Assert.Empty(Directory.EnumerateFiles(_targets, "*.tmp"));
@@ -477,7 +477,7 @@ public sealed class FileActionsFlowTests : IDisposable
         _dialogs.Answer(target);
         _dialogs.Answer(false);
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
-        Assert.Equal("old", await File.ReadAllTextAsync(target));
+        Assert.Equal("old", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         var question = Assert.Single(_dialogs.Shown.OfType<ConfirmRequest>());
         Assert.True(question.Dangerous);
         Assert.Contains(target, question.Question, StringComparison.Ordinal);
@@ -487,7 +487,7 @@ public sealed class FileActionsFlowTests : IDisposable
         _dialogs.Answer(target);
         _dialogs.Answer(true);
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
-        Assert.Equal("new", await File.ReadAllTextAsync(target));
+        Assert.Equal("new", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.EnumerateFiles(_targets, "*.tmp"));
     }
 
@@ -515,7 +515,7 @@ public sealed class FileActionsFlowTests : IDisposable
         var question = Assert.Single(_dialogs.Shown.OfType<ConfirmRequest>());
         Assert.True(question.Dangerous);
         Assert.Contains(target, question.Question, StringComparison.Ordinal);
-        Assert.Equal(confirm ? "blob" : "appeared", await File.ReadAllTextAsync(target));
+        Assert.Equal(confirm ? "blob" : "appeared", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Equal(confirm, statuses.Count == 1);
         Assert.Empty(Directory.EnumerateFiles(_targets, "*.tmp"));
     }
@@ -538,7 +538,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
 
-        Assert.Equal("changed by someone else", await File.ReadAllTextAsync(target));
+        Assert.Equal("changed by someone else", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         var error = Assert.Single(_dialogs.Shown.OfType<ShownError>());
         Assert.Contains("changed while saving", error.Message, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFiles(_targets, "*.tmp"));
@@ -565,7 +565,7 @@ public sealed class FileActionsFlowTests : IDisposable
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
 
         Assert.True(Directory.Exists(target));
-        Assert.Equal("inside", await File.ReadAllTextAsync(Path.Combine(target, "inside.txt")));
+        Assert.Equal("inside", await File.ReadAllTextAsync(Path.Combine(target, "inside.txt"), TestContext.Current.CancellationToken));
         Assert.Single(_dialogs.Shown.OfType<ShownError>());
         Assert.Empty(Directory.EnumerateFiles(_targets, "*.tmp"));
     }
@@ -670,7 +670,7 @@ public sealed class FileActionsFlowTests : IDisposable
         var target = Path.Combine(_targets, "cancel-read.txt");
         File.WriteAllText(target, "old");
         var runner = new GitRunner(_repo.Runner.ExecutablePath);
-        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner, _repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         runner.StartGate = gate.Task;
         using var cancellation = new CancellationTokenSource();
@@ -683,7 +683,7 @@ public sealed class FileActionsFlowTests : IDisposable
         gate.SetResult();
         await save;
 
-        Assert.Equal("old", await File.ReadAllTextAsync(target));
+        Assert.Equal("old", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.EnumerateFiles(_targets, ".wp-*.tmp"));
         Assert.Empty(_dialogs.Shown.OfType<ShownError>());
     }
@@ -706,7 +706,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         await flow.SaveAsAsync(session, Snapshot("a.txt"), cancellation.Token);
 
-        Assert.Equal("old", await File.ReadAllTextAsync(target));
+        Assert.Equal("old", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Empty(Directory.EnumerateFiles(_targets, ".wp-*.tmp"));
         Assert.Empty(_dialogs.Shown.OfType<ShownError>());
     }
@@ -725,7 +725,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         await CreateFlow().SaveAsAsync(session, snapshot, CancellationToken.None);
 
-        Assert.Equal("old", await File.ReadAllTextAsync(target));
+        Assert.Equal("old", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Single(_dialogs.Shown.OfType<ShownError>());
         Assert.Empty(Directory.EnumerateFiles(_targets, ".wp-*.tmp"));
     }
@@ -815,7 +815,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
 
-        Assert.Equal("replaced while dialog open", await File.ReadAllTextAsync(target));
+        Assert.Equal("replaced while dialog open", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Single(_dialogs.Shown.OfType<ConfirmRequest>());
         Assert.Contains("changed while saving", Assert.Single(_dialogs.Shown.OfType<ShownError>()).Message, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFiles(_targets, ".wp-*.tmp"));
@@ -841,7 +841,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
 
-        Assert.Equal("wxyz", await File.ReadAllTextAsync(target));
+        Assert.Equal("wxyz", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Contains("changed while saving", Assert.Single(_dialogs.Shown.OfType<ShownError>()).Message, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFiles(_targets, ".wp-*.tmp"));
     }
@@ -919,11 +919,11 @@ public sealed class FileActionsFlowTests : IDisposable
         await CreateFlow().OpenHistoricalAsync(session, Snapshot(name), CancellationToken.None);
 
         var opened = Assert.Single(_shell.OpenedFiles);
-        Assert.Equal("blob-data", await File.ReadAllTextAsync(opened));
+        Assert.Equal("blob-data", await File.ReadAllTextAsync(opened, TestContext.Current.CancellationToken));
         Assert.Equal(OpenedCopyStore.MetadataName, Path.GetFileName(opened));
         Assert.Equal(OpenedCopyStore.PayloadFolderName, Path.GetFileName(Path.GetDirectoryName(opened)));
         var folder = Path.GetDirectoryName(Path.GetDirectoryName(opened))!;
-        var metadata = await File.ReadAllTextAsync(Path.Combine(folder, OpenedCopyStore.MetadataName));
+        var metadata = await File.ReadAllTextAsync(Path.Combine(folder, OpenedCopyStore.MetadataName), TestContext.Current.CancellationToken);
         Assert.Contains("version=3", metadata, StringComparison.Ordinal);
         Assert.DoesNotContain("blob-data", metadata, StringComparison.Ordinal);
     }
@@ -969,10 +969,10 @@ public sealed class FileActionsFlowTests : IDisposable
 
         Assert.Empty(_shell.OpenedFiles);
         var onlyFolder = Directory.GetDirectories(_store.OpenedRoot).Single();
-        Assert.Equal("keep", await File.ReadAllTextAsync(Path.Combine(onlyFolder, "unrelated.txt")));
+        Assert.Equal("keep", await File.ReadAllTextAsync(Path.Combine(onlyFolder, "unrelated.txt"), TestContext.Current.CancellationToken));
         Assert.Equal(
             "keep-payload",
-            await File.ReadAllTextAsync(Path.Combine(onlyFolder, OpenedCopyStore.PayloadFolderName, "unrelated-payload.txt")));
+            await File.ReadAllTextAsync(Path.Combine(onlyFolder, OpenedCopyStore.PayloadFolderName, "unrelated-payload.txt"), TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(onlyFolder, OpenedCopyStore.MetadataName)));
         Assert.False(File.Exists(Path.Combine(onlyFolder, OpenedCopyStore.PayloadFolderName, "run.bat")));
     }
@@ -1017,7 +1017,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
 
-        Assert.Equal("new file", await File.ReadAllTextAsync(target));
+        Assert.Equal("new file", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Contains("changed while saving", Assert.Single(_dialogs.Shown.OfType<ShownError>()).Message, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateFiles(_targets, ".wp-*.tmp"));
     }
@@ -1092,7 +1092,7 @@ public sealed class FileActionsFlowTests : IDisposable
         await flow.SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
 
         Assert.NotNull(stagingPath);
-        Assert.Equal("replacement", await File.ReadAllTextAsync(stagingPath!));
+        Assert.Equal("replacement", await File.ReadAllTextAsync(stagingPath!, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(target));
         Assert.Contains("saved copy changed", Assert.Single(_dialogs.Shown.OfType<ShownError>()).Message, StringComparison.Ordinal);
     }
@@ -1117,7 +1117,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         Assert.Empty(_shell.OpenedFiles);
         Assert.NotNull(replacementPath);
-        Assert.Equal("replacement", await File.ReadAllTextAsync(replacementPath!));
+        Assert.Equal("replacement", await File.ReadAllTextAsync(replacementPath!, TestContext.Current.CancellationToken));
         Assert.Contains("changed before it could be opened", Assert.Single(_dialogs.Shown.OfType<ShownError>()).Message, StringComparison.Ordinal);
     }
 
@@ -1186,7 +1186,7 @@ public sealed class FileActionsFlowTests : IDisposable
 
         await CreateFlow(statuses: statuses).SaveAsAsync(session, Snapshot("a.txt"), CancellationToken.None);
 
-        Assert.Equal("blob", await File.ReadAllTextAsync(target));
+        Assert.Equal("blob", await File.ReadAllTextAsync(target, TestContext.Current.CancellationToken));
         Assert.Single(statuses);
         Assert.Empty(Directory.EnumerateFiles(_targets, ".wp-*.tmp"));
     }

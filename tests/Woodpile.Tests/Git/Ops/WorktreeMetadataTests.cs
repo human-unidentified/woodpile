@@ -31,7 +31,7 @@ public sealed class WorktreeMetadataTests
             File.WriteAllText(MetadataPath(repo), content);
         }
 
-        var metadata = await new WorktreeOps(repo.Runner).ReadMetadataAsync(repo.RepoPath);
+        var metadata = await new WorktreeOps(repo.Runner).ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         Assert.Equal(string.Empty, metadata.Agent);
     }
@@ -43,7 +43,7 @@ public sealed class WorktreeMetadataTests
         File.WriteAllText(MetadataPath(repo), Broken);
 
         var error = await Assert.ThrowsAsync<IOException>(() =>
-            new WorktreeOps(repo.Runner).UpdateStatusAsync(repo.RepoPath, "running tests"));
+            new WorktreeOps(repo.Runner).UpdateStatusAsync(repo.RepoPath, "running tests", TestContext.Current.CancellationToken));
 
         Assert.Contains("woodpile.json", error.Message);
         Assert.Equal(Broken, File.ReadAllText(MetadataPath(repo)));
@@ -65,8 +65,8 @@ public sealed class WorktreeMetadataTests
         startInfo.ArgumentList.Add("running tests");
 
         using var process = Process.Start(startInfo)!;
-        var error = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
+        var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, process.ExitCode);
         Assert.Contains("woodpile.json", await error);
@@ -78,9 +78,9 @@ public sealed class WorktreeMetadataTests
     {
         using var repo = CreateRepo();
         var operations = new WorktreeOps(repo.Runner);
-        await operations.WriteMetadataAsync(repo.RepoPath, new WorktreeMetadata { Agent = "claude", Status = "idle" });
-        var opened = await operations.ReadMetadataAsync(repo.RepoPath);
-        var written = await operations.UpdateStatusAsync(repo.RepoPath, "running tests");
+        await operations.WriteMetadataAsync(repo.RepoPath, new WorktreeMetadata { Agent = "claude", Status = "idle" }, TestContext.Current.CancellationToken);
+        var opened = await operations.ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
+        var written = await operations.UpdateStatusAsync(repo.RepoPath, "running tests", TestContext.Current.CancellationToken);
 
         var saved = await operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
         {
@@ -88,9 +88,9 @@ public sealed class WorktreeMetadataTests
             Note = "Waiting for review",
             Status = "idle",
             StatusAt = opened.StatusAt,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var loaded = await operations.ReadMetadataAsync(repo.RepoPath);
+        var loaded = await operations.ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal("running tests", loaded.Status);
         Assert.Equal(written.StatusAt, loaded.StatusAt);
         Assert.Equal("Waiting for review", loaded.Note);
@@ -103,10 +103,10 @@ public sealed class WorktreeMetadataTests
         using var repo = CreateRepo();
         File.WriteAllText(MetadataPath(repo), """{ "agent": "claude", "future": { "level": 1 }, "tags": ["a"] }""");
         var operations = new WorktreeOps(repo.Runner);
-        var opened = await operations.ReadMetadataAsync(repo.RepoPath);
+        var opened = await operations.ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
-        await operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata { Agent = "codex" });
-        await operations.UpdateStatusAsync(repo.RepoPath, "running tests");
+        await operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata { Agent = "codex" }, TestContext.Current.CancellationToken);
+        await operations.UpdateStatusAsync(repo.RepoPath, "running tests", TestContext.Current.CancellationToken);
 
         using var saved = JsonDocument.Parse(File.ReadAllText(MetadataPath(repo)));
         Assert.Equal("codex", saved.RootElement.GetProperty("agent").GetString());
@@ -119,8 +119,8 @@ public sealed class WorktreeMetadataTests
     {
         using var repo = CreateRepo();
         var operations = new WorktreeOps(repo.Runner);
-        await operations.WriteMetadataAsync(repo.RepoPath, new WorktreeMetadata { Agent = "claude", Task = "Old", CreatedAt = "then" });
-        var opened = await operations.ReadMetadataAsync(repo.RepoPath);
+        await operations.WriteMetadataAsync(repo.RepoPath, new WorktreeMetadata { Agent = "claude", Task = "Old", CreatedAt = "then" }, TestContext.Current.CancellationToken);
+        var opened = await operations.ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
 
         await operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
         {
@@ -129,9 +129,9 @@ public sealed class WorktreeMetadataTests
             Status = "done",
             StatusAt = "now",
             CreatedAt = "then",
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var loaded = await operations.ReadMetadataAsync(repo.RepoPath);
+        var loaded = await operations.ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Equal(string.Empty, loaded.Agent);
         Assert.Equal("New", loaded.Task);
         Assert.Equal("done", loaded.Status);
@@ -154,13 +154,13 @@ public sealed class WorktreeMetadataTests
             StatusAt = "base-status-time",
             CreatedAt = "base-created-time",
         };
-        await operations.WriteMetadataAsync(repo.RepoPath, initial);
-        var opened = await operations.ReadMetadataAsync(repo.RepoPath);
+        await operations.WriteMetadataAsync(repo.RepoPath, initial, TestContext.Current.CancellationToken);
+        var opened = await operations.ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         var gitDirectory = Path.Combine(repo.RepoPath, ".git");
 
         for (var round = 0; round < 10; round++)
         {
-            await operations.WriteMetadataAsync(repo.RepoPath, initial);
+            await operations.WriteMetadataAsync(repo.RepoPath, initial, TestContext.Current.CancellationToken);
             await Task.WhenAll(
                 operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
                 {
@@ -170,7 +170,7 @@ public sealed class WorktreeMetadataTests
                     Status = opened.Status,
                     StatusAt = opened.StatusAt,
                     CreatedAt = opened.CreatedAt,
-                }),
+                }, cancellationToken: TestContext.Current.CancellationToken),
                 operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
                 {
                     Agent = opened.Agent,
@@ -179,7 +179,7 @@ public sealed class WorktreeMetadataTests
                     Status = opened.Status,
                     StatusAt = opened.StatusAt,
                     CreatedAt = opened.CreatedAt,
-                }),
+                }, cancellationToken: TestContext.Current.CancellationToken),
                 operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
                 {
                     Agent = opened.Agent,
@@ -188,10 +188,10 @@ public sealed class WorktreeMetadataTests
                     Status = opened.Status,
                     StatusAt = opened.StatusAt,
                     CreatedAt = opened.CreatedAt,
-                }),
-                operations.UpdateStatusAsync(repo.RepoPath, "running tests"));
+                }, cancellationToken: TestContext.Current.CancellationToken),
+                operations.UpdateStatusAsync(repo.RepoPath, "running tests", cancellationToken: TestContext.Current.CancellationToken));
 
-            var loaded = await operations.ReadMetadataAsync(repo.RepoPath);
+            var loaded = await operations.ReadMetadataAsync(repo.RepoPath, TestContext.Current.CancellationToken);
             Assert.Equal("next-agent", loaded.Agent);
             Assert.Equal("next-task", loaded.Task);
             Assert.Equal("next-note", loaded.Note);
@@ -215,7 +215,7 @@ public sealed class WorktreeMetadataTests
             var busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             operations.MetadataLockBusy = () => busy.TrySetResult();
             var pending = operations.UpdateStatusAsync(repo.RepoPath, "running tests", cancellation.Token);
-            await busy.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await busy.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
             Assert.False(pending.IsCompleted);
             cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
@@ -225,7 +225,7 @@ public sealed class WorktreeMetadataTests
             held.Dispose();
         }
 
-        var updated = await operations.UpdateStatusAsync(repo.RepoPath, "running tests");
+        var updated = await operations.UpdateStatusAsync(repo.RepoPath, "running tests", TestContext.Current.CancellationToken);
         Assert.Equal("running tests", updated.Status);
         Assert.False(File.Exists(lockPath));
         Assert.Equal(["woodpile.json"], Directory.GetFiles(Path.Combine(repo.RepoPath, ".git"), "woodpile*").Select(Path.GetFileName));

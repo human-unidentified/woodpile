@@ -280,7 +280,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
             });
         var script = await StartLoadingAsync(vm, source, expectedCalls: 1);
         HistoryTimer(deps).Tick();
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var healthTask = deps.Ui.Observed[^1].Task;
         Assert.False(vm.ShowHistoryOptimizeHint);
 
@@ -300,10 +300,10 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
             vm.Dispose();
         }
 
-        await tokenCanceled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await tokenCanceled.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(tokenCanceled.Task.IsCompleted);
         gate.SetResult(Healthy);
-        await healthTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await healthTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(vm.ShowHistoryOptimizeHint);
         Assert.False(vm.CanOptimizeHistory);
@@ -441,7 +441,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.True(vm.ShowHistoryOptimizeHint);
 
         var optimizeTask = vm.OptimizeHistoryAsync();
-        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, optimizeCalls);
         Assert.False(vm.ShowHistoryOptimizeHint);
@@ -453,7 +453,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.Equal(1, optimizeCalls);
 
         optimizeGate.SetResult();
-        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(vm.IsOptimizingHistory);
         Assert.Equal(2, healthCalls);
@@ -527,7 +527,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.True(vm.ShowHistoryOptimizeHint);
 
         var optimizeTask = vm.OptimizeHistoryAsync();
-        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         if (change == "node")
         {
@@ -549,7 +549,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
 
         Assert.False(vm.ShowHistoryOptimizeHint);
         optimizeGate.SetResult();
-        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(vm.IsOptimizingHistory);
         Assert.False(vm.ShowHistoryOptimizeHint);
@@ -596,7 +596,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.Equal(1, healthCalls);
 
         var optimizeTask = vm.OptimizeHistoryAsync();
-        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(vm.IsOptimizingHistory);
 
         source.AddScript();
@@ -628,7 +628,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         }
 
         optimizeGate.SetResult();
-        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(vm.IsOptimizingHistory);
         Assert.Equal(2, source.Calls);
@@ -684,7 +684,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.Equal(1, healthCalls);
 
         var optimizeTask = vm.OptimizeHistoryAsync();
-        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var secondScript = source.AddScript();
         vm.SelectedRow = vm.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "b.txt");
         await WaitUntilAsync(() =>
@@ -713,7 +713,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.False(timer.IsEnabled);
         Assert.False(vm.ShowHistoryOptimizeHint);
         optimizeGate.SetResult();
-        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(vm.IsOptimizingHistory);
         Assert.False(vm.ShowHistoryOptimizeHint);
@@ -757,7 +757,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.Equal(1, healthCalls);
 
         var optimizeTask = vm.OptimizeHistoryAsync();
-        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(vm.IsOptimizingHistory);
         Assert.False(vm.ShowHistoryOptimizeHint);
 

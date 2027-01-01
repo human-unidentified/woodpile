@@ -25,7 +25,7 @@ public sealed class ProcessRunnerTests
         var folder = Directory.CreateTempSubdirectory("woodpile-processrunner-").FullName;
         try
         {
-            var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var git = (await new GitLocator().LocateAsync(cancellationToken: TestContext.Current.CancellationToken)).ExecutablePath;
             var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(git, ["-c", ShellPidProbe.Alias("wait", "echo done; exit 3"), "wait"], folder)
             {
@@ -51,7 +51,7 @@ public sealed class ProcessRunnerTests
     [Fact]
     public async Task RunAsync_KillOnCancelFalse_CancelledBeforeStart_DoesNotStart()
     {
-        var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+        var git = (await new GitLocator().LocateAsync(cancellationToken: TestContext.Current.CancellationToken)).ExecutablePath;
         var folder = Directory.CreateTempSubdirectory("woodpile-killoncancel-").FullName;
         try
         {
@@ -79,7 +79,7 @@ public sealed class ProcessRunnerTests
         var folder = Directory.CreateTempSubdirectory("woodpile-processrunner-").FullName;
         try
         {
-            var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var git = (await new GitLocator().LocateAsync(cancellationToken: TestContext.Current.CancellationToken)).ExecutablePath;
             var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(git, ["-c", ShellPidProbe.Alias("wait", ShellPidProbe.Block), "wait"], folder);
             using var cancellation = new CancellationTokenSource();
@@ -104,7 +104,7 @@ public sealed class ProcessRunnerTests
         ProcessResult? exited = null;
 
         var lines = new List<string>();
-        await foreach (var line in new ProcessRunner().StreamAsync(request, ' ', result => exited = result))
+        await foreach (var line in new ProcessRunner().StreamAsync(request, ' ', result => exited = result, cancellationToken: TestContext.Current.CancellationToken))
         {
             lines.Add(line);
         }
@@ -119,7 +119,7 @@ public sealed class ProcessRunnerTests
         var request = await CreateRequestAsync("--version");
         using var destination = new MemoryStream();
 
-        var result = await new ProcessRunner().RunToStreamAsync(request, destination);
+        var result = await new ProcessRunner().RunToStreamAsync(request, destination, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(string.Empty, result.StandardOutput);
@@ -143,7 +143,7 @@ public sealed class ProcessRunnerTests
         var request = await CreateStderrRequestAsync(5000);
         using var destination = new MemoryStream();
 
-        var result = await new ProcessRunner().RunToStreamAsync(request, destination, 64);
+        var result = await new ProcessRunner().RunToStreamAsync(request, destination, 64, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.True(result.StandardErrorTruncated);
@@ -158,7 +158,7 @@ public sealed class ProcessRunnerTests
         var request = await CreateStderrRequestAsync(5000);
         using var destination = new MemoryStream();
 
-        var result = await new ProcessRunner().RunToStreamAsync(request, destination, 0);
+        var result = await new ProcessRunner().RunToStreamAsync(request, destination, 0, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.True(result.StandardErrorTruncated);
@@ -171,7 +171,7 @@ public sealed class ProcessRunnerTests
         var request = await CreateStderrRequestAsync(10);
         using var destination = new MemoryStream();
 
-        var result = await new ProcessRunner().RunToStreamAsync(request, destination, 100);
+        var result = await new ProcessRunner().RunToStreamAsync(request, destination, 100, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.False(result.StandardErrorTruncated);
@@ -184,7 +184,7 @@ public sealed class ProcessRunnerTests
         var request = await CreateRequestAsync("--version");
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => new ProcessRunner().RunToStreamAsync(request, new MemoryStream(), -1));
+            () => new ProcessRunner().RunToStreamAsync(request, new MemoryStream(), -1, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -193,14 +193,14 @@ public sealed class ProcessRunnerTests
         var folder = Directory.CreateTempSubdirectory("woodpile-processrunner-").FullName;
         try
         {
-            var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var git = (await new GitLocator().LocateAsync(cancellationToken: TestContext.Current.CancellationToken)).ExecutablePath;
             var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(
                 git,
                 ["-c", ShellPidProbe.Alias("fail", $"echo first; {ShellPidProbe.Block}; echo done > marker"), "fail"],
                 folder);
 
-            var run = new ProcessRunner().RunToStreamAsync(request, new ThrowOnWriteStream(), 1024);
+            var run = new ProcessRunner().RunToStreamAsync(request, new ThrowOnWriteStream(), 1024, TestContext.Current.CancellationToken);
             await probe.WaitForProcessAsync();
             probe.Release();
             await Assert.ThrowsAsync<IOException>(() => ShellPidProbe.WaitForEndAsync(run));
@@ -220,7 +220,7 @@ public sealed class ProcessRunnerTests
         var folder = Directory.CreateTempSubdirectory("woodpile-processrunner-").FullName;
         try
         {
-            var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var git = (await new GitLocator().LocateAsync(cancellationToken: TestContext.Current.CancellationToken)).ExecutablePath;
             var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(
                 git,
@@ -252,14 +252,14 @@ public sealed class ProcessRunnerTests
         var folder = Directory.CreateTempSubdirectory("woodpile-processrunner-").FullName;
         try
         {
-            var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var git = (await new GitLocator().LocateAsync(cancellationToken: TestContext.Current.CancellationToken)).ExecutablePath;
             var request = new ProcessRequest(
                 git,
                 ["-c", "alias.mark=!echo x > marker", "mark"],
                 folder);
 
             await Assert.ThrowsAsync<ArgumentException>(
-                () => new ProcessRunner().RunToStreamAsync(request, new ReadOnlyStream(), 1024));
+                () => new ProcessRunner().RunToStreamAsync(request, new ReadOnlyStream(), 1024, TestContext.Current.CancellationToken));
 
             Assert.False(File.Exists(Path.Combine(folder, "marker")));
         }
@@ -275,7 +275,7 @@ public sealed class ProcessRunnerTests
         var folder = Directory.CreateTempSubdirectory("woodpile-processrunner-").FullName;
         try
         {
-            var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var git = (await new GitLocator().LocateAsync(cancellationToken: TestContext.Current.CancellationToken)).ExecutablePath;
             var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(
                 git,
@@ -283,7 +283,7 @@ public sealed class ProcessRunnerTests
                 folder);
             var destination = new SyncThrowOnWriteStream();
 
-            var run = new ProcessRunner().RunToStreamAsync(request, destination, 1024);
+            var run = new ProcessRunner().RunToStreamAsync(request, destination, 1024, TestContext.Current.CancellationToken);
             await probe.WaitForProcessAsync();
             probe.Release();
             var exception = await Assert.ThrowsAsync<IOException>(() => ShellPidProbe.WaitForEndAsync(run));

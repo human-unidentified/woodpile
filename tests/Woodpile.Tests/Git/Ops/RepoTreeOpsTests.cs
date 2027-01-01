@@ -18,10 +18,10 @@ public sealed class RepoTreeOpsTests
         repo.Run("tag", "-a", "v1", "-m", "annotated");
         var ops = new RepoTreeOps(repo.Runner);
 
-        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "main"));
-        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "v1"));
-        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/v1"));
-        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, head));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "main", TestContext.Current.CancellationToken));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "v1", TestContext.Current.CancellationToken));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/v1", TestContext.Current.CancellationToken));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, head, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -36,9 +36,9 @@ public sealed class RepoTreeOpsTests
         repo.Run("tag", "blob", blob);
         var ops = new RepoTreeOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "refs/heads/missing"));
-        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/blob"));
-        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/refs/heads/missing"));
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "refs/heads/missing", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/blob", TestContext.Current.CancellationToken));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/refs/heads/missing", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -48,21 +48,20 @@ public sealed class RepoTreeOpsTests
         repo.WriteFile("a.txt", "a\n");
         repo.Commit("First");
         var ops = new RepoTreeOps(repo.Runner);
-        var sha1 = (await repo.Runner.RunAsync(repo.RepoPath, ["rev-parse", "HEAD"])).StandardOutput.Trim();
-        Assert.Equal(40, await ops.ReadObjectIdLengthAsync(repo.RepoPath));
-        Assert.True(await ops.HasObjectPrefixAsync(repo.RepoPath, sha1[..7]));
-        Assert.False(await ops.HasObjectPrefixAsync(repo.RepoPath, "00000000000000000000"));
+        var sha1 = (await repo.Runner.RunAsync(repo.RepoPath, ["rev-parse", "HEAD"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput.Trim();
+        Assert.Equal(40, await ops.ReadObjectIdLengthAsync(repo.RepoPath, TestContext.Current.CancellationToken));
+        Assert.True(await ops.HasObjectPrefixAsync(repo.RepoPath, sha1[..7], TestContext.Current.CancellationToken));
+        Assert.False(await ops.HasObjectPrefixAsync(repo.RepoPath, "00000000000000000000", TestContext.Current.CancellationToken));
 
         var path = Directory.CreateTempSubdirectory("woodpile-ops-sha256-").FullName;
         try
         {
-            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"]);
-            await repo.Runner.RunAsync(path,
-                ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"]);
-            var sha256 = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"])).StandardOutput.Trim();
-            Assert.Equal(64, await ops.ReadObjectIdLengthAsync(path));
-            Assert.True(await ops.HasObjectPrefixAsync(path, sha256[..40]));
-            Assert.False(await ops.HasObjectPrefixAsync(path, new string('0', 40)));
+            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"], cancellationToken: TestContext.Current.CancellationToken);
+            await repo.Runner.RunAsync(path, ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"], cancellationToken: TestContext.Current.CancellationToken);
+            var sha256 = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"], cancellationToken: TestContext.Current.CancellationToken)).StandardOutput.Trim();
+            Assert.Equal(64, await ops.ReadObjectIdLengthAsync(path, TestContext.Current.CancellationToken));
+            Assert.True(await ops.HasObjectPrefixAsync(path, sha256[..40], TestContext.Current.CancellationToken));
+            Assert.False(await ops.HasObjectPrefixAsync(path, new string('0', 40), TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -79,7 +78,7 @@ public sealed class RepoTreeOpsTests
         var ops = new RepoTreeOps(repo.Runner);
 
         var exception = await Assert.ThrowsAsync<GitException>(
-            () => ops.ResolveCommitAsync(repo.RepoPath, "no-such-ref"));
+            () => ops.ResolveCommitAsync(repo.RepoPath, "no-such-ref", TestContext.Current.CancellationToken));
 
         Assert.Contains("Needed a single revision", exception.Message);
     }
@@ -92,7 +91,7 @@ public sealed class RepoTreeOpsTests
         repo.Commit("First");
         var ops = new RepoTreeOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "--all"));
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "--all", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -101,7 +100,7 @@ public sealed class RepoTreeOpsTests
         using var repo = new TempRepo();
         var ops = new RepoTreeOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "HEAD"));
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "HEAD", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -113,15 +112,15 @@ public sealed class RepoTreeOpsTests
         repo.WriteFile("a/b/c/d/deep.txt", "deep\n");
         repo.Commit("First");
         var ops = new RepoTreeOps(repo.Runner);
-        var commit = await ops.ResolveCommitAsync(repo.RepoPath, "HEAD");
+        var commit = await ops.ResolveCommitAsync(repo.RepoPath, "HEAD", TestContext.Current.CancellationToken);
 
-        var root = await ops.ListAsync(repo.RepoPath, commit);
+        var root = await ops.ListAsync(repo.RepoPath, commit, TestContext.Current.CancellationToken);
 
         Assert.Equal(["a", "root.txt", "мой каталог"], root.Select(e => e.Name).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(5, root.Single(e => e.Name == "root.txt").Size);
         var folder = root.Single(e => e.Name == "мой каталог");
         Assert.Equal(TreeEntryKind.Tree, folder.Kind);
-        var children = await ops.ListAsync(repo.RepoPath, folder.Oid);
+        var children = await ops.ListAsync(repo.RepoPath, folder.Oid, TestContext.Current.CancellationToken);
         var child = Assert.Single(children);
         Assert.Equal("файл с пробелом.txt", child.Name);
         Assert.Equal(3, child.Size);
@@ -129,11 +128,11 @@ public sealed class RepoTreeOpsTests
         var node = root.Single(e => e.Name == "a");
         foreach (var name in new[] { "b", "c", "d" })
         {
-            node = Assert.Single(await ops.ListAsync(repo.RepoPath, node.Oid));
+            node = Assert.Single(await ops.ListAsync(repo.RepoPath, node.Oid, TestContext.Current.CancellationToken));
             Assert.Equal(name, node.Name);
         }
 
-        Assert.Equal("deep.txt", Assert.Single(await ops.ListAsync(repo.RepoPath, node.Oid)).Name);
+        Assert.Equal("deep.txt", Assert.Single(await ops.ListAsync(repo.RepoPath, node.Oid, TestContext.Current.CancellationToken)).Name);
     }
 
     [Fact]
@@ -151,12 +150,12 @@ public sealed class RepoTreeOpsTests
         repo.Run("commit", "--quiet", "-m", "Add link and submodule");
         var ops = new RepoTreeOps(repo.Runner);
 
-        var entries = await ops.ListAsync(repo.RepoPath, "HEAD");
+        var entries = await ops.ListAsync(repo.RepoPath, "HEAD", TestContext.Current.CancellationToken);
 
         var link = entries.Single(entry => entry.Name == "link");
         Assert.Equal(TreeEntryKind.Symlink, link.Kind);
         Assert.Equal(blob, link.Oid);
-        var content = await ops.ReadBlobAsync(repo.RepoPath, link.Oid, link.Size!.Value, 1024);
+        var content = await ops.ReadBlobAsync(repo.RepoPath, link.Oid, link.Size!.Value, 1024, TestContext.Current.CancellationToken);
         Assert.Equal(BlobContentKind.Text, content.Kind);
         Assert.Equal("dir/file.txt", content.Text);
         var submodule = entries.Single(entry => entry.Name == "sub");
@@ -176,7 +175,7 @@ public sealed class RepoTreeOpsTests
         var ops = new RepoTreeOps(repo.Runner);
 
         var paths = new List<string>();
-        await foreach (var path in ops.ListAllPathsAsync(repo.RepoPath, "HEAD"))
+        await foreach (var path in ops.ListAllPathsAsync(repo.RepoPath, "HEAD", TestContext.Current.CancellationToken))
         {
             paths.Add(path);
         }
@@ -195,11 +194,11 @@ public sealed class RepoTreeOpsTests
         var expectedTree = repo.Run("rev-parse", "HEAD^{tree}").StandardOutput.Trim();
         var ops = new RepoTreeOps(repo.Runner);
 
-        var tree = await ops.ResolveTreeAsync(repo.RepoPath, commit);
+        var tree = await ops.ResolveTreeAsync(repo.RepoPath, commit, TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedTree, tree);
         var paths = new List<string>();
-        await foreach (var path in ops.ListAllPathsAsync(repo.RepoPath, tree))
+        await foreach (var path in ops.ListAllPathsAsync(repo.RepoPath, tree, TestContext.Current.CancellationToken))
         {
             paths.Add(path);
         }
@@ -215,6 +214,6 @@ public sealed class RepoTreeOpsTests
         repo.Commit("First");
         var ops = new RepoTreeOps(repo.Runner);
 
-        await Assert.ThrowsAsync<GitException>(() => ops.ResolveTreeAsync(repo.RepoPath, "0000000000000000000000000000000000000000"));
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveTreeAsync(repo.RepoPath, "0000000000000000000000000000000000000000", TestContext.Current.CancellationToken));
     }
 }

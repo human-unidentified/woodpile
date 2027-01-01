@@ -24,17 +24,17 @@ public sealed class FileHistoryOpsTests
         var operations = new FileHistoryOps(repo.Runner);
 
         var history = new List<FileHistoryCommit>();
-        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "file.txt"))
+        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "file.txt", TestContext.Current.CancellationToken))
         {
             history.Add(commit);
         }
 
         Assert.Equal(["Second", "First"], history.Select(commit => commit.Commit.Subject).ToArray());
 
-        var commitDiff = await operations.ReadCommitDiffAsync(repo.RepoPath, second, "file.txt");
+        var commitDiff = await operations.ReadCommitDiffAsync(repo.RepoPath, second, "file.txt", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("file.txt", Assert.Single(commitDiff).NewPath);
 
-        var comparisonDiff = await operations.ReadComparisonDiffAsync(repo.RepoPath, first, second, "file.txt");
+        var comparisonDiff = await operations.ReadComparisonDiffAsync(repo.RepoPath, first, second, "file.txt", cancellationToken: TestContext.Current.CancellationToken);
         var diffFile = Assert.Single(comparisonDiff);
         Assert.Contains(diffFile.Hunks.SelectMany(hunk => hunk.Lines), line => line.Text == "two");
     }
@@ -51,7 +51,7 @@ public sealed class FileHistoryOpsTests
         var operations = new FileHistoryOps(repo.Runner);
 
         var history = new List<FileHistoryCommit>();
-        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new.txt"))
+        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new.txt", TestContext.Current.CancellationToken))
         {
             history.Add(commit);
         }
@@ -60,7 +60,7 @@ public sealed class FileHistoryOpsTests
         Assert.Equal("new.txt", history[0].Path);
         var oldCommit = history[1];
         Assert.Equal("old.txt", oldCommit.Path);
-        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, oldCommit.Commit.Sha, oldCommit.Path);
+        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, oldCommit.Commit.Sha, oldCommit.Path, cancellationToken: TestContext.Current.CancellationToken);
 
         var file = Assert.Single(diff);
         Assert.Equal("old.txt", file.NewPath);
@@ -78,7 +78,7 @@ public sealed class FileHistoryOpsTests
         var operations = new FileHistoryOps(repo.Runner);
 
         var history = new List<FileHistoryCommit>();
-        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new file.txt"))
+        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new file.txt", TestContext.Current.CancellationToken))
         {
             history.Add(commit);
         }
@@ -88,7 +88,7 @@ public sealed class FileHistoryOpsTests
         Assert.Equal("new file.txt", renameCommit.Path);
         Assert.Equal("old file.txt", renameCommit.OldPath);
 
-        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, renameCommit.Commit.Sha, renameCommit.Path, renameCommit.OldPath);
+        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, renameCommit.Commit.Sha, renameCommit.Path, renameCommit.OldPath, cancellationToken: TestContext.Current.CancellationToken);
         var file = Assert.Single(diff);
         Assert.True(file.IsRenamed);
         Assert.Equal("old file.txt", file.OldPath);
@@ -109,7 +109,7 @@ public sealed class FileHistoryOpsTests
         var operations = new FileHistoryOps(repo.Runner);
 
         var shas = new List<string>();
-        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new.txt"))
+        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new.txt", TestContext.Current.CancellationToken))
         {
             shas.Add(commit.Commit.Sha);
         }
@@ -152,7 +152,7 @@ public sealed class FileHistoryOpsTests
             Assert.Equal("dir", commit.Path);
             Assert.Null(commit.OldPath);
         });
-        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, history[1].Commit.Sha, "dir");
+        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, history[1].Commit.Sha, "dir", cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEmpty(diff);
     }
 
@@ -234,12 +234,7 @@ public sealed class FileHistoryOpsTests
 
         using (var budget = new PatchReadBudget())
         {
-            var commit = await operations.ReadCommitDiffBoundedAsync(
-                repo.RepoPath,
-                second,
-                budget,
-                "new.txt",
-                "old.txt");
+            var commit = await operations.ReadCommitDiffBoundedAsync(repo.RepoPath, second, budget, "new.txt", "old.txt", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, commit.Status);
             var file = Assert.Single(commit.Files);
             Assert.True(file.IsRenamed);
@@ -249,20 +244,14 @@ public sealed class FileHistoryOpsTests
 
         using (var budget = new PatchReadBudget())
         {
-            var comparison = await operations.ReadComparisonDiffBoundedAsync(
-                repo.RepoPath,
-                first,
-                second,
-                budget,
-                "new.txt",
-                "old.txt");
+            var comparison = await operations.ReadComparisonDiffBoundedAsync(repo.RepoPath, first, second, budget, "new.txt", "old.txt", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, comparison.Status);
             Assert.Equal("new.txt", Assert.Single(comparison.Files).NewPath);
         }
 
         using (var budget = new PatchReadBudget())
         {
-            var root = await operations.ReadCommitDiffBoundedAsync(repo.RepoPath, first, budget);
+            var root = await operations.ReadCommitDiffBoundedAsync(repo.RepoPath, first, budget, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.Complete, root.Status);
             var file = Assert.Single(root.Files);
             Assert.Equal("old.txt", file.NewPath);
@@ -271,7 +260,7 @@ public sealed class FileHistoryOpsTests
 
         using (var limited = new PatchReadBudget(maxOutputBytes: 1, maxLineBytes: 4096))
         {
-            var result = await operations.ReadCommitDiffBoundedAsync(repo.RepoPath, second, limited);
+            var result = await operations.ReadCommitDiffBoundedAsync(repo.RepoPath, second, limited, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(BoundedDiffStatus.LimitExceeded, result.Status);
             Assert.Empty(result.Files);
         }

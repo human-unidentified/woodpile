@@ -17,9 +17,9 @@ public sealed class RewriteBackupTests
         repo.Commit("Feature A");
         var operations = new RewriteOps(repo.Runner);
 
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("feature/a", backup.Branch);
-        var listed = await operations.ListBackupsAsync(repo.RepoPath);
+        var listed = await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Contains(listed, item => item.RefName == backup.RefName && item.Branch == "feature/a");
 
         repo.Checkout("main");
@@ -29,12 +29,12 @@ public sealed class RewriteBackupTests
         var featureBHead = Head(repo);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("This backup belongs to branch feature/a. Checkout feature/a first.", exception.Message);
         Assert.Equal(featureBHead, Head(repo));
         Assert.Equal("b\n", ReadText(repo, "file.txt"));
-        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -48,16 +48,16 @@ public sealed class RewriteBackupTests
         repo.Commit("Second");
         var operations = new RewriteOps(repo.Runner);
 
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         repo.WriteFile("file.txt", "three\n");
         repo.Commit("Third");
         var currentTip = Head(repo);
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(backup.Sha, Head(repo));
         Assert.Equal("two\n", ReadText(repo, "file.txt"));
-        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        var backups = await operations.ListBackupsAsync(repo.RepoPath, TestContext.Current.CancellationToken);
         Assert.Contains(
             backups,
             item => item.RefName != backup.RefName && item.Sha == currentTip && item.Branch == "feature/a");

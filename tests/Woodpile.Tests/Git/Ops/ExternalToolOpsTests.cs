@@ -35,7 +35,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.True(new FileInfo(arguments[0]).IsReadOnly);
         };
 
-        var exit = await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("dir/file.txt", null, staged: false));
+        var exit = await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("dir/file.txt", null, staged: false), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exit);
         Assert.Equal(1, _launcher.Calls);
@@ -57,7 +57,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal("staged", Read(arguments[1]));
         };
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: true));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: true), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
     }
@@ -75,7 +75,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal("content", Read(arguments[1]));
         };
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("new.txt", "old.txt", staged: true));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("new.txt", "old.txt", staged: true), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
     }
@@ -93,7 +93,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal("fresh", Read(arguments[1]));
         };
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("new.txt", null, staged: false));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("new.txt", null, staged: false), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
     }
@@ -111,7 +111,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal(string.Empty, Read(arguments[1]));
         };
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: false));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: false), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
     }
@@ -133,7 +133,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal(bytes, File.ReadAllBytes(arguments[1]));
         };
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Commit("a b.txt", null, sha));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Commit("a b.txt", null, sha), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
         Assert.Equal(indexBefore, repo.Run("ls-files", "--stage").StandardOutput);
@@ -153,7 +153,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal("first", Read(arguments[1]));
         };
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Commit("file.txt", null, sha));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Commit("file.txt", null, sha), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
     }
@@ -176,7 +176,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal("v3", Read(arguments[1]));
         };
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Comparison("file.txt", null, first, last));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Comparison("file.txt", null, first, last), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
     }
@@ -190,7 +190,7 @@ public sealed class ExternalToolOpsTests : IDisposable
         repo.WriteFile("file.txt", "changed");
         _launcher.Delay = TimeSpan.FromMilliseconds(2200);
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: false));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: false), TestContext.Current.CancellationToken);
 
         Assert.Empty(Directory.EnumerateFileSystemEntries(_tempParent));
     }
@@ -203,7 +203,7 @@ public sealed class ExternalToolOpsTests : IDisposable
         repo.Commit("Base");
         repo.WriteFile("file.txt", "changed");
 
-        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: false));
+        await CreateOps(repo).DiffAsync(repo.RepoPath, _tool, ExternalDiffRequest.Working("file.txt", null, staged: false), TestContext.Current.CancellationToken);
 
         Assert.Single(Directory.EnumerateDirectories(_tempParent));
     }
@@ -216,7 +216,7 @@ public sealed class ExternalToolOpsTests : IDisposable
         repo.Commit("Base");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            CreateOps(repo).DiffAsync(repo.RepoPath, ExternalToolChoice.None, ExternalDiffRequest.Working("file.txt", null, staged: false)));
+            CreateOps(repo).DiffAsync(repo.RepoPath, ExternalToolChoice.None, ExternalDiffRequest.Working("file.txt", null, staged: false), TestContext.Current.CancellationToken));
 
         Assert.Equal(0, _launcher.Calls);
     }
@@ -226,7 +226,7 @@ public sealed class ExternalToolOpsTests : IDisposable
     {
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         var merged = Path.Combine(repo.RepoPath, "file.txt");
         var tool = new ExternalToolChoice(ExternalToolCatalog.CustomId, "fake-tool", "$BASE $LOCAL $REMOTE $MERGED");
         _launcher.OnRun = arguments =>
@@ -238,7 +238,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             File.WriteAllText(arguments[3], "main and feature");
         };
 
-        var result = await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt");
+        var result = await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.True(result.CanMarkResolved);
         Assert.Equal("main and feature", Read(merged));
@@ -249,11 +249,11 @@ public sealed class ExternalToolOpsTests : IDisposable
     {
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         var before = Read(Path.Combine(repo.RepoPath, "file.txt"));
         var tool = new ExternalToolChoice(ExternalToolCatalog.CustomId, "fake-tool", "$MERGED");
 
-        var result = await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt");
+        var result = await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.False(result.FileChanged);
         Assert.True(result.HasConflictMarkers);
@@ -266,12 +266,12 @@ public sealed class ExternalToolOpsTests : IDisposable
     {
         using var repo = new TempRepo();
         MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         var tool = new ExternalToolChoice(ExternalToolCatalog.CustomId, "fake-tool", "$MERGED");
         _launcher.ExitCode = 3;
         _launcher.OnRun = arguments => File.WriteAllText(arguments[0], "partial work");
 
-        var result = await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt");
+        var result = await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal(3, result.ExitCode);
         Assert.False(result.CanMarkResolved);
@@ -291,7 +291,7 @@ public sealed class ExternalToolOpsTests : IDisposable
         repo.Checkout("main");
         repo.WriteFile("file.txt", "main edit");
         repo.Commit("Edit");
-        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", cancellationToken: TestContext.Current.CancellationToken);
         var tool = new ExternalToolChoice(ExternalToolCatalog.CustomId, "fake-tool", "$BASE $LOCAL $REMOTE");
         _launcher.OnRun = arguments =>
         {
@@ -300,7 +300,7 @@ public sealed class ExternalToolOpsTests : IDisposable
             Assert.Equal(string.Empty, Read(arguments[2]));
         };
 
-        await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt");
+        await CreateOps(repo).MergeAsync(repo.RepoPath, tool, "file.txt", TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _launcher.Calls);
     }

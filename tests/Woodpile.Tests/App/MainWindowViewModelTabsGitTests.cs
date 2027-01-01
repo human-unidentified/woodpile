@@ -174,7 +174,7 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
         Assert.False(restore.IsCompleted);
         while (viewModel.Tabs.Count == 0)
         {
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         viewModel.CloseTab(viewModel.Tabs[0]);

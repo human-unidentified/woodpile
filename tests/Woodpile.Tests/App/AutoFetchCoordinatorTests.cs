@@ -50,7 +50,7 @@ public sealed class AutoFetchCoordinatorTests
         Assert.False(stop.IsCompleted);
         Assert.True(coordinator.IsAnyRunning);
         coordinator.End(@"C:\b\.git");
-        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+        await stop.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.False(coordinator.IsAnyRunning);
     }
 

@@ -17,51 +17,51 @@ public sealed class RepoSessionTests
         repo.Commit("Base commit");
         var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.GetFullPath(repo.RepoPath), session.RepoPath);
         Assert.True(Directory.Exists(session.GitDir));
         Assert.True(Directory.Exists(session.CommonDir));
 
-        var refs = await session.ReadRefsAsync();
+        var refs = await session.ReadRefsAsync(TestContext.Current.CancellationToken);
         Assert.Contains(refs, r => r.Kind == RefKind.LocalBranch && r.Name == "main" && r.IsCurrent);
 
-        var headInfo = await session.ReadHeadAsync();
+        var headInfo = await session.ReadHeadAsync(TestContext.Current.CancellationToken);
         Assert.False(headInfo.IsDetached);
         Assert.Equal("main", headInfo.Branch);
         Assert.Equal(head, headInfo.Sha);
 
-        var status = await session.ReadStatusAsync();
+        var status = await session.ReadStatusAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("main", status.Branch);
         Assert.Equal(RepoState.Clean, status.State);
         Assert.Empty(status.Changes);
 
         var history = new List<Commit>();
-        await foreach (var commit in session.ReadHistoryAsync(HistoryScope.AllBranches))
+        await foreach (var commit in session.ReadHistoryAsync(HistoryScope.AllBranches, TestContext.Current.CancellationToken))
         {
             history.Add(commit);
         }
 
         var commitFromLog = Assert.Single(history);
         Assert.Equal("Base commit", commitFromLog.Subject);
-        Assert.Equal("Base commit", await session.ReadBodyAsync(head));
+        Assert.Equal("Base commit", await session.ReadBodyAsync(head, TestContext.Current.CancellationToken));
 
-        var commitDiff = await session.ReadCommitDiffAsync(head);
+        var commitDiff = await session.ReadCommitDiffAsync(head, cancellationToken: TestContext.Current.CancellationToken);
         var diffFile = Assert.Single(commitDiff);
         Assert.Equal("tracked.txt", diffFile.NewPath);
         Assert.True(diffFile.IsNewFile);
 
-        var commitChanges = await session.ReadCommitFileChangesAsync(head);
+        var commitChanges = await session.ReadCommitFileChangesAsync(head, TestContext.Current.CancellationToken);
         Assert.Equal("tracked.txt", Assert.Single(commitChanges).Path);
 
         repo.WriteFile("tracked.txt", "two\n");
-        var workingDiff = await session.ReadWorkingDiffAsync();
+        var workingDiff = await session.ReadWorkingDiffAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("tracked.txt", Assert.Single(workingDiff).NewPath);
 
-        var worktrees = await session.ReadWorktreesAsync();
+        var worktrees = await session.ReadWorktreesAsync(TestContext.Current.CancellationToken);
         Assert.True(Assert.Single(worktrees).IsMain);
 
-        var submodules = await session.ReadSubmodulesAsync();
+        var submodules = await session.ReadSubmodulesAsync(TestContext.Current.CancellationToken);
         Assert.Empty(submodules);
     }
 
@@ -73,7 +73,7 @@ public sealed class RepoSessionTests
         repo.Commit("Nested file");
         var nestedPath = Path.Combine(repo.RepoPath, "nested", "dir");
 
-        var session = await RepoSession.OpenAsync(repo.Runner, nestedPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, nestedPath, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.GetFullPath(repo.RepoPath), session.RepoPath);
     }
@@ -84,7 +84,7 @@ public sealed class RepoSessionTests
         using var repo = new TempRepo();
         var missing = Path.Combine(repo.RepoPath, "does-not-exist");
 
-        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => RepoSession.OpenAsync(repo.Runner, missing));
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => RepoSession.OpenAsync(repo.Runner, missing, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class RepoSessionTests
         repo.WriteFile("b.txt", "b");
         var log = new MemoryCommandLog();
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
-        var session = await RepoSession.OpenAsync(runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var active = 0;
         var maxActive = 0;
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -138,7 +138,7 @@ public sealed class RepoSessionTests
             .ToList();
         Assert.Equal(2, stageEntries.Count);
         Assert.All(stageEntries, entry => Assert.Contains("--pathspec-from-file=-", entry.Arguments));
-        var status = await new StatusParser(runner).ReadStatusAsync(repo.RepoPath);
+        var status = await new StatusParser(runner).ReadStatusAsync(repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains(status.Changes, change => change.Path == "a.txt" && change.IsStaged);
         Assert.Contains(status.Changes, change => change.Path == "b.txt" && change.IsStaged);
     }
@@ -149,20 +149,20 @@ public sealed class RepoSessionTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "content");
         repo.Commit("Base commit");
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var first = session.RunMutatingAsync(async _ =>
         {
             started.SetResult();
             await release.Task;
-        });
+        }, TestContext.Current.CancellationToken);
 
         await started.Task;
-        var skipped = await session.TryRunMutatingAsync(_ => Task.CompletedTask);
+        var skipped = await session.TryRunMutatingAsync(_ => Task.CompletedTask, TestContext.Current.CancellationToken);
         release.SetResult();
         await first;
-        var ran = await session.TryRunMutatingAsync(_ => Task.CompletedTask);
+        var ran = await session.TryRunMutatingAsync(_ => Task.CompletedTask, TestContext.Current.CancellationToken);
 
         Assert.False(skipped);
         Assert.True(ran);
