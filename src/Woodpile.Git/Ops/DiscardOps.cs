@@ -308,8 +308,7 @@ public sealed class DiscardOps
 
     private static void ThrowIfWindowsReadsAnotherName(IReadOnlyList<string> paths)
     {
-        if (OperatingSystem.IsWindows()
-            && paths.FirstOrDefault(path => path.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(DiscardCopyOps.IsAnotherNameOnWindows)) is { } unsafePath)
+        if (DiscardCopyOps.FindAnotherNameOnWindows(paths) is { } unsafePath)
         {
             throw new InvalidOperationException(
                 $"Nothing was discarded. Windows reads the name '{unsafePath}' as another file. Delete it with the program that made it, then discard again.");

@@ -17,10 +17,18 @@ public sealed class HardResetOps
     }
 
     /// <summary>What a hard reset to <paramref name="commit"/> destroys. Changes nothing.</summary>
-    public async Task<ResetScan> ScanAsync(string commit, CancellationToken cancellationToken = default) =>
-        await new HiddenEditCheck(_session.Runner).ReadResetRefusalAsync(_session.RepoPath, cancellationToken).ConfigureAwait(false) is { } hidden
-            ? new ResetScan([], hidden)
-            : await new ResetCollisionReader(_session.Runner).ReadAsync(_session.RepoPath, commit, cancellationToken).ConfigureAwait(false);
+    public async Task<ResetScan> ScanAsync(string commit, CancellationToken cancellationToken = default)
+    {
+        if (await new HiddenEditCheck(_session.Runner).ReadResetRefusalAsync(_session.RepoPath, cancellationToken).ConfigureAwait(false) is { } hidden)
+        {
+            return new ResetScan([], hidden);
+        }
+
+        var scan = await new ResetCollisionReader(_session.Runner).ReadAsync(_session.RepoPath, commit, cancellationToken).ConfigureAwait(false);
+        return DiscardCopyOps.FindAnotherNameOnWindows(scan.Files) is { } unsafePath
+            ? new ResetScan([], $"Windows reads the name '{unsafePath}' as another file. Delete it with the program that made it, then try again.")
+            : scan;
+    }
 
     /// <summary>The changes of the status that a hard reset to <paramref name="commit"/> discards.</summary>
     public async Task<IReadOnlyList<FileChange>> ReadLostChangesAsync(string commit, CancellationToken cancellationToken = default)
