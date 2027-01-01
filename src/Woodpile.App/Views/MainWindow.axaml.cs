@@ -92,13 +92,13 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _commitFiles = new(CommitFilesList, () => _historySelectionTab?.CommitDetails);
         RepositoryTabsHost.Owner = this;
+        ToolbarHost.Owner = this;
         CommandLogHost.Owner = this;
         StatusBarHost.Owner = this;
         EmptyStateHost.Owner = this;
         FileHistoryOverlay.Owner = this;
         ChangesOverlay.Owner = this;
         _findShortcut = new FindShortcut(this, MainMenu);
-        SplitButtonMenu.Attach(PullButton, PullMenuButton);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
         _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = _defaultMinHeight = MinHeight;
@@ -125,6 +125,7 @@ public sealed partial class MainWindow : Window
         {
             ApplyPlatformMenuGestures(MainMenu.Items);
         }
+        ToolbarHost.SetMenuGestures(PullMenuItem.InputGesture, UpdateAllMenuItem.InputGesture, BrowseFilesMenuItem.InputGesture);
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
         ToolTip.SetTip(CommitMenuItem, Shortcuts.Format("Show Changes. Ctrl+Enter commits from the commit message box."));
@@ -743,7 +744,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnBrowseFilesClick(object? sender, RoutedEventArgs e)
+    internal void OnBrowseFilesClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { CanRunCommands: true, ActiveTab: { } tab })
         {

@@ -16,7 +16,9 @@ public sealed class ShortcutCatalogTests
         + File.ReadAllText(Path.Combine(ViewsFolder, "StatusBarView.axaml.cs"))
         + File.ReadAllText(Path.Combine(ViewsFolder, "ChangesView.axaml"))
         + File.ReadAllText(Path.Combine(ViewsFolder, "ChangesView.axaml.cs"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "RepositoryTabsView.axaml"));
+        + File.ReadAllText(Path.Combine(ViewsFolder, "RepositoryTabsView.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "MainToolbarView.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "MainToolbarView.axaml.cs"));
 
     private static readonly string ViewsCode = string.Concat(
         Directory.EnumerateFiles(ViewsFolder, "*.cs").Select(File.ReadAllText));

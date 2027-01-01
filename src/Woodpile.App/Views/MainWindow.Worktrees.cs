@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnCreateWorktreeClick(object? sender, RoutedEventArgs e)
+    internal async void OnCreateWorktreeClick(object? sender, RoutedEventArgs e)
     {
         await RunDialogCommandAsync(async () =>
         {

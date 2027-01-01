@@ -68,7 +68,7 @@ public sealed partial class MainWindow
 
             app.Resources["HistoryRowHeight"] = Math.Round(HistoryRowBaseHeight * scale, 2);
             app.Resources["HistoryRowCompactHeight"] = Math.Round(HistoryRowCompactBaseHeight * scale, 2);
-            MainToolbar.InvalidateMeasure();
+            ToolbarHost.MainToolbar.InvalidateMeasure();
             UpdateCommitHeaderHeight();
             if (app is App woodpileApp)
             {
@@ -140,7 +140,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnSettingsClick(object? sender, RoutedEventArgs e) =>
+    internal async void OnSettingsClick(object? sender, RoutedEventArgs e) =>
         await ShowSettingsDialogAsync();
 
     private async Task ShowSettingsDialogAsync(string? initialTab = null)

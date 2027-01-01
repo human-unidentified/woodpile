@@ -21,7 +21,7 @@ public sealed partial class MainWindow
         }, "New tag");
     }
 
-    private async void OnCreateHeadTagClick(object? sender, RoutedEventArgs e)
+    internal async void OnCreateHeadTagClick(object? sender, RoutedEventArgs e)
     {
         await RunDialogCommandAsync(async () =>
         {
@@ -256,7 +256,7 @@ public sealed partial class MainWindow
         return parts;
     }
 
-    private async void OnStashClick(object? sender, RoutedEventArgs e)
+    internal async void OnStashClick(object? sender, RoutedEventArgs e)
     {
         await RunDialogCommandAsync(async () =>
         {

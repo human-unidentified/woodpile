@@ -28,8 +28,8 @@ src/Woodpile.App/Views/RepositoryTabsView.axaml | spacing | Margin="2,0,12,6" | 
 src/Woodpile.App/Views/RepositoryTabsView.axaml | spacing | Margin="12,0" | old number, replace with a token in a later task
 src/Woodpile.App/Views/RepositoryTabsView.axaml | spacing | Padding="2" | old number, replace with a token in a later task
 src/Woodpile.App/Views/RepositoryTabsView.axaml | spacing | Padding="6,4" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="10,6" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | shape | BorderThickness="0,1,0,1"> | old number, replace with a token in a later task
+src/Woodpile.App/Views/MainToolbarView.axaml | spacing | Padding="10,6" | old number, replace with a token in a later task
+src/Woodpile.App/Views/MainToolbarView.axaml | shape | BorderThickness="0,1,0,1"> | old number, replace with a token in a later task
 src/Woodpile.App/Views/CommandLogPanel.axaml | spacing | <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}" Margin="12,8"> | old number, replace with a token in a later task
 src/Woodpile.App/Views/CommandLogPanel.axaml | spacing | Margin="8,0,8,2"> | old number, replace with a token in a later task
 src/Woodpile.App/Views/CommandLogPanel.axaml | spacing | Margin="0,2"> | old number, replace with a token in a later task

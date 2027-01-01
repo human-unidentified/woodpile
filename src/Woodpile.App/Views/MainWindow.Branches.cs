@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         return null;
     }
 
-    private async void OnCreateBranchClick(object? sender, RoutedEventArgs e)
+    internal async void OnCreateBranchClick(object? sender, RoutedEventArgs e)
     {
         await RunDialogCommandAsync(async () =>
         {
@@ -152,7 +152,7 @@ public sealed partial class MainWindow
         ShowPickerFlyout(button, entries, "Search branches...");
     }
 
-    private async void OnMergeClick(object? sender, RoutedEventArgs e)
+    internal async void OnMergeClick(object? sender, RoutedEventArgs e)
     {
         await RunDialogCommandAsync(async () =>
         {
@@ -165,7 +165,7 @@ public sealed partial class MainWindow
             {
                 var anchor = sender is Button { IsEffectivelyVisible: true } button
                     ? button
-                    : sender is ToolbarButton && MoreButton.IsEffectivelyVisible ? MoreButton : StatusBarHost.BranchButton;
+                    : sender is ToolbarButton && ToolbarHost.MoreButton.IsEffectivelyVisible ? ToolbarHost.MoreButton : StatusBarHost.BranchButton;
                 var entries = candidates
                     .Select(candidate => new BranchPickEntry(candidate.Label, () => viewModel.Merge.ConfirmAndMergeAsync(tab, candidate.SourceRef)))
                     .ToList();
