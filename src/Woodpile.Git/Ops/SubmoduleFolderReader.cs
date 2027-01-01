@@ -99,7 +99,9 @@ internal sealed class SubmoduleFolderReader
             ["config", "--type=bool", "--default=false", "--get", "core.ignorecase"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        var names = ignoreCase.StandardOutput.Trim() == "true" ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        // A Windows disk ignores the letter case also when this setting is wrong.
+        var ignoresCase = OperatingSystem.IsWindows() || ignoreCase.StandardOutput.Trim() == "true";
+        var names = ignoresCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var parents = submodules.SelectMany(path => WithParents(path).Skip(1)).ToHashSet(names);
         var files = new HashSet<string>(names);
 
