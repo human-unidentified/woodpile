@@ -6,7 +6,7 @@ public sealed class SourceSizeGuardTests
 {
     // Each limit is the current number of lines. Lower it when the files shrink.
     private const int MainWindowCodeLimit = 7405;
-    private const int MainWindowMarkupLimit = 1897;
+    private const int MainWindowMarkupLimit = 1881;
     private const int RepoTabViewModelLimit = 6901;
 
     [Fact]

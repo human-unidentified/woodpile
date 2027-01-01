@@ -39,62 +39,7 @@
                            VerticalAlignment="Center" />
             </Grid>
         </DataTemplate>
-        <DataTemplate x:DataType="vm:FileFolderRow">
-            <Grid Classes="fileTreeRow"
-                  ColumnDefinitions="16,20,*,Auto"
-                  Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
-                <views:TreeChevron Click="OnFolderChevronClick" />
-                <controls:StrokeIcon Grid.Column="1"
-                                     Data="{StaticResource IconFolder}"
-                                     Size="12"
-                                     Foreground="{DynamicResource WpMutedBrush}"
-                                     HorizontalAlignment="Left"
-                                     VerticalAlignment="Center" />
-                <TextBlock Grid.Column="2"
-                           Text="{Binding Label}"
-                           Classes="caption"
-                           VerticalAlignment="Center"
-                           TextTrimming="PrefixCharacterEllipsis"
-                           ToolTip.Tip="{Binding FolderKey}" />
-                <TextBlock Grid.Column="3"
-                           Text="{Binding FileCount}"
-                           Classes="meta muted count"
-                           VerticalAlignment="Center"
-                           ToolTip.Tip="{Binding CountText}" />
-            </Grid>
-        </DataTemplate>
-        <DataTemplate x:DataType="vm:IFileRow">
-            <Grid Classes="fileRow"
-                  Classes.fileTreeRow="{Binding IsInTree}"
-                  ColumnDefinitions="Auto,20,*"
-                  Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
-                  ToolTip.Tip="{Binding Tooltip}">
-                <Panel Classes="chevronSpace" IsVisible="{Binding IsInTree}" />
-                <Border Grid.Column="1"
-                        Classes="fileStatus"
-                        Classes.added="{Binding IsAdded}"
-                        Classes.modified="{Binding IsModified}"
-                        Classes.deleted="{Binding IsDeleted}"
-                        Classes.renamed="{Binding IsRenamed}"
-                        Classes.untracked="{Binding IsUntracked}"
-                        Classes.conflict="{Binding IsInConflict}"
-                        ToolTip.Tip="{Binding StatusName}">
-                    <controls:StrokeIcon Size="12" StrokeThickness="2" />
-                </Border>
-                <TextBlock Grid.Column="2"
-                           Text="{Binding Text}"
-                           Classes="caption"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           IsVisible="{Binding IsInTree}" />
-                <TextBlock Grid.Column="2"
-                           Text="{Binding Text}"
-                           Classes="caption"
-                           VerticalAlignment="Center"
-                           TextTrimming="PrefixCharacterEllipsis"
-                           IsVisible="{Binding !IsInTree}" />
-            </Grid>
-        </DataTemplate>
+        <views:ReadOnlyFileRowTemplate />
     </UserControl.DataTemplates>
 
     <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space12}">

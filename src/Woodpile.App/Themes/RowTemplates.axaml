@@ -1,0 +1,79 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Woodpile.App.ViewModels"
+                    xmlns:controls="using:Woodpile.App.Controls"
+                    xmlns:views="using:Woodpile.App.Views"
+                    xmlns:conv="using:Woodpile.App.Converters">
+    <DataTemplate x:Key="RefBadgeTemplate" x:DataType="vm:RefBadge">
+        <Border Classes="ref"
+                Classes.head="{Binding IsHead}"
+                Classes.local="{Binding IsLocal}"
+                Classes.remote="{Binding IsRemote}"
+                Classes.tag="{Binding IsTag}"
+                Classes.wt="{Binding IsWorktree}"
+                Classes.overflow="{Binding IsOverflow}"
+                ToolTip.Tip="{Binding Tip}"
+                MaxWidth="220"
+                ClipToBounds="True"
+                Margin="0,0,4,0">
+            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="ReadOnlyFolderRowTemplate" x:DataType="vm:FileFolderRow">
+        <Grid Classes="fileTreeRow"
+              ColumnDefinitions="16,20,*,Auto"
+              Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
+            <views:TreeChevron />
+            <controls:StrokeIcon Grid.Column="1"
+                                 Data="{StaticResource IconFolder}"
+                                 Size="12"
+                                 Foreground="{DynamicResource WpMutedBrush}"
+                                 HorizontalAlignment="Left"
+                                 VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2"
+                       Text="{Binding Label}"
+                       Classes="caption"
+                       VerticalAlignment="Center"
+                       TextTrimming="PrefixCharacterEllipsis"
+                       ToolTip.Tip="{Binding FolderKey}" />
+            <TextBlock Grid.Column="3"
+                       Text="{Binding FileCount}"
+                       Classes="meta muted count"
+                       VerticalAlignment="Center"
+                       ToolTip.Tip="{Binding CountText}" />
+        </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="ReadOnlyFileRowTemplate" x:DataType="vm:IFileRow">
+        <Grid Classes="fileRow"
+              Classes.fileTreeRow="{Binding IsInTree}"
+              ColumnDefinitions="Auto,20,*"
+              Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
+              ToolTip.Tip="{Binding Tooltip}">
+            <Panel Classes="chevronSpace" IsVisible="{Binding IsInTree}" />
+            <Border Grid.Column="1"
+                    Classes="fileStatus"
+                    Classes.added="{Binding IsAdded}"
+                    Classes.modified="{Binding IsModified}"
+                    Classes.deleted="{Binding IsDeleted}"
+                    Classes.renamed="{Binding IsRenamed}"
+                    Classes.untracked="{Binding IsUntracked}"
+                    Classes.conflict="{Binding IsInConflict}"
+                    ToolTip.Tip="{Binding StatusName}">
+                <controls:StrokeIcon Size="12" StrokeThickness="2" />
+            </Border>
+            <TextBlock Grid.Column="2"
+                       Text="{Binding Text}"
+                       Classes="caption"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding IsInTree}" />
+            <TextBlock Grid.Column="2"
+                       Text="{Binding Text}"
+                       Classes="caption"
+                       VerticalAlignment="Center"
+                       TextTrimming="PrefixCharacterEllipsis"
+                       IsVisible="{Binding !IsInTree}" />
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

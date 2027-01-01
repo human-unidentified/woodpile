@@ -21,6 +21,7 @@ public sealed partial class BranchCompareView : UserControl
         CurrentCommitsList.AddHandler(KeyDownEvent, OnCommitKeyDown, RoutingStrategies.Tunnel);
         SelectedCommitsList.AddHandler(KeyDownEvent, OnCommitKeyDown, RoutingStrategies.Tunnel);
         FilesList.AddHandler(KeyDownEvent, OnFilesKeyDown, RoutingStrategies.Tunnel);
+        FilesList.AddHandler(Button.ClickEvent, OnFolderChevronClick);
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -327,9 +328,9 @@ public sealed partial class BranchCompareView : UserControl
         }
     }
 
-    private void OnFolderChevronClick(object? sender, RoutedEventArgs e)
+    private void OnFolderChevronClick(object? _, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: FileFolderRow folder })
+        if (e.Source is TreeChevron { DataContext: FileFolderRow folder })
         {
             e.Handled = true;
             _viewModel?.ToggleFolder(folder);

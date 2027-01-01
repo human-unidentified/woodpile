@@ -18,22 +18,6 @@
 
     <Window.Resources>
         <conv:HalfWidthConverter x:Key="HalfWidthConverter" />
-        <DataTemplate x:Key="RefBadgeTemplate" x:DataType="vm:RefBadge">
-            <Border Classes="ref"
-                    Classes.head="{Binding IsHead}"
-                    Classes.local="{Binding IsLocal}"
-                    Classes.remote="{Binding IsRemote}"
-                    Classes.tag="{Binding IsTag}"
-                    Classes.wt="{Binding IsWorktree}"
-                    Classes.overflow="{Binding IsOverflow}"
-                    ToolTip.Tip="{Binding Tip}"
-                    MaxWidth="220"
-                    ClipToBounds="True"
-                    Margin="0,0,4,0">
-                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
-            </Border>
-        </DataTemplate>
-
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
             <Grid MinHeight="{DynamicResource HistoryRowHeight}" Margin="{DynamicResource WpScrollBarGutter}">
                 <Grid.ColumnDefinitions>

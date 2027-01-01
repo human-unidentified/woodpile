@@ -948,6 +948,28 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task ClickOnAFolderChevron_CollapsesTheFolder()
+    {
+        using var repo = CreateRepo(withFolder: true);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var filesList = List(ViewOf(dialog), "FilesList");
+            var folder = viewModel.FileRows!.Cast<ITreeRow>().OfType<FileFolderRow>().Single(row => row.FolderKey == "dir");
+
+            var container = await WaitForFolderContainerAsync(driver, filesList, folder);
+            WindowDriver.Click(container.GetVisualDescendants().OfType<TreeChevron>().Single());
+            await driver.WaitForAsync(() => !folder.IsExpanded);
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    [Fact]
     public async Task BranchMenus_UseCompareWithHead_AndAllowComparingTheCachedCurrentBranch()
     {
         using var repo = CreateRepo();
