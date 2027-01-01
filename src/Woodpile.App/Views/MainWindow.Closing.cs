@@ -43,6 +43,7 @@ public sealed partial class MainWindow
 
         _settingsDialog?.Close();
         _browserWindows?.CloseAll();
+        _commitWindows?.CloseAll();
         if (DataContext is MainWindowViewModel closingViewModel)
         {
             foreach (var tab in closingViewModel.Tabs)

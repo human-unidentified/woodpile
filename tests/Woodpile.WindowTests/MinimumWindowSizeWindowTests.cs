@@ -113,7 +113,7 @@ public sealed class MinimumWindowSizeWindowTests(HeadlessApp app)
             && top.Y + row.Bounds.Height <= list.Bounds.Height + 0.5);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ApplyLiveSettings")]
-    private static extern void ApplyLiveSettings(MainWindow window, MainWindowViewModel viewModel);
+    internal static extern void ApplyLiveSettings(MainWindow window, MainWindowViewModel viewModel);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ApplyLayout")]
     private static extern void ApplyLayout(MainWindow window, LayoutMode layout);

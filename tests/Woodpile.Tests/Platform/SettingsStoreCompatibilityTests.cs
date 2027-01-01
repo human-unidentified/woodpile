@@ -105,6 +105,37 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Equal(40, reloaded.Window.X);
     }
 
+    [Fact]
+    public void CommitWindow_OldSettingsFile_UsesDefaults()
+    {
+        var settings = CreateStore(CopyGolden("v0.1.3")).Load();
+
+        Assert.Null(settings.CommitWindow.X);
+        Assert.Null(settings.CommitWindow.Width);
+        Assert.False(settings.CommitWindow.Maximized);
+        Assert.Equal(0, settings.Ui.CommitWindowFilesWidth);
+    }
+
+    [Fact]
+    public void SaveAfterLoad_CommitWindowSettings_AreKept()
+    {
+        var path = CopyGolden("v0.1.3");
+        var store = CreateStore(path);
+        var settings = store.Load();
+        settings.CommitWindow.X = 140;
+        settings.CommitWindow.Width = 950.5;
+        settings.CommitWindow.Maximized = true;
+        settings.Ui.CommitWindowFilesWidth = 260;
+
+        store.Save(settings);
+        var reloaded = CreateStore(path).Load();
+
+        Assert.Equal(140, reloaded.CommitWindow.X);
+        Assert.Equal(950.5, reloaded.CommitWindow.Width);
+        Assert.True(reloaded.CommitWindow.Maximized);
+        Assert.Equal(260, reloaded.Ui.CommitWindowFilesWidth);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

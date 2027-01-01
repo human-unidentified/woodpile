@@ -121,6 +121,7 @@ public sealed class SettingsStore
         settings.General.TerminalCommand ??= string.Empty;
         settings.Window ??= new();
         settings.BrowserWindow ??= new();
+        settings.CommitWindow ??= new();
         settings.DialogWindows ??= new();
         var emptyKinds = settings.DialogWindows
             .Where(entry => entry.Value is null)

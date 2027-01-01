@@ -324,6 +324,11 @@ public sealed class WindowDriver(MainWindow window)
             return;
         }
 
+        await CloseMainWindowAsync();
+    }
+
+    public async Task CloseMainWindowAsync()
+    {
         foreach (var ownedDialog in Window.OwnedWindows.OfType<DialogBase>().ToList())
         {
             ownedDialog.Close();

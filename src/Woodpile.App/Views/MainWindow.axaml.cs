@@ -85,6 +85,7 @@ public sealed partial class MainWindow : Window
     private string _settingsPage = "General";
     private SettingsDialog? _settingsDialog;
     private RepoBrowserWindows? _browserWindows;
+    private CommitWindows? _commitWindows;
     private RepoBrowserFileFlow? _browserFlow;
 
     public MainWindow()
@@ -774,6 +775,9 @@ public sealed partial class MainWindow : Window
             BrowserWindows(viewModel).Open(tab, request, version);
         }
     }
+
+    internal CommitWindows CommitWindows(MainWindowViewModel viewModel) =>
+        _commitWindows ??= new CommitWindows(viewModel);
 
     private RepoBrowserWindows BrowserWindows(MainWindowViewModel viewModel) =>
         _browserWindows ??= new RepoBrowserWindows(viewModel, OptimizeRepositoryFromBrowserAsync);

@@ -20,6 +20,8 @@ public sealed class Settings
 
     public WindowSettings BrowserWindow { get; set; } = new();
 
+    public WindowSettings CommitWindow { get; set; } = new();
+
     // The size of each window of one kind. The keys are class names of the dialogs.
     public Dictionary<string, WindowSettings> DialogWindows { get; set; } = new();
 
@@ -339,6 +341,8 @@ public sealed class Settings
         public bool ShowFullOutput { get; set; }
 
         public double BrowserTreeWidth { get; set; }
+
+        public double CommitWindowFilesWidth { get; set; }
 
         public bool BrowserHistoryFirstParent { get; set; }
 
