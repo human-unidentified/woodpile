@@ -202,7 +202,6 @@ public sealed partial class MainWindow
 
         if (layout == LayoutMode.Bottom)
         {
-            _offDetailsOpen = false;
             MainContentGrid.RowDefinitions = new RowDefinitions
             {
                 new RowDefinition
@@ -234,13 +233,11 @@ public sealed partial class MainWindow
             Grid.SetRow(DetailsBorder, 2);
             Grid.SetColumn(DetailsBorder, 0);
             DetailsBorder.IsVisible = true;
-            DetailsBorder.ZIndex = 0;
             DetailsBorder.Classes.Set("lineTop", true);
             ConfigureDetails(horizontalSplit: false);
         }
         else if (layout == LayoutMode.Right)
         {
-            _offDetailsOpen = false;
             MainContentGrid.RowDefinitions = new RowDefinitions
             {
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
@@ -268,7 +265,6 @@ public sealed partial class MainWindow
             Grid.SetRow(DetailsBorder, 0);
             Grid.SetColumn(DetailsBorder, 2);
             DetailsBorder.IsVisible = true;
-            DetailsBorder.ZIndex = 0;
             DetailsBorder.Classes.Set("lineTop", false);
             ConfigureDetails(horizontalSplit: true);
         }
@@ -291,8 +287,7 @@ public sealed partial class MainWindow
             HistoryDetailsSplitter.IsVisible = false;
             Grid.SetRow(DetailsBorder, 0);
             Grid.SetColumn(DetailsBorder, 0);
-            DetailsBorder.ZIndex = 1;
-            DetailsBorder.IsVisible = _offDetailsOpen;
+            DetailsBorder.IsVisible = false;
             DetailsBorder.Classes.Set("lineTop", false);
             ConfigureDetails(horizontalSplit: false);
         }
@@ -306,7 +301,6 @@ public sealed partial class MainWindow
         Grid.SetRowSpan(BlameOverlay, mainRows);
         Grid.SetColumnSpan(BlameOverlay, mainColumns);
 
-        OffDetailsBackButton.IsVisible = layout == LayoutMode.Off && _offDetailsOpen;
         ApplyChangesLayout(sizes);
         UpdateCommitHeaderHeight();
         _layoutApplied = true;
@@ -318,12 +312,6 @@ public sealed partial class MainWindow
         {
             RestoreHistoryPlace(historyPlace);
         }
-    }
-
-    private void OnOffDetailsBackClick(object? sender, RoutedEventArgs e)
-    {
-        _offDetailsOpen = false;
-        ApplyLayout(_currentLayout);
     }
 
     private void ConfigureMainSplitter(bool columns)
@@ -398,7 +386,7 @@ public sealed partial class MainWindow
         {
             var filesWidth = Math.Max(
                 LayoutLimits.FilesMinWidth,
-                (_currentLayout == LayoutMode.Off ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? Settings.LayoutSettings.DefaultFilesWidth);
+                sizes?.FilesWidth ?? Settings.LayoutSettings.DefaultFilesWidth);
             DetailsInnerGrid.RowDefinitions = new RowDefinitions
             {
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },

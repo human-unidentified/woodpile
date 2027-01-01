@@ -198,13 +198,6 @@ public sealed partial class MainWindow
                 e.Handled = true;
                 return;
             }
-
-            if (e.Key == Key.Escape && _currentLayout == LayoutMode.Off && _offDetailsOpen)
-            {
-                _offDetailsOpen = false;
-                ApplyLayout(_currentLayout);
-                e.Handled = true;
-            }
         }, "Keyboard shortcut");
     }
 

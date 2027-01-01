@@ -152,15 +152,6 @@ public sealed partial class MainWindow
             }
         }
 
-        var offFilesWidth = viewModel.OffFilesWidth;
-        if (_currentLayout == LayoutMode.Off
-            && DetailsBorder.IsVisible
-            && DetailsInnerGrid.ColumnDefinitions.Count >= 3
-            && FilesBorder.Bounds.Width > 80)
-        {
-            offFilesWidth = FilesBorder.Bounds.Width;
-        }
-
         var changesListWidth = viewModel.ChangesListWidth;
         if (ChangesOverlay.ListWidth > 150)
         {
@@ -207,6 +198,6 @@ public sealed partial class MainWindow
             : (PixelPoint?)null;
         var position = WindowPlacement.PositionToSave(canReportPosition, _normalPosition, savedPosition);
         viewModel.SaveWindowPlacement(position?.X, position?.Y, normalWidth, normalHeight, maximized);
-        viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight, offFilesWidth, changesListWidth);
+        viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight, viewModel.OffFilesWidth, changesListWidth);
     }
 }

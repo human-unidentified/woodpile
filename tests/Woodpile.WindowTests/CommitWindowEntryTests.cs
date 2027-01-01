@@ -159,6 +159,29 @@ public sealed class CommitWindowEntryTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task OffLayout_NeverShowsTheDetailsPane()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            await SwitchLayoutAsync(driver, PhysicalKey.Digit3, LayoutMode.Off);
+            var details = driver.Find<Border>("DetailsBorder");
+            Assert.False(details.IsVisible);
+
+            WindowDriver.Click(await RowAsync(driver, 1), times: 2);
+            await WaitForWindowAsync(driver, Row(tab, 1));
+            Assert.False(details.IsVisible);
+
+            driver.Window.Activate();
+            WindowDriver.Click(await RowAsync(driver, 0));
+            driver.Press(PhysicalKey.Enter);
+            await WaitForWindowAsync(driver, Row(tab, 0));
+            Assert.False(details.IsVisible);
+        });
+    }
+
     private static async Task SwitchLayoutAsync(WindowDriver driver, PhysicalKey key, LayoutMode layout)
     {
         driver.Press(key, WindowDriver.PlatformModifier);

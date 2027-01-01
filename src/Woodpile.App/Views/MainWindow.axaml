@@ -1517,27 +1517,8 @@
                                 Classes="lineTop"
                                 ClipToBounds="True"
                                 Background="{DynamicResource WpCardBrush}">
-                            <Grid RowDefinitions="Auto,*">
-                                <Button x:Name="OffDetailsBackButton"
-                                        Grid.Row="0"
-                                        Click="OnOffDetailsBackClick"
-                                        IsVisible="False"
-                                        HorizontalAlignment="Left"
-                                        Classes="flat status"
-                                        Margin="8,8,8,0">
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
-                                        <controls:StrokeIcon Data="{StaticResource IconBack}"
-                                                             Size="14"
-                                                             StrokeThickness="1.6"
-                                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                                             VerticalAlignment="Center" />
-                                        <TextBlock Text="Back to history"
-                                                   Classes="caption accent"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                            <StackPanel Grid.Row="1"
-                                        HorizontalAlignment="Center"
+                            <Grid>
+                            <StackPanel HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         Spacing="{StaticResource Space4}"
                                         IsVisible="{Binding ActiveTab.CommitDetails.ShowDetailsPlaceholder}">
@@ -1549,7 +1530,6 @@
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                             <Grid x:Name="DetailsInnerGrid"
-                                  Grid.Row="1"
                                   ColumnDefinitions="320,Auto,*"
                                   IsVisible="{Binding !ActiveTab.CommitDetails.ShowDetailsPlaceholder}">
                                 <Border x:Name="FilesBorder"

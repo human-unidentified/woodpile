@@ -44,7 +44,6 @@ public sealed partial class MainWindow : Window
     private const double MinClickTargetHeight = 24;
 
     private LayoutMode _currentLayout = LayoutMode.Bottom;
-    private bool _offDetailsOpen;
     private bool _sidebarOverlayOpen;
     private bool _layoutApplied;
     private bool _settingsApplied;
