@@ -87,12 +87,15 @@ public sealed partial class MainWindow : Window
     private CommitWindows? _commitWindows;
     private RepoBrowserFileFlow? _browserFlow;
 
+    internal IPlatformShell Shell => _platformShell;
+
     public MainWindow()
     {
         InitializeComponent();
         _commitFiles = new(CommitFilesList, () => _historySelectionTab?.CommitDetails);
         RepositoryTabsHost.Owner = this;
         ToolbarHost.Owner = this;
+        OperationBannerHost.Owner = this;
         CommandLogHost.Owner = this;
         StatusBarHost.Owner = this;
         EmptyStateHost.Owner = this;
@@ -415,10 +418,10 @@ public sealed partial class MainWindow : Window
         ProgressLogBox.MaxHeight = Math.Max(ProgressLogMinHeight, limit);
         // Two rows at the minimum size, so the commit details stay visible below the banner.
         var conflictRows = 2 * UiTokens.Size("HistoryRowHeight");
-        ConflictFilesList.MaxHeight = Math.Clamp(
+        OperationBannerHost.LimitConflictListHeight(Math.Clamp(
             windowHeight - _baseMinHeight + conflictRows,
             conflictRows,
-            Math.Max(ConflictListMaxHeight, conflictRows));
+            Math.Max(ConflictListMaxHeight, conflictRows)));
     }
 
     private async void OnWindowOpened(object? sender, EventArgs e)

@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task OpenMergeToolAsync(RepoTabViewModel tab, ConflictFileItem item)
+    internal async Task OpenMergeToolAsync(RepoTabViewModel tab, ConflictFileItem item)
     {
         if (DataContext is not MainWindowViewModel viewModel)
         {
@@ -103,17 +103,5 @@ public sealed partial class MainWindow
             _ => $"The merge tool made no change to {item.Path}.",
         };
         await tab.RefreshStatusAsync();
-    }
-
-    private async void OnConflictMergeToolClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (sender is Avalonia.Controls.Button { DataContext: ConflictFileItem item }
-                && DataContext is MainWindowViewModel { ActiveTab: { } tab })
-            {
-                await OpenMergeToolAsync(tab, item);
-            }
-        }, "Merge tool");
     }
 }
