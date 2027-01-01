@@ -47,7 +47,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly AskPass? _askPass;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
-    private bool _browserHistoryFirstParent;
     // True from the start: the window can close, and save, before the first tab opens.
     private bool _isRestoringTabs = true;
     private readonly SettingsSaveGate _saveGate = new();
@@ -115,12 +114,6 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _sidebarScrollOffset;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsThemeSystem))]
-    [NotifyPropertyChangedFor(nameof(IsThemeLight))]
-    [NotifyPropertyChangedFor(nameof(IsThemeDark))]
-    private string _theme = Settings.UiSettings.DefaultTheme;
-
     public bool IsLayoutBottom => Layout == LayoutMode.Bottom;
 
     public bool IsLayoutRight => Layout == LayoutMode.Right;
@@ -171,7 +164,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _syntax,
             Diff,
             optimizeAsync,
-            _browserHistoryFirstParent,
+            BrowserHistoryFirstParent,
             SaveBrowserHistoryFirstParent,
             FileActions,
             EditorCommand);
@@ -185,7 +178,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _syntax,
             Diff,
             optimizeAsync,
-            _browserHistoryFirstParent,
+            BrowserHistoryFirstParent,
             SaveBrowserHistoryFirstParent,
             CreateFileActions(browserDialogs, reportStatus),
             EditorCommand,
@@ -440,7 +433,19 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public bool ShowFullOutput { get; set; }
+    public bool ShowFullOutput
+    {
+        get => SettingsModel.Ui.ShowFullOutput;
+        set
+        {
+            var ui = SettingsModel.Ui;
+            if (SetProperty(ui.ShowFullOutput, value, ui, static (settings, show) => settings.ShowFullOutput = show)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
     public bool ShowCommitGuide
     {
@@ -512,36 +517,151 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int AutoFetchMinutes { get; set; } = Settings.GeneralSettings.DefaultAutoFetchMinutes;
 
-    public string Accent { get; private set; } = Settings.UiSettings.DefaultAccent;
+    public string Theme
+    {
+        get => NormalizeTheme(SettingsModel.Ui.Theme);
+        set
+        {
+            var normalized = NormalizeTheme(value);
+            var ui = SettingsModel.Ui;
+            if (SetProperty(NormalizeTheme(ui.Theme), normalized, ui, static (settings, theme) => settings.Theme = theme))
+            {
+                OnPropertyChanged(nameof(IsThemeSystem));
+                OnPropertyChanged(nameof(IsThemeLight));
+                OnPropertyChanged(nameof(IsThemeDark));
+                if (!_suppressSave)
+                {
+                    SaveSettings();
+                }
+            }
+        }
+    }
 
-    public FontSelection UiFontSelection { get; private set; } = new(
-        string.Empty,
-        Settings.UiSettings.DefaultUiFontSize,
-        FontSelection.ParseWeight(Settings.UiSettings.DefaultFontWeight));
+    public string Accent
+    {
+        get => NormalizeAccent(SettingsModel.Ui.Accent);
+        private set
+        {
+            var normalized = NormalizeAccent(value);
+            var ui = SettingsModel.Ui;
+            if (SetProperty(NormalizeAccent(ui.Accent), normalized, ui, static (settings, accent) => settings.Accent = accent)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    public DiffDisplayViewModel Diff { get; } = new();
+    public FontSelection UiFontSelection
+    {
+        get
+        {
+            var ui = SettingsModel.Ui;
+            return new FontSelection(
+                ui.UiFontFamily.Trim(),
+                ui.UiFontSize is >= 8 and <= 32 ? ui.UiFontSize : Settings.UiSettings.DefaultUiFontSize,
+                FontSelection.ParseWeight(ui.UiFontWeight)).Normalize();
+        }
+        private set
+        {
+            var normalized = value.Normalize();
+            var ui = SettingsModel.Ui;
+            if (SetProperty(UiFontSelection, normalized, ui, static (settings, font) =>
+                {
+                    settings.UiFontFamily = font.Family;
+                    settings.UiFontSize = font.Size;
+                    settings.UiFontWeight = font.Weight.ToString();
+                })
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BranchesAsTreeToggleTip))]
-    private bool _branchesAsTree = Settings.UiSettings.DefaultBranchesAsTree;
+    public DiffDisplayViewModel Diff { get; }
+
+    public bool BranchesAsTree
+    {
+        get => SettingsModel.Ui.BranchesAsTree;
+        set
+        {
+            var ui = SettingsModel.Ui;
+            if (SetProperty(ui.BranchesAsTree, value, ui, static (settings, tree) => settings.BranchesAsTree = tree))
+            {
+                foreach (var tab in Tabs)
+                {
+                    tab.BranchesAsTree = value;
+                }
+
+                OnPropertyChanged(nameof(BranchesAsTreeToggleTip));
+                if (!_suppressSave)
+                {
+                    SaveSettings();
+                }
+            }
+        }
+    }
 
     public string BranchesAsTreeToggleTip => BranchTreeToggle.Tooltip(BranchesAsTree);
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FilesAsTreeToggleTip))]
-    private bool _filesAsTree = Settings.UiSettings.DefaultFilesAsTree;
+    public bool FilesAsTree
+    {
+        get => SettingsModel.Ui.FilesAsTree;
+        set
+        {
+            var ui = SettingsModel.Ui;
+            if (SetProperty(ui.FilesAsTree, value, ui, static (settings, tree) => settings.FilesAsTree = tree))
+            {
+                foreach (var tab in Tabs)
+                {
+                    tab.FilesAsTree = value;
+                }
+
+                OnPropertyChanged(nameof(FilesAsTreeToggleTip));
+                if (!_suppressSave)
+                {
+                    SaveSettings();
+                }
+            }
+        }
+    }
 
     public string FilesAsTreeToggleTip => FileTreeToggle.Tooltip(FilesAsTree);
 
-    public bool HighlightRows { get; private set; }
-
-    public SyntaxPreferences Syntax { get; private set; } = SyntaxPreferences.Default;
-
-    private void UseSyntax(SyntaxPreferences preferences)
+    public bool HighlightRows
     {
-        Syntax = preferences.Normalize();
-        _syntax.Use(Syntax);
+        get => SettingsModel.Ui.HighlightRows;
+        private set
+        {
+            var ui = SettingsModel.Ui;
+            if (SetProperty(ui.HighlightRows, value, ui, static (settings, highlight) => settings.HighlightRows = highlight)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
     }
+
+    public SyntaxPreferences Syntax
+    {
+        get => SyntaxPreferences.From(SettingsModel.Ui);
+        private set
+        {
+            var normalized = value.Normalize();
+            var ui = SettingsModel.Ui;
+            if (SetProperty(SyntaxPreferences.From(ui), normalized, ui, static (settings, syntax) => syntax.WriteTo(settings)))
+            {
+                _syntax.Use(normalized);
+                if (!_suppressSave)
+                {
+                    SaveSettings();
+                }
+            }
+        }
+    }
+
+    private void UseSyntax(SyntaxPreferences preferences) => Syntax = preferences;
 
     [ObservableProperty]
     private bool _isInBackground;
@@ -563,32 +683,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private RefreshMode RefreshModeOf(RepoTabViewModel tab) =>
         RefreshModeRule.For(ReferenceEquals(tab, ActiveTab), IsInBackground, IsMinimized);
-
-    partial void OnBranchesAsTreeChanged(bool value)
-    {
-        foreach (var tab in Tabs)
-        {
-            tab.BranchesAsTree = value;
-        }
-
-        if (!_suppressSave)
-        {
-            SaveSettings();
-        }
-    }
-
-    partial void OnFilesAsTreeChanged(bool value)
-    {
-        foreach (var tab in Tabs)
-        {
-            tab.FilesAsTree = value;
-        }
-
-        if (!_suppressSave)
-        {
-            SaveSettings();
-        }
-    }
 
     public string WorktreePathTemplate { get; private set; } = Settings.WorktreeSettings.DefaultPathTemplate;
 
@@ -640,6 +734,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _fileLog.CommandLogged += OnGitCommandLogged;
         }
 
+        Diff = new DiffDisplayViewModel(() => SettingsModel.Ui);
         Diff.PropertyChanged += OnDiffPropertyChanged;
         Operations = new OperationRunner(this, dialogs, LogCritical);
         Closing = new CloseFlow(this, Operations, dialogs, ui);
@@ -906,6 +1001,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _loadedSettings = settings;
         _isLoaded = true;
+        _syntax.Use(Syntax);
         _suppressSave = true;
         try
         {
@@ -923,26 +1019,6 @@ public partial class MainWindowViewModel : ViewModelBase
             SidebarStashExpanded = settings.Sidebar.Sections.Stash;
             SidebarSubmodulesExpanded = settings.Sidebar.Sections.Submodules;
             SidebarScrollOffset = settings.Sidebar.ScrollOffset is > 0 and < 100000 ? settings.Sidebar.ScrollOffset : 0;
-            Theme = NormalizeTheme(settings.Ui.Theme);
-            Accent = NormalizeAccent(settings.Ui.Accent);
-            UiFontSelection = new FontSelection(
-                settings.Ui.UiFontFamily.Trim(),
-                settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : Settings.UiSettings.DefaultUiFontSize,
-                FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
-            Diff.Font = new FontSelection(
-                DiffFontSettings.ReadFamily(settings.Ui.DiffFontFamily, Settings.UiSettings.DefaultDiffFontFamily),
-                DiffFontSettings.ReadSize(settings.Ui.DiffFontSize, Settings.UiSettings.DefaultDiffFontSize),
-                FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
-            Diff.Mode = ParseDiffMode(settings.Ui.DiffViewMode);
-            Diff.ImageMode = ParseImageMode(settings.Ui.ImageDiffMode);
-            Diff.IgnoreLineEndingChanges = settings.Ui.DiffIgnoreLineEndings;
-            Diff.IgnoreWhitespaceChanges = settings.Ui.DiffIgnoreWhitespace;
-            Diff.CompactLineHeight = settings.Ui.DiffCompactLineHeight;
-            _browserHistoryFirstParent = settings.Ui.BrowserHistoryFirstParent;
-            BranchesAsTree = settings.Ui.BranchesAsTree;
-            FilesAsTree = settings.Ui.FilesAsTree;
-            HighlightRows = settings.Ui.HighlightRows;
-            UseSyntax(SyntaxPreferences.From(settings.Ui));
             SidebarWidth = settings.Sidebar.Width > 0
                 ? Math.Max(LayoutLimits.SidebarMinWidth, settings.Sidebar.Width)
                 : Settings.SidebarSettings.DefaultWidth;
@@ -981,8 +1057,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 browserWindow.Width is > 200 and < 100000 ? browserWindow.Width : null,
                 browserWindow.Height is > 150 and < 100000 ? browserWindow.Height : null,
                 browserWindow.Maximized,
-                settings.Ui.BrowserTreeWidth is > 0 and < 100000 ? settings.Ui.BrowserTreeWidth : 0);
-            ShowFullOutput = settings.Ui.ShowFullOutput;
+                BrowserTreeWidth);
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
                 : Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
@@ -1150,20 +1225,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public void SetTheme(string theme)
-    {
-        var normalized = NormalizeTheme(theme);
-        if (string.Equals(Theme, normalized, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        Theme = normalized;
-        if (!_suppressSave)
-        {
-            SaveSettings();
-        }
-    }
+    public void SetTheme(string theme) => Theme = theme;
 
     public SettingsPreviewSession<SettingsDialogResult> BeginSettingsPreview(
         string? repoPath,
@@ -1474,6 +1536,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public void SaveBrowserWindow(BrowserWindowState state)
     {
         BrowserWindow = state;
+        BrowserTreeWidth = state.TreeWidth;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -1501,12 +1564,29 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public void SaveBrowserHistoryFirstParent(bool value)
+    public void SaveBrowserHistoryFirstParent(bool value) => BrowserHistoryFirstParent = value;
+
+    private bool BrowserHistoryFirstParent
     {
-        _browserHistoryFirstParent = value;
-        if (!_suppressSave)
+        get => SettingsModel.Ui.BrowserHistoryFirstParent;
+        set
         {
-            SaveSettings();
+            var ui = SettingsModel.Ui;
+            if (SetProperty(ui.BrowserHistoryFirstParent, value, ui, static (settings, firstParent) => settings.BrowserHistoryFirstParent = firstParent)
+                && !_suppressSave)
+            {
+                SaveSettings();
+            }
+        }
+    }
+
+    private double BrowserTreeWidth
+    {
+        get => SettingsModel.Ui.BrowserTreeWidth is > 0 and < 100000 ? SettingsModel.Ui.BrowserTreeWidth : 0;
+        set
+        {
+            var ui = SettingsModel.Ui;
+            SetProperty(ui.BrowserTreeWidth is > 0 and < 100000 ? ui.BrowserTreeWidth : 0, value, ui, static (settings, width) => settings.BrowserTreeWidth = width);
         }
     }
 
@@ -2186,27 +2266,6 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Sidebar.Sections.Tags = SidebarTagsExpanded;
             settings.Sidebar.Sections.Stash = SidebarStashExpanded;
             settings.Sidebar.Sections.Submodules = SidebarSubmodulesExpanded;
-            settings.Ui ??= new();
-            settings.Ui.Theme = Theme;
-            settings.Ui.Accent = Accent;
-            settings.Ui.UiFontFamily = UiFontSelection.Family;
-            settings.Ui.UiFontSize = UiFontSelection.Size;
-            settings.Ui.UiFontWeight = UiFontSelection.Weight.ToString();
-            settings.Ui.DiffFontFamily = Diff.Font.Family;
-            settings.Ui.DiffFontSize = Diff.Font.Size;
-            settings.Ui.DiffFontWeight = Diff.Font.Weight.ToString();
-            settings.Ui.DiffViewMode = Diff.IsSideBySide ? "SideBySide" : "Inline";
-            settings.Ui.ImageDiffMode = Diff.ImageMode.ToString();
-            settings.Ui.DiffIgnoreLineEndings = Diff.IgnoreLineEndingChanges;
-            settings.Ui.DiffIgnoreWhitespace = Diff.IgnoreWhitespaceChanges;
-            settings.Ui.DiffCompactLineHeight = Diff.CompactLineHeight;
-            settings.Ui.ShowFullOutput = ShowFullOutput;
-            settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
-            settings.Ui.BrowserHistoryFirstParent = _browserHistoryFirstParent;
-            settings.Ui.BranchesAsTree = BranchesAsTree;
-            settings.Ui.FilesAsTree = FilesAsTree;
-            settings.Ui.HighlightRows = HighlightRows;
-            Syntax.WriteTo(settings.Ui);
             settings.Worktree ??= new();
             settings.Worktree.ActiveThresholdMinutes = WorktreeActiveThresholdMinutes;
             settings.Worktree.PathTemplate = WorktreePathTemplate;
@@ -2246,16 +2305,6 @@ public partial class MainWindowViewModel : ViewModelBase
         "Dark" => "Dark",
         _ => Settings.UiSettings.DefaultTheme,
     };
-
-    private static DiffViewMode ParseDiffMode(string? mode) =>
-        string.Equals(mode, "SideBySide", StringComparison.OrdinalIgnoreCase)
-            ? DiffViewMode.SideBySide
-            : DiffViewMode.Inline;
-
-    private static ImageDiffMode ParseImageMode(string? mode) =>
-        string.Equals(mode, nameof(ImageDiffMode.Swipe), StringComparison.OrdinalIgnoreCase) ? ImageDiffMode.Swipe
-        : string.Equals(mode, nameof(ImageDiffMode.OnionSkin), StringComparison.OrdinalIgnoreCase) ? ImageDiffMode.OnionSkin
-        : ImageDiffMode.TwoUp;
 
     private string NormalizeAccent(string? accent)
     {
