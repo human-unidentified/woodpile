@@ -73,9 +73,20 @@ internal sealed class Program
         => BuildAvaloniaApp(() => new App());
 
     private static AppBuilder BuildAvaloniaApp(Func<App> createApp)
-        => AppBuilder.Configure(createApp)
+    {
+        var builder = AppBuilder.Configure(createApp)
             .UsePlatformDetect()
             .LogToTrace();
+        // WSLg gives X11 a 1x display and Windows upscales it, which blurs the window.
+        // Native Wayland receives the real output scale.
+        if (OperatingSystem.IsLinux()
+            && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WSL_DISTRO_NAME"))
+            && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
+        {
+            builder.UseWaylandWithFallback();
+        }
+        return builder;
+    }
 
     private static int ShowAlreadyRunningMessage(string[] args)
     {

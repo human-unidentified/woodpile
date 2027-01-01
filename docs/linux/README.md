@@ -55,10 +55,14 @@ The machine needs:
 
 - `git` 2.32 or later;
 - a desktop session (X11 or Wayland);
-- the libraries that Avalonia needs. On Debian and Ubuntu: `sudo apt install libx11-6 libice6 libsm6 libfontconfig1` (see the [Avalonia docs](https://docs.avaloniaui.net/docs/deployment/debian-ubuntu));
+- the libraries that Avalonia needs. On Debian and Ubuntu:
+  - X11: `sudo apt install libx11-6 libice6 libsm6 libfontconfig1` (see the [Avalonia docs](https://docs.avaloniaui.net/docs/deployment/debian-ubuntu));
+  - Wayland: `sudo apt install libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 libegl1 libgbm1 libdrm2`;
 - the .NET [runtime dependencies](https://learn.microsoft.com/dotnet/core/install/linux-ubuntu-decision#dependencies), for example `libicu`.
 
 Then run `./Woodpile` from the output folder.
+
+In WSLg, Woodpile uses native Wayland when the compositor supports it, so its windows stay sharp when Windows display scaling is above 100%. If Wayland is unavailable or too old, it falls back to X11. At the time of writing, WSLg advertises `xdg_wm_base` version 1, but Avalonia needs version 3, so WSLg uses the X11 fallback.
 
 On Windows 11, WSL can show Linux windows (WSLg). You can run `./Woodpile` inside WSL to see the Linux build without a Linux machine.
 

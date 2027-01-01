@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- On Linux, Woodpile uses native Wayland when the compositor supports it and falls back to X11 otherwise.
 - Windows that you can resize, such as Compare branches and Settings, open with the size that you gave them last time.
 - The arrow next to Pull is wider and easier to click.
 
