@@ -670,7 +670,7 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
         var flyout = new MenuFlyout();
         var menu = new MenuBuilder(flyout, RunUiAsync);
-        menu.Item("Rename tab...", () => RenameTabAsync(viewModel, tab));
+        menu.Item("Rename repository…", () => RenameTabAsync(viewModel, tab));
         menu.Item("Copy path", () => CopyTextAsync(tab.RepoPath));
         menu.Item(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () => _platformShell.OpenFolder(tab.RepoPath)));
         menu.Item("Close", () => RequestCloseTabAsync(viewModel, tab));
@@ -688,9 +688,13 @@ public sealed partial class MainWindow : Window
     {
         var current = viewModel.GetRepositorySettings(tab.RepoPath).DisplayName;
         var name = await new TextPromptDialog(
-            "Rename tab",
-            $"Tab name for '{tab.RepoPath}':",
-            current, "Rename").ShowDialog<string?>(this);
+            "Rename repository",
+            $"Name for '{tab.RepoPath}':",
+            current,
+            "Rename",
+            allowEmpty: true,
+            placeholder: "Uses folder name when empty",
+            hint: "Changes only the name in Woodpile. The folder does not change. Worktrees share the name.").ShowDialog<string?>(this);
         if (name is null)
         {
             return;

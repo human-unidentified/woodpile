@@ -432,11 +432,11 @@ public sealed class SettingsDialog : DialogBase
         {
             var context = RepositoryContext(activeRepoPath!);
             var tabNameRow = new FormRow(
-                "Tab name",
-                "Name shown on the tab. Empty = folder name.",
+                "Repository name",
+                "Name shown in Woodpile. Empty = folder name.",
                 _tabNameBox,
                 EditorWidth.Medium,
-                "Name shown on the repository tab. Leave empty to use the folder name.");
+                "Name of the repository in Woodpile. Leave empty to use the folder name.");
             var baseBranchRow = new FormRow(
                 "Base branch",
                 "Target for \"merge into base\" and worktree diff.",

@@ -5,10 +5,17 @@ namespace Woodpile.App.Views;
 
 public sealed class TextPromptDialog : DialogBase
 {
-    public TextPromptDialog(string title, string label, string initialValue = "", string confirmText = "Save")
+    public TextPromptDialog(
+        string title,
+        string label,
+        string initialValue = "",
+        string confirmText = "Save",
+        bool allowEmpty = false,
+        string? placeholder = null,
+        string? hint = null)
         : base(title, DialogSize.Small)
     {
-        var box = new TextBox { Text = initialValue };
+        var box = new TextBox { Text = initialValue, PlaceholderText = placeholder };
         var field = WithHint(new StackPanel
         {
             Spacing = UiTokens.Space(8),
@@ -17,7 +24,7 @@ public sealed class TextPromptDialog : DialogBase
                 new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 box,
             },
-        }, "Enter the new value to use when you confirm.");
+        }, hint ?? "Enter the new value to use when you confirm.");
         SetBody(field);
         SetInitialFocus(box, selectAll: true);
         AddCancelButton("Cancel", () => Close(null));
@@ -25,7 +32,7 @@ public sealed class TextPromptDialog : DialogBase
 
         void UpdateValidation()
         {
-            var valid = !string.IsNullOrWhiteSpace(box.Text);
+            var valid = allowEmpty || !string.IsNullOrWhiteSpace(box.Text);
             if (valid)
             {
                 box.Classes.Remove("error");

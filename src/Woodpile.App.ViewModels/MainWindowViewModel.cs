@@ -1183,7 +1183,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathText.Same(existing.Path, path)))
                 {
-                    RecentRepositories.Add(new RecentRepoItem(path, GetFolderName(path)));
+                    RecentRepositories.Add(new RecentRepoItem(path, GetRecentName(path)));
                 }
             }
 
@@ -1425,11 +1425,13 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var repository = GetOrCreateRepositorySettings(repoPath);
         repository.DisplayName = string.IsNullOrWhiteSpace(displayName) ? string.Empty : displayName.Trim();
-        foreach (var tab in Tabs)
+        if (repository.IsEmpty)
         {
-            tab.SetDisplayName(GetRepositorySettings(tab.RepoPath).DisplayName);
+            var key = GetRepositorySettingsKey(repoPath);
+            _repositorySettings.Remove(FindRepositorySettingsKey(key) ?? key);
         }
 
+        ApplyRepositoryDisplayNames();
         SaveSettings();
     }
 
@@ -1438,6 +1440,16 @@ public partial class MainWindowViewModel : ViewModelBase
         foreach (var tab in Tabs)
         {
             tab.SetDisplayName(GetRepositorySettings(tab.RepoPath).DisplayName);
+        }
+
+        for (var i = 0; i < RecentRepositories.Count; i++)
+        {
+            var item = RecentRepositories[i];
+            var name = GetRecentName(item.Path);
+            if (name != item.Name)
+            {
+                RecentRepositories[i] = item with { Name = name };
+            }
         }
     }
 
@@ -2258,13 +2270,21 @@ public partial class MainWindowViewModel : ViewModelBase
             RecentRepositories.Remove(existing);
         }
 
-        RecentRepositories.Insert(0, new RecentRepoItem(path, GetFolderName(path)));
+        RecentRepositories.Insert(0, new RecentRepoItem(path, GetRecentName(path)));
         while (RecentRepositories.Count > 10)
         {
             RecentRepositories.RemoveAt(RecentRepositories.Count - 1);
         }
 
         UpdateRecentState();
+    }
+
+    private string GetRecentName(string path)
+    {
+        // Not GetRepositorySettings: an open worktree would get the name of its main repository, and two rows would look the same.
+        var key = FindRepositorySettingsKey(TryGetFullPath(path));
+        var name = key is null ? null : _repositorySettings[key].DisplayName?.Trim();
+        return string.IsNullOrEmpty(name) ? GetFolderName(path) : name;
     }
 
     private static string GetFolderName(string path)
