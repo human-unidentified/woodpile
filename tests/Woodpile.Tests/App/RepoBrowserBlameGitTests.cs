@@ -12,7 +12,7 @@ namespace Woodpile.Tests.App;
 public sealed class RepoBrowserBlameGitTests
 {
     [Fact]
-    public async Task BlameShowCommit_ReadsHistoricalPathAfterRename_AndLocatesEntry()
+    public Task BlameShowCommit_ReadsHistoricalPathAfterRename_AndLocatesEntry() => UiThread.Run(async () =>
     {
         using var repo = new TempRepo();
         repo.Run("config", "core.autocrlf", "false");
@@ -60,10 +60,10 @@ public sealed class RepoBrowserBlameGitTests
         Assert.Equal("refs/heads/main", vm.Reference);
         Assert.Equal("new.txt", historyModel.CurrentQuery?.Path);
         Assert.False(historyModel.CurrentQuery?.FirstParent ?? true);
-    }
+    });
 
     [Fact]
-    public async Task BlameShowCommit_HiddenMergeCommit_SetsPinnedDiffAndReturnRestoresSelectionAndAnchor()
+    public Task BlameShowCommit_HiddenMergeCommit_SetsPinnedDiffAndReturnRestoresSelectionAndAnchor() => UiThread.Run(async () =>
     {
         using var repo = new TempRepo();
         var fixture = await CreateMergeRepoAsync(repo);
@@ -152,10 +152,10 @@ public sealed class RepoBrowserBlameGitTests
         await pinned.ReturnToHistoryAsync();
         Assert.False(pinned.IsBlamePinned);
         Assert.All(pinned.Entries, entry => Assert.Equal("b.txt", entry.Path));
-    }
+    });
 
     [Fact]
-    public async Task BlameShowCommit_RefChange_ClearsPinWithoutRestore()
+    public Task BlameShowCommit_RefChange_ClearsPinWithoutRestore() => UiThread.Run(async () =>
     {
         using var repo = new TempRepo();
         var fixture = await CreateMergeRepoAsync(repo);
@@ -198,7 +198,7 @@ public sealed class RepoBrowserBlameGitTests
         await changed.ReturnToHistoryAsync();
         Assert.Equal([fixture.SideSha], changed.SelectedEntries.Select(entry => entry.Sha));
         Assert.Null(changed.SelectionNotice);
-    }
+    });
 
     private static string Head(TempRepo repo) => repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
@@ -264,7 +264,7 @@ public sealed class RepoBrowserBlameGitTests
     {
         private SyntaxService? _syntax;
 
-        public InlineUiDispatcher Ui { get; } = new();
+        public InlineUiDispatcher Ui { get; } = new() { UiContext = SynchronizationContext.Current };
 
         public SyntaxService Syntax => _syntax ??= new SyntaxService(Ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
 
