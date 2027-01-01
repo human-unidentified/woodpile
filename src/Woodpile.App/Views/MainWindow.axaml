@@ -1396,106 +1396,11 @@
 
             </Grid>
 
-            <Grid x:Name="ProgressOverlay"
-                  Grid.Row="0"
-                  Grid.RowSpan="2"
-                  ZIndex="20"
-                  IsVisible="{Binding IsProgressVisible}"
-                  SizeChanged="OnProgressOverlaySizeChanged">
-                <Border Background="{DynamicResource WpScrimBrush}" />
-                <Border x:Name="ProgressCard"
-                        KeyboardNavigation.TabNavigation="Cycle"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Top"
-                        Background="{DynamicResource WpCardBrush}"
-                        BorderBrush="{DynamicResource WpBorderBrush}"
-                        BorderThickness="1,0,1,1"
-                        CornerRadius="0,0,8,8">
-                    <Grid Margin="16,12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space8}">
-                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0"
-                                       Classes="caption"
-                                       VerticalAlignment="Center"
-                                       ToolTip.Tip="{Binding ActiveTab.Progress.Detail}"
-                                       TextTrimming="CharacterEllipsis">
-                                <Run Text="{Binding ActiveTab.Progress.Title}"
-                                     Classes="title" />
-                                <InlineUIContainer>
-                                    <Border Width="8" Height="0" />
-                                </InlineUIContainer>
-                                <Run Text="{Binding ActiveTab.Progress.Detail}"
-                                     Classes="mono muted" />
-                            </TextBlock>
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding ActiveTab.Progress.Elapsed}"
-                                       Classes="caption muted"
-                                       VerticalAlignment="Center" />
-                        </Grid>
-                        <ProgressBar Grid.Row="1"
-                                     Classes="sheet"
-                                     Classes.ok="{Binding ActiveTab.Progress.Succeeded}"
-                                     Classes.fail="{Binding ActiveTab.Progress.HasError}"
-                                     Height="4"
-                                     MinHeight="4"
-                                     Minimum="0"
-                                     Maximum="100"
-                                     Value="100"
-                                     IsIndeterminate="{Binding ActiveTab.Progress.IsRunning}" />
-                        <TextBlock Grid.Row="2"
-                                   Text="{Binding ActiveTab.Progress.StepLabel}"
-                                   IsVisible="{Binding ActiveTab.Progress.HasStep}"
-                                   Classes="caption muted"
-                                   TextTrimming="CharacterEllipsis" />
-                        <TextBox x:Name="ProgressLogBox"
-                                 Classes="mono"
-                                 Grid.Row="3"
-                                 Text="{Binding ActiveTab.Progress.Log, Mode=OneWay}"
-                                 IsVisible="{Binding ActiveTab.Progress.ShowLog}"
-                                 IsReadOnly="True"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 MinHeight="110"
-                                 Padding="8,6"
-                                 VerticalContentAlignment="Top"
-                                 HorizontalContentAlignment="Left"
-                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 Background="{DynamicResource WpPaneBrush}"
-                                 BorderBrush="{DynamicResource WpBorderBrush}"
-                                 BorderThickness="1"
-                                 CornerRadius="4" />
-                        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto">
-                            <CheckBox Grid.Column="0"
-                                      Classes="compact"
-                                      Content="Show output"
-                                      IsChecked="{Binding ActiveTab.Progress.ShowOutput, Mode=TwoWay}"
-                                      IsCheckedChanged="OnProgressShowOutputChanged"
-                                      VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="2"
-                                        Orientation="Horizontal"
-                                        Spacing="{StaticResource Space8}">
-                                <Button x:Name="ProgressCancelButton"
-                                        Content="Cancel"
-                                        Classes="outline"
-                                        IsVisible="{Binding ActiveTab.Progress.IsRunning}"
-                                        IsEnabled="{Binding !ActiveTab.Progress.IsStopping}"
-                                        ToolTip.Tip="{Binding ActiveTab.Progress.CancelToolTip}"
-                                        ToolTip.ShowOnDisabled="True"
-                                        Click="OnProgressCancelClick" />
-                                <Button Content="Copy output"
-                                        Classes="outline"
-                                        IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
-                                        Click="OnProgressCopyOutputClick" />
-                                <Button x:Name="ProgressCloseButton"
-                                        Content="Close"
-                                        Classes="primary"
-                                        IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
-                                        Click="OnProgressCloseClick" />
-                            </StackPanel>
-                        </Grid>
-                    </Grid>
-                </Border>
-            </Grid>
+            <views:ProgressSheetView x:Name="ProgressOverlay"
+                                     Grid.Row="0"
+                                     Grid.RowSpan="2"
+                                     ZIndex="20"
+                                     IsVisible="{Binding IsProgressVisible}" />
         </Grid>
     </Grid>
 
