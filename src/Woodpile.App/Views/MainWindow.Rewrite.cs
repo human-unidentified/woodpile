@@ -13,7 +13,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
+    internal async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel
             && viewModel.ActiveTab is { } tab
@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnFixupCommitClick(object? sender, RoutedEventArgs e)
+    internal async void OnFixupCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel
             && viewModel.ActiveTab is { } tab
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnDropCommitClick(object? sender, RoutedEventArgs e)
+    internal async void OnDropCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel
             && viewModel.ActiveTab is { } tab

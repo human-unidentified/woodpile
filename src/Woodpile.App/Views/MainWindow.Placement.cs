@@ -127,9 +127,9 @@ public sealed partial class MainWindow
         }
 
         var filesWidth = viewModel.FilesWidth;
-        if (_currentLayout == LayoutMode.Bottom && DetailsInnerGrid.ColumnDefinitions.Count >= 3 && FilesBorder.Bounds.Width > 80)
+        if (_currentLayout == LayoutMode.Bottom && DetailsBorder.DetailsInnerGrid.ColumnDefinitions.Count >= 3 && DetailsBorder.FilesBorder.Bounds.Width > 80)
         {
-            filesWidth = FilesBorder.Bounds.Width;
+            filesWidth = DetailsBorder.FilesBorder.Bounds.Width;
         }
 
         var rightDetailsWidth = viewModel.RightDetailsWidth;
@@ -143,9 +143,9 @@ public sealed partial class MainWindow
         }
 
         var rightFilesHeight = viewModel.RightFilesHeight;
-        if (_currentLayout == LayoutMode.Right && DetailsInnerGrid.RowDefinitions.Count >= 3)
+        if (_currentLayout == LayoutMode.Right && DetailsBorder.DetailsInnerGrid.RowDefinitions.Count >= 3)
         {
-            var actualHeight = DetailsInnerGrid.RowDefinitions[0].ActualHeight;
+            var actualHeight = DetailsBorder.DetailsInnerGrid.RowDefinitions[0].ActualHeight;
             if (actualHeight > 40)
             {
                 rightFilesHeight = actualHeight;

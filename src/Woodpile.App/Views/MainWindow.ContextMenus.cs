@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnCommitFileContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal void OnCommitFileContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Control anchor
             || DataContext is not MainWindowViewModel viewModel
@@ -72,7 +72,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnCommitMessageContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal void OnCommitMessageContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not SelectableTextBlock text
             || DataContext is not MainWindowViewModel { ActiveTab: { } tab })

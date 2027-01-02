@@ -21,11 +21,11 @@ public sealed partial class MainWindow
     private TreeList? TreeOf(RepoTabViewModel tab, FileFolderRow folder) =>
         folder.IsStaged is { } isStaged ? ChangesOverlay.ChangeTree(tab, isStaged) : CommitTree(tab);
 
-    private TreeList? CommitTree(RepoTabViewModel tab) =>
+    internal TreeList? CommitTree(RepoTabViewModel tab) =>
         tab.CommitDetails.IsCommitFilesStale || tab.CommitDetails.CommitFileRows is not { } rows
             ? null
             : new TreeList(
-                CommitFilesList,
+                DetailsBorder.CommitFilesList,
                 rows,
                 tab.CommitDetails.SetCommitFolderExpanded,
                 tab.CommitDetails.CommitFolderExpansion,

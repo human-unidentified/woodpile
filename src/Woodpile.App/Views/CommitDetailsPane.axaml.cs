@@ -8,7 +8,8 @@ using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Views;
 
-public sealed partial class MainWindow
+/// <summary>The details of the selected commit: the message, the file list and the diff.</summary>
+public sealed partial class CommitDetailsPane : Border
 {
     private const double BottomCommitHeaderHeightRatio = 0.45;
     // The splitter above the Files label and the space around the label.
@@ -18,22 +19,48 @@ public sealed partial class MainWindow
     private static readonly (int BodyLines, int FileRows)[] FixedDetailsForms = [(3, 3), (2, 2), (1, 2)];
     private const double MinClickTargetHeight = 24;
 
-    private readonly CommitFilesListSync _commitFiles;
+    private LayoutMode _layout = LayoutMode.Bottom;
     private bool _commitHeaderDragged;
     private double _commitFileRowHeight = MinClickTargetHeight;
+
+    public CommitDetailsPane()
+    {
+        InitializeComponent();
+        CommitFilesSync = new(CommitFilesList, () => Owner.SyncedTab?.CommitDetails);
+        CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
+        CommitFilesList.SizeChanged += CommitFilesSync.OnSizeChanged;
+        DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
+        SizeChanged += (_, _) => UpdateCommitHeaderHeight();
+        // The diff splitter of the Right layout changes this height only. A font change changes the label row.
+        FilesBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
+        CommitFilesHeader.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
+        CommitBodyText.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+            {
+                CommitBodyScrollViewer.Offset = default;
+            }
+        };
+    }
+
+    protected override Type StyleKeyOverride => typeof(Border);
+
+    internal MainWindow Owner { get; set; } = null!;
+
+    internal CommitFilesListSync CommitFilesSync { get; }
 
     private void OnCommitFilesSelectionChanged(object? _, SelectionChangedEventArgs _1)
     {
         // A tab switch changes the items of the list before the window moves to the new tab.
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && ReferenceEquals(tab, _historySelectionTab))
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && ReferenceEquals(tab, Owner.SyncedTab))
         {
-            _commitFiles.OnSelectionChanged();
+            CommitFilesSync.OnSelectionChanged();
         }
     }
 
     private async void OnCommitFilesKeyDown(object? sender, KeyEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (sender is not ListBox list || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
@@ -42,11 +69,11 @@ public sealed partial class MainWindow
 
             if (e.KeyModifiers == KeyModifiers.None)
             {
-                e.Handled = CommitTree(tab) is { } tree && HandleTreeKey(tree, e.Source, e.Key);
+                e.Handled = Owner.CommitTree(tab) is { } tree && Owner.HandleTreeKey(tree, e.Source, e.Key);
                 return;
             }
 
-            if (!e.KeyModifiers.HasFlag(PlatformModifier)
+            if (!e.KeyModifiers.HasFlag(Shortcuts.PlatformModifier)
                 || e.KeyModifiers.HasFlag(KeyModifiers.Shift)
                 || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
             {
@@ -66,15 +93,29 @@ public sealed partial class MainWindow
                 if (paths.Count > 0)
                 {
                     e.Handled = true;
-                    await CopyTextAsync(string.Join(Environment.NewLine, paths));
+                    await Owner.CopyTextAsync(string.Join(Environment.NewLine, paths));
                 }
             }
         }, "Commit files");
     }
 
+    private void OnCommitMessageContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnCommitMessageContextRequested(sender, e);
+
+    private void OnCommitFileContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnCommitFileContextRequested(sender, e);
+
+    private void OnFileRowDoubleTapped(object? sender, TappedEventArgs e) => Owner.OnFileRowDoubleTapped(sender, e);
+
+    private void OnRewordCommitClick(object? sender, RoutedEventArgs e) => Owner.OnRewordCommitClick(sender, e);
+
+    private void OnFixupCommitClick(object? sender, RoutedEventArgs e) => Owner.OnFixupCommitClick(sender, e);
+
+    private void OnDropCommitClick(object? sender, RoutedEventArgs e) => Owner.OnDropCommitClick(sender, e);
+
+    private void OnBlameClick(object? sender, RoutedEventArgs e) => Owner.OnBlameClick(sender, e);
+
     private async void OnParentClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
                 && sender is Button { DataContext: SidebarRefItem item }
@@ -87,7 +128,7 @@ public sealed partial class MainWindow
 
     private async void OnCopyShaClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.CommitDetails.SelectedCommit?.Sha;
             if (string.IsNullOrEmpty(sha))
@@ -95,11 +136,11 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await CopyTextAsync(sha);
+            await Owner.CopyTextAsync(sha);
         }, "Copy commit SHA");
     }
 
-    private void UpdateCommitHeaderHeight()
+    internal void UpdateCommitHeaderHeight()
     {
         var subjectLine = GetCommitLineHeight("UiFont14");
         var bodyLine = GetCommitLineHeight("UiFont12");
@@ -120,13 +161,13 @@ public sealed partial class MainWindow
             return;
         }
 
-        var panel = DetailsBorder.Bounds.Height - DetailsBorder.BorderThickness.Top;
-        var room = _currentLayout == LayoutMode.Right
+        var panel = Bounds.Height - BorderThickness.Top;
+        var room = _layout == LayoutMode.Right
             ? panel - LayoutLimits.DiffMinHeight - LayoutLimits.SplitterSize
             : panel;
         var height = GetCommitHeaderHeight(GetCommitDetailsForm(room).BodyLines);
-        CommitHeaderBorder.Height = _currentLayout == LayoutMode.Bottom
-            ? Math.Max(height, Math.Floor(DetailsBorder.Bounds.Height * BottomCommitHeaderHeightRatio))
+        CommitHeaderBorder.Height = _layout == LayoutMode.Bottom
+            ? Math.Max(height, Math.Floor(Bounds.Height * BottomCommitHeaderHeightRatio))
             : height;
     }
 
@@ -179,9 +220,9 @@ public sealed partial class MainWindow
         }
     }
 
-    private (int BodyLines, int FileRows) GetCommitDetailsForm(double room)
+    internal (int BodyLines, int FileRows) GetCommitDetailsForm(double room)
     {
-        var forms = _currentLayout == LayoutMode.Bottom ? BottomDetailsForms : FixedDetailsForms;
+        var forms = _layout == LayoutMode.Bottom ? BottomDetailsForms : FixedDetailsForms;
         foreach (var form in forms)
         {
             if (GetCommitDetailsHeight(form) <= room)
@@ -194,7 +235,7 @@ public sealed partial class MainWindow
     }
 
     // The commit header, the Files label and the file rows.
-    private double GetCommitDetailsHeight((int BodyLines, int FileRows) form) =>
+    internal double GetCommitDetailsHeight((int BodyLines, int FileRows) form) =>
         GetCommitHeaderHeight(form.BodyLines)
         + FilesLabelMargin + GetCommitLineHeight("UiFont11")
         + (form.FileRows * GetCommitLineHeight("UiFont12"));
@@ -215,10 +256,11 @@ public sealed partial class MainWindow
 
     private double GetCommitLineHeight(string fontKey) => Math.Ceiling(UiTokens.Size(fontKey) * 1.35);
 
-    private void ConfigureDetails(bool horizontalSplit)
+    internal void ConfigureDetails(LayoutMode layout)
     {
+        _layout = layout;
         var sizes = DataContext as MainWindowViewModel;
-        if (horizontalSplit)
+        if (layout == LayoutMode.Right)
         {
             DetailsInnerGrid.RowDefinitions = new RowDefinitions
             {
@@ -290,7 +332,7 @@ public sealed partial class MainWindow
         FilesDiffSplitter.VerticalAlignment = VerticalAlignment.Stretch;
     }
 
-    private void ClampDetails()
+    internal void ClampDetails()
     {
         var rows = DetailsInnerGrid.RowDefinitions;
         var columns = DetailsInnerGrid.ColumnDefinitions;
@@ -306,7 +348,7 @@ public sealed partial class MainWindow
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
             var room = available - LayoutLimits.DiffMinHeight - splitter;
             var filesMinHeight = LayoutLimits.RightFilesMinHeight;
-            if (_currentLayout == LayoutMode.Right)
+            if (_layout == LayoutMode.Right)
             {
                 var needed = GetCommitDetailsHeight(GetCommitDetailsForm(room));
                 filesMinHeight = Math.Min(needed, Math.Max(LayoutLimits.RightFilesMinHeight, room));
