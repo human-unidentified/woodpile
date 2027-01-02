@@ -130,6 +130,22 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     });
 
     [Fact]
+    public Task OpenFromOverlay_OnASubmodule_PassesItsKind() => UiThread.Run(async () =>
+    {
+        var first = Commit("a.txt", "one\n", "First");
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        var opened = new List<BrowserOpenRequest>();
+        var flow = CreateFlow(opened);
+
+        await tab.FileHistory.OpenAsync(new PathHistoryQuery("HEAD", "a.txt", IsFolder: false, IsSubmodule: true));
+        await flow.OpenFileHistoryFromOverlayAsync(tab);
+        await tab.FileHistory.OpenAsync(new PathHistoryQuery(first, "a.txt", IsFolder: false, IsSubmodule: true));
+        await flow.OpenFileHistoryFromOverlayAsync(tab);
+
+        Assert.Equal([TreeEntryKind.Submodule, TreeEntryKind.Submodule], opened.Select(request => request.Kind));
+    });
+
+    [Fact]
     public async Task BrowserHistoryEntry_PropagatesCurrentNodePathKindAndHistoryMode()
     {
         var first = Commit("a.txt", "one\n", "First");

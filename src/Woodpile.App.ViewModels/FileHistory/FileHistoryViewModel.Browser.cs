@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
@@ -5,6 +6,8 @@ namespace Woodpile.App.ViewModels;
 public sealed partial class FileHistoryViewModel
 {
     public string CurrentPath => _currentQuery?.Path ?? string.Empty;
+
+    public TreeEntryKind CurrentKind => _currentQuery?.IsSubmodule == true ? TreeEntryKind.Submodule : TreeEntryKind.Blob;
 
     public string? FixedCommitSha
     {

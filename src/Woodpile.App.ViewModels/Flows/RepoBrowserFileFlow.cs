@@ -69,10 +69,10 @@ public sealed class RepoBrowserFileFlow
 
         if (history.FixedCommitSha is { } sha)
         {
-            return OpenFileHistoryAtCommitAsync(tab, sha, path);
+            return OpenFileHistoryAtCommitAsync(tab, sha, path, history.CurrentKind);
         }
 
-        return OpenFileHistoryAtHeadAsync(tab, path, TreeEntryKind.Blob, cancellationToken);
+        return OpenFileHistoryAtHeadAsync(tab, path, history.CurrentKind, cancellationToken);
     }
 
     private async Task OpenFileHistoryAtHeadAsync(
