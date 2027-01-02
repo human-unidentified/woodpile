@@ -6,6 +6,9 @@ namespace Woodpile.App.ViewModels;
 /// <summary>A question of git or ssh, and the words of its dialog.</summary>
 public sealed record AskPassQuestion(AskPassKind Kind, string Text, string Repository)
 {
+    /// <summary>The folder of the repository, where git asked.</summary>
+    public string Folder { get; init; } = string.Empty;
+
     public string Title => Kind switch
     {
         AskPassKind.Username or AskPassKind.Password => $"Sign in: {Repository}",
@@ -29,8 +32,13 @@ public sealed record AskPassQuestion(AskPassKind Kind, string Text, string Repos
     public static AskPassQuestion Parse(string folder, string prompt)
     {
         var text = prompt.Trim().TrimEnd(':');
-        return new AskPassQuestion(FindKind(text), ShowHidden(text), ShowHidden(FindRepository(folder)));
+        var repository = FindRepositoryFolder(folder);
+        return new AskPassQuestion(FindKind(text), ShowHidden(text), ShowHidden(FindName(repository))) { Folder = repository };
     }
+
+    /// <summary>The name that the user gave the repository. Without one, the folder name stays.</summary>
+    public AskPassQuestion WithRepositoryName(string? name) =>
+        string.IsNullOrEmpty(name) ? this : this with { Repository = ShowHidden(name) };
 
     /// <summary>A control character or a right-to-left mark in a URL can make another host look like the real one.</summary>
     private static string ShowHidden(string text)
@@ -70,14 +78,14 @@ public sealed record AskPassQuestion(AskPassKind Kind, string Text, string Repos
         return text.Contains("password", StringComparison.OrdinalIgnoreCase) ? AskPassKind.Password : AskPassKind.Other;
     }
 
-    private static string FindRepository(string folder)
+    private static string FindRepositoryFolder(string folder)
     {
         var path = Path.TrimEndingDirectorySeparator(folder);
-        if (Path.GetFileName(path) == ".git")
-        {
-            path = Path.GetDirectoryName(path) ?? path;
-        }
+        return Path.GetFileName(path) == ".git" ? Path.GetDirectoryName(path) ?? path : path;
+    }
 
+    private static string FindName(string path)
+    {
         var name = Path.GetFileName(path);
         return name.Length > 0 ? name : path;
     }

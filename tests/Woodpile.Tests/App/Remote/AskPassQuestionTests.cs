@@ -35,6 +35,32 @@ public sealed class AskPassQuestionTests
         Assert.Equal(shown, AskPassQuestion.Parse("repo", prompt).Text);
 
     [Fact]
+    public void RepositoryName_ReplacesTheFolderNameInTheTitle()
+    {
+        var question = AskPassQuestion.Parse(Path.Combine("work", "api", ".git"), "Password for 'https://example.invalid': ");
+
+        Assert.Equal(Path.Combine("work", "api"), question.Folder);
+        Assert.Equal("Sign in: Orders API", question.WithRepositoryName("Orders API").Title);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void EmptyRepositoryName_KeepsTheFolderName(string? name) =>
+        Assert.Equal("api", AskPassQuestion.Parse("api", "Password: ").WithRepositoryName(name).Repository);
+
+    [Fact]
+    public void RepositoryName_ShowsHiddenCharacters()
+    {
+        const char rightToLeftOverride = (char)0x202E;
+        const char replacement = (char)0xFFFD;
+
+        var question = AskPassQuestion.Parse("api", "Password: ").WithRepositoryName($"a{rightToLeftOverride}b");
+
+        Assert.Equal($"a{replacement}b", question.Repository);
+    }
+
+    [Fact]
     public void Parse_KeepsTheWholeHostKeyQuestion() =>
         Assert.Equal(HostKeyPrompt.Trim(), AskPassQuestion.Parse("repo", HostKeyPrompt).Text);
 
