@@ -755,6 +755,7 @@ public sealed class RewriteFlowGitTests : IDisposable
 
         await _flow.RebaseInteractivelyAsync(_tab, null);
 
+        Assert.Null(_tab.Progress.Error);
         Assert.Equal(["First", "Second", "New"], Subjects());
         Assert.Equal(Sha("refs/remotes/origin/main"), Sha("HEAD~1"));
         Assert.StartsWith("Rebased 3 commits. Backup:", _main.StatusMessage);
