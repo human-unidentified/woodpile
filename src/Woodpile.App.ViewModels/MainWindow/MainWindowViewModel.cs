@@ -867,6 +867,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     internal Func<string, FileAttributes> ReadAttributes { get; init; } = File.GetAttributes;
 
+    internal Func<string, string?> ReadBranch { get; set; } = RecentBranchReader.Read;
+
     public bool IsAutoFetchRunning => _autoFetchCoordinator.IsAnyRunning;
 
     public Task StopAutoFetchAsync() => _autoFetchCoordinator.StopAllAsync();

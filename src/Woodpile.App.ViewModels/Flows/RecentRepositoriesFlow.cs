@@ -9,7 +9,7 @@ public sealed class RecentRepositoriesFlow(MainWindowViewModel main, IDialogs di
     public async Task ShowAsync()
     {
         var path = await dialogs.ShowRecentRepositoriesAsync(
-            new RecentRepositoriesDialogRequest(main.GetRecentRepositoryRows(), main.RemoveRecentRepository));
+            new RecentRepositoriesDialogRequest(main.GetRecentRepositoryRows(), main.RemoveRecentRepository, main.ReadBranch));
         if (path is not null)
         {
             await OpenAsync(path);
