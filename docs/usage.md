@@ -16,6 +16,8 @@ A double click on a commit in History opens the commit in its own window. `Enter
 
 Drag the line below the header to change its height, and double-click it to fit the message again. A parent button and `Show in History` select that commit in the main window.
 
+The menu of a file has `Open`, `Copy path`, `External diff` and `File history at this commit in Browse files`. The message has `Copy` and `Copy message`.
+
 The Off layout shows History only. To compare two commits, use the Bottom or the Right layout.
 
 ## Where data is stored

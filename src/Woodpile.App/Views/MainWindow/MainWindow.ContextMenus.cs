@@ -291,19 +291,7 @@ public sealed partial class MainWindow
             flyout.Items.Add(menuItem);
         }
 
-        MenuItem AddFileAction(string header, Func<Task> action, string tip, string? blockedReason)
-        {
-            var menuItem = new MenuItem { Header = header, IsEnabled = blockedReason is null };
-            ToolTip.SetTip(menuItem, blockedReason ?? tip);
-            if (blockedReason is not null)
-            {
-                ToolTip.SetShowOnDisabled(menuItem, true);
-            }
-
-            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(menuItem);
-            return menuItem;
-        }
+        var menu = new FileMenu(flyout, RunUiAsync);
 
         var isCommitFile = commitFile is not null;
         var snapshot = isCommitFile
@@ -319,21 +307,22 @@ public sealed partial class MainWindow
         var workingCheck = RepositoryPathSafety.CheckWorkingFile(tab.RepoPath, path);
         var actions = viewModel.FileActions;
         var token = tab.LifetimeToken;
-        var openBlocked = isCommitFile
-            ? DisabledActionRules.OpenSnapshotBlockedReason(snapshot)
-            : DisabledActionRules.WorkingFileBlockedReason(workingCheck);
-        AddFileAction(
-            "Open",
-            () => isCommitFile
-                ? actions.OpenHistoricalAsync(tab.Session, snapshot, token)
-                : actions.OpenWorkingAsync(tab.RepoPath, path, token),
-            isCommitFile
-                ? "Save a temporary copy of the file at this commit and open it with the default app. A Git LFS file opens as its pointer file, not its content. Potentially executable files and unknown file types ask for confirmation."
-                : "Open the working file with the default app. It may include uncommitted changes. Potentially executable files and unknown file types ask for confirmation.",
-            openBlocked);
         if (isCommitFile)
         {
-            AddFileAction(
+            menu.OpenSnapshot(actions, tab.Session, snapshot, token);
+        }
+        else
+        {
+            menu.Add(
+                "Open",
+                () => actions.OpenWorkingAsync(tab.RepoPath, path, token),
+                "Open the working file with the default app. It may include uncommitted changes. Potentially executable files and unknown file types ask for confirmation.",
+                DisabledActionRules.WorkingFileBlockedReason(workingCheck));
+        }
+
+        if (isCommitFile)
+        {
+            menu.Add(
                 "Save as…",
                 () => actions.SaveAsAsync(tab.Session, snapshot, token),
                 "Save the exact bytes of the file at this commit to a path you choose. A Git LFS file saves the pointer file, not its content.",
@@ -343,7 +332,7 @@ public sealed partial class MainWindow
         var editorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
         var editorName = PlatformText.EditorName(viewModel.EditorCommand);
         var editorTarget = editorName.Length > 0 ? editorName : "the editor";
-        var editorItem = AddFileAction(
+        var editorItem = menu.Add(
             editorLabel,
             () => actions.OpenInEditorAsync(tab.Session, viewModel.EditorCommand, snapshot, token),
             isCommitFile
@@ -351,7 +340,7 @@ public sealed partial class MainWindow
                 : $"Open the working file in {editorTarget}. It may include uncommitted changes.",
             DisabledActionRules.OpenInEditorBlockedReason(snapshot, tab.CurrentHeadSha(), workingCheck));
         MenuBuilder.SetDefault(editorItem, change?.IsDeleted != true && commitFile?.IsDeleted != true);
-        AddFileAction(
+        menu.Add(
             PlatformText.ShowInFolder,
             () => actions.ShowInFolderAsync(tab.RepoPath, path, token),
             isCommitFile
@@ -359,14 +348,10 @@ public sealed partial class MainWindow
                 : $"Show the working file in {PlatformText.FileManager}.",
             DisabledActionRules.WorkingFileBlockedReason(workingCheck));
         flyout.Items.Add(new Separator());
-        AddFileAction(
-            "Copy path",
-            () => CopyTextAsync(snapshot.Path),
-            "Copy the repository-relative path of this file.",
-            null);
+        menu.CopyPath(snapshot.Path, CopyTextAsync);
         if (isCommitFile)
         {
-            AddFileAction(
+            menu.Add(
                 "Copy SHA",
                 () => CopyTextAsync(snapshot.CommitSha),
                 "Copy the full SHA of the selected commit.",
@@ -379,12 +364,7 @@ public sealed partial class MainWindow
         if (commitFile is not null)
         {
             var snapshotSha = comparison ? null : tab.CommitDetails.SelectedCommit?.Sha;
-            var blocked = DisabledActionRules.FileHistoryAtCommitBlockedReason(comparison, snapshotSha is not null);
-            AddAction(
-                "File history at this commit in Browse files",
-                () => BrowserFlow.OpenFileHistoryAtCommitAsync(tab, snapshotSha ?? string.Empty, path, commitFile.Kind),
-                isEnabled: blocked is null);
-            SetDisabledHint(flyout, blocked);
+            menu.FileHistoryAtCommit(BrowserFlow, tab, snapshotSha, path, commitFile.Kind, comparison);
         }
         else if (change is not null)
         {
@@ -421,19 +401,7 @@ public sealed partial class MainWindow
         var request = change is not null
             ? RepoTabViewModel.ExternalDiffRequestFor(change)
             : commitFile is not null ? tab.ExternalDiffRequestFor(commitFile) : null;
-        var menuItem = new MenuItem
-        {
-            Header = "External diff",
-            InputGesture = new KeyGesture(Key.D, Shortcuts.PlatformModifier),
-            IsEnabled = request is not null,
-        };
-        SetDisabledHint(menuItem, request is null ? "There is no diff to open for this file." : null);
-        if (request is not null)
-        {
-            menuItem.Click += async (_, _) => await RunUiAsync(() => OpenExternalDiffAsync(tab, request), "External diff");
-        }
-
-        flyout.Items.Add(menuItem);
+        new FileMenu(flyout, RunUiAsync).ExternalDiff(request, value => OpenExternalDiffAsync(tab, value));
     }
 
     internal async void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)

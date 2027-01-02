@@ -159,6 +159,7 @@
                              AutoScrollToSelectedItem="False"
                              SelectionMode="Multiple"
                              SelectionChanged="OnFilesSelectionChanged"
+                             ContextRequested="OnFilesContextRequested"
                              DoubleTapped="OnFilesDoubleTapped"
                              Background="Transparent">
                         <ListBox.DataTemplates>

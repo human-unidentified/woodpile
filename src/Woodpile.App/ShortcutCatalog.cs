@@ -51,7 +51,7 @@ internal static class ShortcutCatalog
         new(Changes, "Ctrl+Enter", "Commit changes from the commit message box", Surface.MenuAndButton, "_Commit…"),
         new(Changes, "Ctrl+Shift+S", "Stage all unstaged changes", Surface.MenuAndButton, "Stage _all", ShortcutCommand.StageAll),
         new(Changes, "Ctrl+Shift+M", "Go to the commit message box", Surface.Menu, "Go to commit messa_ge", ShortcutCommand.GoToCommitMessage),
-        new(Changes, "Ctrl+D", "Open the selected file in the external diff tool", Surface.ContextMenu, null, ShortcutCommand.ExternalDiff),
+        new(Changes, "Ctrl+D", "Open the selected file in the external diff tool, also in a commit window", Surface.ContextMenu, null, ShortcutCommand.ExternalDiff),
         new(Changes, "Space", "Stage or unstage selected changes", Surface.Local),
         new(Changes, "Delete", "Delete or discard the selected change", Surface.Local),
 
@@ -63,7 +63,7 @@ internal static class ShortcutCatalog
         new(History, "Left / Right / Enter", "Close or open a folder in the sidebar, Changes or commit files", Surface.Local),
         new(History, "F2", "Rename the selected local branch in the sidebar", Surface.Local),
         new(History, "Delete", "Delete the selected branch or tag in the sidebar", Surface.Local),
-        new(History, "Menu / Shift+F10", "Open the context menu in the sidebar or history", Surface.Local),
+        new(History, "Menu / Shift+F10", "Open the context menu in the sidebar, history or commit window files", Surface.Local),
 
         new(View, "Ctrl+1", "Layout: Bottom", Surface.Menu, "_Bottom", ShortcutCommand.LayoutBottom),
         new(View, "Ctrl+2", "Layout: Right", Surface.Menu, "_Right", ShortcutCommand.LayoutRight),
