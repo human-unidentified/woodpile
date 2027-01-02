@@ -111,7 +111,12 @@ public sealed class DiscardSafetyTests
             var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath, cancellationToken: TestContext.Current.CancellationToken);
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => new DiscardOps(session, new Bin()).DiscardAsync(["d/a/b.txt"], [], [], cancellationToken: TestContext.Current.CancellationToken));
+            // The list shows the file as deleted, but the link leads to a file with the same name.
+            var ops = new DiscardOps(session, new Bin());
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => ops.DiscardAsync(
+                ["d/a/b.txt"], [], [], shown: ops.ReadStamps(["d/a/b.txt"], ["d/a/b.txt"]), cancellationToken: TestContext.Current.CancellationToken));
 
+            Assert.Contains("'d/a' is a link", error.Message);
             Assert.Equal("outside work", File.ReadAllText(Path.Combine(target, "b.txt")));
         }
         finally
@@ -586,6 +591,55 @@ public sealed class DiscardSafetyTests
 
             Directory.Delete(first, recursive: true);
             Directory.Delete(second, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Discard_FolderSymlinkWhereATrackedFileWas_RestoresTheFileAndKeepsTheTarget(bool all)
+    {
+        using var repo = NewRepo("d/a");
+        repo.Run("config", "core.symlinks", "true");
+        var content = Read(repo, "d/a");
+        var target = Directory.CreateTempSubdirectory("woodpile-link-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(target, "keep.txt"), "outside work");
+            File.Delete(Full(repo, "d/a"));
+            try
+            {
+                Directory.CreateSymbolicLink(Full(repo, "d/a"), target);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // This machine cannot create symbolic links.
+                return;
+            }
+
+            if (all)
+            {
+                await DiscardAllAsync(repo, new Bin());
+            }
+            else
+            {
+                await DiscardAsync(repo, new Bin(), path => path == "d/a");
+            }
+
+            Assert.Equal(string.Empty, Status(repo));
+            Assert.Equal(content, Read(repo, "d/a"));
+            Assert.Equal("outside work", File.ReadAllText(Path.Combine(target, "keep.txt")));
+            var backup = repo.Run("for-each-ref", "--format=%(refname)", "refs/woodpile/").StandardOutput.Trim();
+            Assert.StartsWith("120000", repo.Run("ls-tree", backup, "d/a").StandardOutput);
+        }
+        finally
+        {
+            if (new DirectoryInfo(Full(repo, "d/a")).LinkTarget is not null)
+            {
+                Directory.Delete(Full(repo, "d/a"));
+            }
+
+            Directory.Delete(target, recursive: true);
         }
     }
 

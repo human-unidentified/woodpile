@@ -299,11 +299,31 @@ public sealed class DiscardOps
         {
             if (ReadStamp(path) != stamp)
             {
+                // A refresh does not help here: the list stays the same while the link is there.
+                if (stamp is null && FindLinkAbove(path) is { } link)
+                {
+                    throw new InvalidOperationException(
+                        $"Nothing was discarded. '{link}' is a link to another folder. Remove the link, then discard again.");
+                }
+
                 throw new InvalidOperationException(stamp is null
                     ? $"Nothing was discarded. '{path}' is on disk again. Refresh, then discard again."
                     : $"Nothing was discarded. '{path}' changed while the question was open. If a program still writes to it, stop that program, then discard again.");
             }
         }
+    }
+
+    private string? FindLinkAbove(string path)
+    {
+        for (var slash = path.IndexOf('/'); slash > 0; slash = path.IndexOf('/', slash + 1))
+        {
+            if (new DirectoryInfo(ToFullPath(path[..slash])).LinkTarget is not null)
+            {
+                return path[..slash];
+            }
+        }
+
+        return null;
     }
 
     private static void ThrowIfWindowsReadsAnotherName(IReadOnlyList<string> paths)
@@ -447,17 +467,20 @@ public sealed class DiscardOps
     {
         if (!index.TryGetValue(path, out var indexed)
             || !source.TryGetValue(path, out var restored)
-            || !(indexed.IsSymlink || restored.IsSymlink))
+            || indexed.IsSubmodule
+            || restored.IsSubmodule)
         {
             return false;
         }
 
-        var deleted = await _session.Runner.RunAsync(
+        // Where git has a file, it must say that the type changed. A junction is "deleted" for it.
+        var tracksLink = indexed.IsSymlink || restored.IsSymlink;
+        var found = await _session.Runner.RunAsync(
             _session.RepoPath,
-            ["diff-files", "--name-only", "--diff-filter=D", "-z", "--", path],
+            ["diff-files", "--name-only", tracksLink ? "--diff-filter=D" : "--diff-filter=T", "-z", "--", path],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        return deleted.StandardOutput.Length == 0;
+        return tracksLink ? found.StandardOutput.Length == 0 : found.StandardOutput.Length > 0;
     }
 
     private static string? FindFileNotIn(string folder, string relativePath, HashSet<string> allowed)
