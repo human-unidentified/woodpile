@@ -641,6 +641,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<string?> ShowRecentRepositoriesAsync(RecentRepositoriesDialogRequest request) => throw new NotSupportedException();
 
+        public Task<OpenRepositoryDialogResult?> ShowOpenRepositoryAsync(OpenRepositoryDialogRequest request) => throw new NotSupportedException();
+
         public Task<bool> ConfirmAsync(ConfirmRequest request)
         {
             Shown.Add(request);

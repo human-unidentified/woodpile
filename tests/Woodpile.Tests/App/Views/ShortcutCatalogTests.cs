@@ -92,9 +92,10 @@ public sealed class ShortcutCatalogTests
     {
         var duplicates = ShortcutCatalog.Entries
             .Where(entry => entry.Command is not null)
-            .GroupBy(entry => ShortcutCatalog.Normalize(entry.Keys))
+            .SelectMany(entry => new[] { entry.Keys, entry.Alias }.OfType<string>().Select(keys => (keys, entry.Command)))
+            .GroupBy(chord => ShortcutCatalog.Normalize(chord.keys))
             .Where(group => group.Count() > 1)
-            .Select(group => $"{group.Key}: {string.Join(", ", group.Select(entry => entry.Command))}")
+            .Select(group => $"{group.Key}: {string.Join(", ", group.Select(chord => chord.Command))}")
             .ToList();
 
         Assert.Empty(duplicates);
@@ -112,6 +113,8 @@ public sealed class ShortcutCatalogTests
     [Fact]
     public void Find_MapsNormalizedChordsToCommands()
     {
+        Assert.Equal(ShortcutCommand.OpenRepository, ShortcutCatalog.Find("Ctrl+T"));
+        Assert.Equal(ShortcutCommand.OpenRepository, ShortcutCatalog.Find("Ctrl+O"));
         Assert.Equal(ShortcutCommand.Pull, ShortcutCatalog.Find("Ctrl+Shift+L"));
         Assert.Equal(ShortcutCommand.Pull, ShortcutCatalog.Find("Shift+Ctrl+L"));
         Assert.Equal(ShortcutCommand.UpdateAll, ShortcutCatalog.Find("Ctrl+Shift+U"));

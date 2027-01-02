@@ -62,6 +62,8 @@ public interface IDialogs
     /// <returns>The path of the chosen repository, or null when the user cancels.</returns>
     Task<string?> ShowRecentRepositoriesAsync(RecentRepositoriesDialogRequest request);
 
+    Task<OpenRepositoryDialogResult?> ShowOpenRepositoryAsync(OpenRepositoryDialogRequest request);
+
     Task<bool> ConfirmAsync(ConfirmRequest request);
 
     Task<ConfirmOptionResult> ConfirmOptionAsync(ConfirmOptionRequest request);

@@ -807,6 +807,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         BranchCompare = new BranchCompareFlow(this, dialogs, LogCritical);
         RecentFlow = new RecentRepositoriesFlow(this, dialogs);
+        OpenFlow = new OpenRepositoryFlow(this, dialogs);
         Submodule = new SubmoduleFlow(Operations);
         UpdateAll = new UpdateAllFlow(this, Operations, dialogs);
     }
@@ -842,6 +843,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public BranchCompareFlow BranchCompare { get; }
 
     public RecentRepositoriesFlow RecentFlow { get; }
+
+    public OpenRepositoryFlow OpenFlow { get; }
 
     public SubmoduleFlow Submodule { get; }
 
@@ -1243,12 +1246,13 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public async Task OpenRepositoryAsync(string path)
+    /// <returns>The tab of the repository, or null when it cannot be opened.</returns>
+    public async Task<RepoTabViewModel?> OpenRepositoryAsync(string path)
     {
         var tab = await OpenTabInternalAsync(path);
         if (tab is null)
         {
-            return;
+            return null;
         }
 
         RemoveFailedRepositoryPath(tab.RepoPath);
@@ -1257,6 +1261,7 @@ public partial class MainWindowViewModel : ViewModelBase
         AddRecent(tab.RepoPath);
         UpdateState();
         SaveSettings();
+        return tab;
     }
 
     private void KeepTabOpenedDuringRestore(RepoTabViewModel tab)

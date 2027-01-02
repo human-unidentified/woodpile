@@ -74,7 +74,7 @@ public sealed partial class MainWindow
             {
                 case ShortcutCommand.OpenRepository:
                     e.Handled = true;
-                    await OpenRepositoryPickerAsync();
+                    await ShowOpenRepositoryAsync();
                     return;
                 case ShortcutCommand.RecentRepositories:
                     e.Handled = true;

@@ -532,7 +532,7 @@ public sealed partial class MainWindow : Window
     }
 
     internal async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) =>
-        await RunUiAsync(OpenRepositoryPickerAsync, "Open repository");
+        await RunUiAsync(ShowOpenRepositoryAsync, "Open repository");
 
     private async void OnRecentRepositoriesClick(object? sender, RoutedEventArgs e) =>
         await RunUiAsync(ShowRecentRepositoriesAsync, "Recent repositories");
@@ -540,32 +540,16 @@ public sealed partial class MainWindow : Window
     private Task ShowRecentRepositoriesAsync() =>
         DataContext is MainWindowViewModel viewModel ? viewModel.RecentFlow.ShowAsync() : Task.CompletedTask;
 
-    private async Task OpenRepositoryPickerAsync()
+    private async Task ShowOpenRepositoryAsync()
     {
-        var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
-        if (storageProvider is null)
+        if (DataContext is not MainWindowViewModel viewModel)
         {
             return;
         }
 
-        // A native picker is modal but no owned dialog: a queued single-instance folder waits for it.
+        // A queued single-instance folder waits until the chosen repository is open.
         using var modal = BeginSingleInstanceModal();
-        var folders = await storageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Open repository",
-            AllowMultiple = false,
-        });
-
-        if (folders.Count == 0)
-        {
-            return;
-        }
-
-        var path = folders[0].Path.LocalPath;
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            await viewModel.OpenRepositoryAsync(path);
-        }
+        await viewModel.OpenFlow.RunAsync();
     }
 
     private void OnNextTabMenuClick(object? sender, RoutedEventArgs e)

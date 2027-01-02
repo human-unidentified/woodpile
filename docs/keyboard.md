@@ -2,7 +2,8 @@
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+T` / `Ctrl+W` | Open repository / close tab after confirmation |
+| `Ctrl+T` or `Ctrl+O` | Open repository |
+| `Ctrl+W` | Close tab after confirmation |
 | `Ctrl+Shift+O` | Recent repositories |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+Shift+G` / `Ctrl+Shift+H` | Show Changes / History |
