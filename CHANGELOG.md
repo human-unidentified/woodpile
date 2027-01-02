@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- `File`, `Recent repositories…` or `Ctrl+Shift+O` opens a window that searches the recent repositories, opens one and removes an entry. It offers to remove a repository whose folder was deleted.
+- `File`, `Recent repositories…` or `Ctrl+Shift+O` opens a window that searches the recent repositories, opens one and removes an entry. Each row shows the current branch of the repository. It offers to remove a repository whose folder was deleted.
 - The list of recent repositories keeps 50 entries instead of 10, and closing a repository tab puts it first.
 - `Open repository` is a dialog where you type or paste the folder, or choose it with `Browse…`, and can give the repository a name. `Ctrl+O` opens it, like `Ctrl+T`.
 - Questions from git and ssh, such as `Sign in: …`, show the name that you gave the repository.

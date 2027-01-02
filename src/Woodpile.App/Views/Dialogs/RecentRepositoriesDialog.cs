@@ -17,6 +17,9 @@ public sealed class RecentRepositoriesDialog : DialogBase
 {
     private readonly List<RecentRepositoryRow> _rows;
     private readonly Action<string> _remove;
+    private readonly Func<string, string?> _readBranch;
+    private readonly Dictionary<string, string> _branches = [];
+    private readonly Dictionary<string, Action<string>> _showBranch = [];
     private readonly TextBox _search = new() { PlaceholderText = "Name or path" };
     private readonly ListBox _list = new() { Classes = { "flat" }, Padding = ScrollGutter };
     private readonly TextBlock _emptyText = new()
@@ -34,6 +37,7 @@ public sealed class RecentRepositoriesDialog : DialogBase
     {
         _rows = [.. request.Rows];
         _remove = request.Remove;
+        _readBranch = request.ReadBranch;
 
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(_search, "Search recent repositories");
@@ -63,6 +67,36 @@ public sealed class RecentRepositoriesDialog : DialogBase
         ShowRows(0);
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        App.FireAndForget(ReadBranchesAsync(), "Read branches");
+    }
+
+    private async Task ReadBranchesAsync()
+    {
+        using var closed = new CancellationTokenSource();
+        void Cancel(object? sender, EventArgs e) => closed.Cancel();
+        Closed += Cancel;
+        try
+        {
+            await RecentBranchReader.ReadAllAsync(_rows.Select(row => row.Path).ToList(), _readBranch, ShowBranch, closed.Token);
+        }
+        finally
+        {
+            Closed -= Cancel;
+        }
+    }
+
+    private void ShowBranch(string path, string branch)
+    {
+        _branches[path] = branch;
+        if (_showBranch.TryGetValue(path, out var show))
+        {
+            show(branch);
+        }
+    }
+
     private RecentRepositoryRow? SelectedRow => (_list.SelectedItem as ListBoxItem)?.Tag as RecentRepositoryRow;
 
     private void ShowRows(int selectedIndex)
@@ -75,7 +109,7 @@ public sealed class RecentRepositoriesDialog : DialogBase
         UpdateButtons();
     }
 
-    private static ListBoxItem CreateItem(RecentRepositoryRow row)
+    private ListBoxItem CreateItem(RecentRepositoryRow row)
     {
         var name = new TextBlock
         {
@@ -90,6 +124,12 @@ public sealed class RecentRepositoriesDialog : DialogBase
             VerticalAlignment = VerticalAlignment.Center,
             Classes = { "caption", "muted" },
         };
+        var branchText = new TextBlock
+        {
+            IsVisible = false,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Classes = { "caption", "muted" },
+        };
         var path = new TextBlock
         {
             Text = row.Path,
@@ -99,13 +139,15 @@ public sealed class RecentRepositoriesDialog : DialogBase
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto"),
             ColumnSpacing = UiTokens.Space(8),
             Margin = new Thickness(0, UiTokens.Space(4)),
-            Children = { name, open, path },
+            Children = { name, open, branchText, path },
         };
         Grid.SetColumn(open, 1);
-        Grid.SetRow(path, 1);
+        Grid.SetRow(branchText, 1);
+        Grid.SetColumnSpan(branchText, 2);
+        Grid.SetRow(path, 2);
         Grid.SetColumnSpan(path, 2);
         var item = new ListBoxItem
         {
@@ -113,9 +155,23 @@ public sealed class RecentRepositoriesDialog : DialogBase
             Tag = row,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        ToolTip.SetTip(item, $"{row.Name}{Environment.NewLine}{row.Path}");
-        AutomationProperties.SetName(item, row.IsOpen ? $"{row.Name}, {row.Path}, open" : $"{row.Name}, {row.Path}");
+        Describe(null);
+        _showBranch[row.Path] = Describe;
+        if (_branches.TryGetValue(row.Path, out var known))
+        {
+            Describe(known);
+        }
+
         return item;
+
+        void Describe(string? branch)
+        {
+            branchText.Text = branch;
+            branchText.IsVisible = branch is not null;
+            string[] parts = branch is null ? [row.Name, row.Path] : [row.Name, branch, row.Path];
+            ToolTip.SetTip(item, string.Join(Environment.NewLine, parts));
+            AutomationProperties.SetName(item, string.Join(", ", row.IsOpen ? [.. parts, "open"] : parts));
+        }
     }
 
     private void UpdateButtons() => _openButton.IsEnabled = _removeButton.IsEnabled = SelectedRow is not null;

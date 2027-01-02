@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -189,6 +190,55 @@ public sealed class RecentRepositoriesWindowTests(HeadlessApp app)
             await CloseAsync(driver, dialog);
             gate.SetResult(null);
             await run;
+        });
+    }
+
+    [Fact]
+    public async Task Branch_AppearsInTheRow()
+    {
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            await SeedAsync(driver, repo);
+
+            var dialog = await OpenDialogAsync(driver);
+
+            var list = ListOf(dialog);
+            await driver.WaitForAsync(() => list.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text is { Text: "main", IsVisible: true }));
+            var row = Assert.IsType<ListBoxItem>(list.SelectedItem);
+            Assert.Contains(", main, ", AutomationProperties.GetName(row));
+            dialog.GetVisualDescendants().OfType<TextBox>().Single().Text = "orders";
+            Assert.Contains(", main, ", AutomationProperties.GetName(Assert.IsType<ListBoxItem>(list.SelectedItem)));
+            await CloseAsync(driver, dialog);
+        });
+    }
+
+    [Fact]
+    public async Task SlowBranch_DoesNotBlockOpen()
+    {
+        using var repo = HistoryRepo.Create(1);
+        using var release = new ManualResetEventSlim();
+        await app.RunAsync(async driver =>
+        {
+            await SeedAsync(driver, repo);
+            driver.ViewModel.ReadBranch = _ =>
+            {
+                release.Wait(CancellationToken.None);
+                return "main";
+            };
+            try
+            {
+                var dialog = await OpenDialogAsync(driver);
+
+                WindowDriver.Press(dialog, PhysicalKey.Enter);
+
+                await driver.WaitForAsync(() => driver.ViewModel.ActiveTab is { FirstLoad.IsCompleted: true });
+            }
+            finally
+            {
+                release.Set();
+            }
         });
     }
 
