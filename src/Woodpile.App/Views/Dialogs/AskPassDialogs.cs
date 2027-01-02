@@ -20,6 +20,12 @@ internal static class AskPassDialogs
                 owner = child;
             }
 
+            // Here and not in AskPassServer: the settings belong to the UI thread.
+            if (window.DataContext is MainWindowViewModel viewModel)
+            {
+                question = question.WithRepositoryName(viewModel.GetRepositorySettings(question.Folder).DisplayName);
+            }
+
             if (question.Kind != AskPassKind.HostKey)
             {
                 return await ShowAsync<string?>(new AskPassDialog(question), owner, cancellationToken);
