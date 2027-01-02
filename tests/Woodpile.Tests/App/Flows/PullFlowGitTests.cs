@@ -61,6 +61,43 @@ public sealed class PullFlowGitTests : IDisposable
     });
 
     [Theory]
+    [InlineData("pull.rebase=true", PullStrategy.Rebase)]
+    [InlineData("pull.rebase=false", PullStrategy.Merge)]
+    [InlineData("pull.ff=false", PullStrategy.Merge)]
+    [InlineData("pull.rebase=true;branch.main.rebase=false", PullStrategy.Merge)]
+    [InlineData("pull.rebase=false;branch.main.rebase=merges", PullStrategy.Rebase)]
+    [InlineData("pull.rebase=true;pull.ff=only", PullStrategy.FastForwardOnly)]
+    public Task Dialog_PreselectsTheModeOfTheGitSettings(string settings, PullStrategy expected) => UiThread.Run(async () =>
+    {
+        foreach (var setting in settings.Split(';'))
+        {
+            var pair = setting.Split('=');
+            _repo.Run("config", pair[0], pair[1]);
+        }
+
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Pull.RunAsync(_tab);
+
+        Assert.Equal(expected, Assert.IsType<PullDialogRequest>(Assert.Single(_dialogs.Shown)).InitialStrategy);
+    });
+
+    [Fact]
+    public Task RebaseFromTheGitSettings_IsNotSavedAsTheChoiceForOtherRepositories() => UiThread.Run(async () =>
+    {
+        PushRemoteCommit();
+        _repo.Run("config", "pull.rebase", "true");
+        await OpenAsync();
+        _dialogs.Answer(new PullDialogResult(
+            "origin", "main", CommitMerged: true, IncludeMessages: false, NoFastForward: false, Rebase: true, FastForwardOnly: false));
+
+        await _main.Pull.RunAsync(_tab);
+
+        Assert.False(_store.Load().Pull.Rebase);
+    });
+
+    [Theory]
     [InlineData(false, ProgressKind.Local)]
     [InlineData(true, ProgressKind.Rewrite)]
     public Task ConfirmedDialog_PullsAndSavesTheChoice(bool rebase, ProgressKind kind) => UiThread.Run(async () =>

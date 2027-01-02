@@ -23,6 +23,7 @@
 - Marks on the scroll bar of a diff show where the removed and the added lines are.
 
 ### Fixed
+- The Pull window preselects the mode of the git settings `pull.rebase`, `branch.<name>.rebase` and `pull.ff`, unless you chose a mode before.
 - A pull with rebase of a changed working tree without autostash stops before the fetch, as `git pull` does.
 - Search in Blame scrolls sideways to the found word on a long line.
 - History of a submodule names it as a submodule, and `Browse files` opens it as a submodule.

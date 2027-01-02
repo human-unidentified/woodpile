@@ -34,6 +34,8 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
         var selectedBranch = selected?.Branch;
         var branches = await ReadBranchesAsync(defaultRemote);
 
+        var configured = await new RemoteOps(tab.Session.Runner).ReadConfiguredPullStrategyAsync(tab.RepoPath);
+
         var request = new PullDialogRequest(
             remotes,
             branches,
@@ -44,7 +46,7 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             main.PullCommitMerged,
             main.PullIncludeMessages,
             main.PullNoFastForward,
-            PullMode.For(PullBehaviorText.Parse(main.GetRepositorySettings(tab.RepoPath).PullBehavior), main.PullRebase),
+            PullMode.For(PullBehaviorText.Parse(main.GetRepositorySettings(tab.RepoPath).PullBehavior), main.PullRebase, configured),
             ReadBranchesAsync,
             remote => tab.ListRemoteHeadsAsync(remote),
             Behind: selectedRemoteBranch is null && tab.HasBehind ? tab.Behind : null);
@@ -71,7 +73,12 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             main.PullCommitMerged = result.CommitMerged;
             main.PullIncludeMessages = result.IncludeMessages;
             main.PullNoFastForward = result.NoFastForward;
-            main.PullRebase = result.Rebase;
+            // A rebase from the git settings of one repository must not preselect a rebase in the others.
+            if (!(result.Rebase && configured == PullStrategy.Rebase))
+            {
+                main.PullRebase = result.Rebase;
+            }
+
             main.PersistPreferences();
         }
 
