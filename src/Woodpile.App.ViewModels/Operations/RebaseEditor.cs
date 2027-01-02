@@ -242,8 +242,15 @@ public sealed class RebaseEditor
         var row = _rows[index];
         var taken = row.Commits.First(commit => commit.Sha == sha);
         var rest = row.Commits.Where(commit => commit.Sha != sha).ToList();
+        var hasOwnText = HasOwnText(row);
+        // The text of the user stays with the commit that is left alone, also if it joins a group again.
+        if (rest.Count == 1 && hasOwnText)
+        {
+            _messages = _messages.SetItem(rest[0].Sha, row.Message);
+        }
+
         _rows[index] = rest.Count == 1 ? CreateSingle(rest[0], row.IsDeleted)
-            : row with { Commits = rest, NewMessage = HasOwnText(row) ? row.NewMessage : JoinMessages(rest) };
+            : row with { Commits = rest, NewMessage = hasOwnText ? row.NewMessage : JoinMessages(rest) };
         _rows.Insert(slot, CreateSingle(taken, row.IsDeleted));
         return slot;
     }
