@@ -33,7 +33,8 @@ public sealed class AutoSnapshot
                 "Auto snapshot"));
     }
 
-    internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(10);
+    // A test replaces the wait, so that the number of tries does not depend on the speed of the machine.
+    internal Func<CancellationToken, Task> WaitForRetry { get; init; } = token => Task.Delay(TimeSpan.FromSeconds(10), token);
 
     /// <summary>Starts or stops the timer.</summary>
     public void Use(SnapshotPreferences preferences)
@@ -68,7 +69,7 @@ public sealed class AutoSnapshot
             // The timers of two worktrees of one repository can tick together, and both use one queue.
             for (var attempt = 1; !await TryRunAsync(preferences, cancellationToken) && attempt < MaxAttempts; attempt++)
             {
-                await Task.Delay(RetryDelay, cancellationToken);
+                await WaitForRetry(cancellationToken);
             }
         }
         catch (OperationCanceledException)
