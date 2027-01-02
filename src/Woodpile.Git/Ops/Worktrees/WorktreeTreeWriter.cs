@@ -14,6 +14,10 @@ internal static class WorktreeTreeWriter
     private const string IdentityName = "Woodpile";
     private const string IdentityEmail = "woodpile@localhost";
 
+    // A copy of the index must not start the fsmonitor daemon or write shared index files.
+    private static readonly string[] PlainIndex =
+        ["-c", "core.fsmonitor=false", "-c", "core.splitIndex=false", "-c", "core.untrackedCache=false"];
+
     public static async Task<string> WriteCommitAsync(
         GitRunner runner,
         string repoPath,
@@ -32,8 +36,24 @@ internal static class WorktreeTreeWriter
             ["rev-parse", "--absolute-git-dir"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.TrimEnd('\r', '\n');
-        var gitDir = Path.GetFullPath(gitDirText);
-        var tempIndex = Path.Combine(gitDir, $"woodpile-backup-{Guid.NewGuid():N}.index");
+        var tempIndex = Path.Combine(Path.GetFullPath(gitDirText), $"woodpile-backup-{Guid.NewGuid():N}.index");
+        var tree = await WriteTreeAsync(runner, repoPath, tempIndex, baseIndex: null, paths, removedPaths: [], cancellationToken)
+            .ConfigureAwait(false);
+        return await WriteCommitObjectAsync(runner, repoPath, tree, message, parentSha, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <param name="tempIndex">A path that no other file uses. The file is deleted at the end.</param>
+    /// <param name="baseIndex">The tree starts with the entries of a copy of this index. Null starts empty.</param>
+    /// <param name="removedPaths">Entries of the base index that the tree must not have.</param>
+    public static async Task<string> WriteTreeAsync(
+        GitRunner runner,
+        string repoPath,
+        string tempIndex,
+        string? baseIndex,
+        IReadOnlyList<string> paths,
+        IReadOnlyList<string> removedPaths,
+        CancellationToken cancellationToken)
+    {
         try
         {
             var indexModes = await ReadIndexModesAsync(runner, repoPath, cancellationToken).ConfigureAwait(false);
@@ -58,57 +78,53 @@ internal static class WorktreeTreeWriter
             }
 
             await HashRawFilesAsync(runner, repoPath, regular, blobs, cancellationToken).ConfigureAwait(false);
-            var entries = new StringBuilder();
-            for (var i = 0; i < paths.Count; i++)
+            if (baseIndex is not null)
             {
-                entries.Append(modes[i]).Append(' ').Append(blobs[i]).Append('\t').Append(paths[i]).Append('\0');
+                await CopyIndexAsync(baseIndex, tempIndex, cancellationToken).ConfigureAwait(false);
             }
 
-            var indexEnvironment = new Dictionary<string, string> { ["GIT_INDEX_FILE"] = tempIndex };
-            await runner.RunAsync(
-                repoPath,
-                ["update-index", "-z", "--index-info"],
-                new GitOptions
-                {
-                    StandardInput = entries.ToString(),
-                    AdditionalEnvironment = indexEnvironment,
-                },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            var tree = (await runner.RunAsync(
-                repoPath,
-                ["write-tree"],
-                new GitOptions { AdditionalEnvironment = indexEnvironment },
-                cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
-
-            var arguments = new List<string> { "-c", "i18n.commitEncoding=UTF-8", "commit-tree", tree };
-            if (!string.IsNullOrEmpty(parentSha))
+            var environment = new Dictionary<string, string>
             {
-                arguments.Add("-p");
-                arguments.Add(parentSha);
-            }
-
-            arguments.Add("-F");
-            arguments.Add("-");
-            var now = DateTimeOffset.Now;
-            var date = now.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
-            var commitEnvironment = new Dictionary<string, string>
-            {
-                ["GIT_AUTHOR_NAME"] = IdentityName,
-                ["GIT_AUTHOR_EMAIL"] = IdentityEmail,
-                ["GIT_AUTHOR_DATE"] = date,
-                ["GIT_COMMITTER_NAME"] = IdentityName,
-                ["GIT_COMMITTER_EMAIL"] = IdentityEmail,
-                ["GIT_COMMITTER_DATE"] = date,
+                ["GIT_INDEX_FILE"] = tempIndex,
+                [AskPass.ModeVariable] = AskPass.DenyMode,
             };
+            if (removedPaths.Count > 0)
+            {
+                await runner.RunAsync(
+                    repoPath,
+                    [.. PlainIndex, "update-index", "--force-remove", "-z", "--stdin"],
+                    new GitOptions
+                    {
+                        StandardInput = string.Join('\0', removedPaths) + "\0",
+                        AdditionalEnvironment = environment,
+                    },
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+
+            if (paths.Count > 0)
+            {
+                var entries = new StringBuilder();
+                for (var i = 0; i < paths.Count; i++)
+                {
+                    entries.Append(modes[i]).Append(' ').Append(blobs[i]).Append('\t').Append(paths[i]).Append('\0');
+                }
+
+                await runner.RunAsync(
+                    repoPath,
+                    [.. PlainIndex, "update-index", "-z", "--index-info"],
+                    new GitOptions
+                    {
+                        StandardInput = entries.ToString(),
+                        AdditionalEnvironment = environment,
+                    },
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+
+            // Without "--missing-ok" git downloads the missing files of a partial clone.
             return (await runner.RunAsync(
                 repoPath,
-                arguments,
-                new GitOptions
-                {
-                    StandardInput = message.EndsWith('\n') ? message : message + "\n",
-                    AdditionalEnvironment = commitEnvironment,
-                },
+                [.. PlainIndex, "write-tree", "--missing-ok"],
+                new GitOptions { AdditionalEnvironment = environment },
                 cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
         }
         finally
@@ -116,6 +132,53 @@ internal static class WorktreeTreeWriter
             DeleteFile(tempIndex);
             DeleteFile(tempIndex + ".lock");
         }
+    }
+
+    public static async Task<string> WriteCommitObjectAsync(
+        GitRunner runner,
+        string repoPath,
+        string tree,
+        string message,
+        string? parentSha,
+        CancellationToken cancellationToken)
+    {
+        var arguments = new List<string> { "-c", "i18n.commitEncoding=UTF-8", "commit-tree", tree };
+        if (!string.IsNullOrEmpty(parentSha))
+        {
+            arguments.Add("-p");
+            arguments.Add(parentSha);
+        }
+
+        arguments.Add("-F");
+        arguments.Add("-");
+        var date = DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+        var commitEnvironment = new Dictionary<string, string>
+        {
+            ["GIT_AUTHOR_NAME"] = IdentityName,
+            ["GIT_AUTHOR_EMAIL"] = IdentityEmail,
+            ["GIT_AUTHOR_DATE"] = date,
+            ["GIT_COMMITTER_NAME"] = IdentityName,
+            ["GIT_COMMITTER_EMAIL"] = IdentityEmail,
+            ["GIT_COMMITTER_DATE"] = date,
+            [AskPass.ModeVariable] = AskPass.DenyMode,
+        };
+        return (await runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions
+            {
+                StandardInput = message.EndsWith('\n') ? message : message + "\n",
+                AdditionalEnvironment = commitEnvironment,
+            },
+            cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+    }
+
+    private static async Task CopyIndexAsync(string source, string target, CancellationToken cancellationToken)
+    {
+        // Share Delete lets another git process replace the real index during the copy.
+        using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<Dictionary<string, string>> ReadIndexModesAsync(
