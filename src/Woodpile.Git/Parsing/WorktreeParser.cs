@@ -25,9 +25,36 @@ public sealed class WorktreeParser
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var worktrees = Parse(result.StandardOutput, nulFields ? '\0' : '\n');
-        return worktrees
+        var normalized = worktrees
             .Select(worktree => worktree with { Path = NormalizePath(worktree.Path) })
             .ToList();
+        if (normalized.Count > 0)
+        {
+            normalized[0] = normalized[0] with
+            {
+                Path = await ReadCheckoutFolderAsync(repoPath, normalized[0].Path, cancellationToken).ConfigureAwait(false),
+            };
+        }
+
+        return normalized;
+    }
+
+    // For a submodule, git lists the main worktree as its git folder under ".git/modules".
+    private async Task<string> ReadCheckoutFolderAsync(string repoPath, string mainPath, CancellationToken cancellationToken)
+    {
+        var config = Path.Combine(mainPath, "config");
+        if (!File.Exists(Path.Combine(mainPath, "HEAD")) || !File.Exists(config))
+        {
+            return mainPath;
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["config", "--file", config, "--get", "core.worktree"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var folder = result.StandardOutput.TrimEnd('\r', '\n');
+        return folder.Length == 0 ? mainPath : NormalizePath(Path.Combine(mainPath, folder));
     }
 
     private static string NormalizePath(string path)

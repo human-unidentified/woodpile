@@ -83,6 +83,23 @@ public sealed class WorktreeAndSubmoduleParserGitTests
     }
 
     [Fact]
+    public async Task WorktreeParser_ReadAsync_InSubmodule_ReturnsCheckoutFolderAsMainWorktree()
+    {
+        using var library = new TempRepo();
+        library.WriteFile("lib.txt", "content");
+        library.Commit("Library commit");
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        repo.Run("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library.RepoPath, "libs/sub");
+        var submodule = Path.Combine(repo.RepoPath, "libs", "sub");
+
+        var worktrees = await new WorktreeParser(repo.Runner).ReadAsync(submodule, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Path.GetFullPath(submodule), Assert.Single(worktrees).Path);
+    }
+
+    [Fact]
     public async Task SubmoduleParser_WithoutGitmodulesOrGitlink_ReturnsEmptyWithoutSubmoduleCommand()
     {
         using var repo = new TempRepo();
