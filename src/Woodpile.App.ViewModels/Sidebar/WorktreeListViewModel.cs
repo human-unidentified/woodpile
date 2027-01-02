@@ -22,7 +22,7 @@ public sealed partial class WorktreeListViewModel : ViewModelBase, IDisposable
     private readonly IUiTimer _activityTimer;
     private readonly Dictionary<string, WorktreeItem> _worktreeItemsByPath = new(PathComparer);
     private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);
-    private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BranchWorktree> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly object _worktreeMetadataGate = new();
     private readonly Dictionary<string, Task<WorktreeMetadata>> _worktreeMetadataReads = new(PathComparer);
     private int _worktreesGeneration;
@@ -92,7 +92,7 @@ public sealed partial class WorktreeListViewModel : ViewModelBase, IDisposable
 
     public int WorktreeActiveThresholdMinutes { get; set; } = Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
 
-    public Dictionary<string, string> CaptureBranchWorktrees() => new(_branchWorktrees, StringComparer.Ordinal);
+    public Dictionary<string, BranchWorktree> CaptureBranchWorktrees() => new(_branchWorktrees, StringComparer.Ordinal);
 
     public void Dispose()
     {

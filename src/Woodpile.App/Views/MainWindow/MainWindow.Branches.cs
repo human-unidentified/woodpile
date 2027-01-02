@@ -138,6 +138,12 @@ public sealed partial class MainWindow
             }
 
             var name = branch.Name;
+            if (tab.WorktreeOf(name) is { } worktree)
+            {
+                entries.Add(new BranchPickEntry($"{name} (open worktree)", () => viewModel.OpenBranchWorktreeAsync(worktree)));
+                continue;
+            }
+
             entries.Add(new BranchPickEntry(name, async () =>
                 await RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
         }

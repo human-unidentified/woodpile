@@ -12,7 +12,8 @@ public sealed record BranchItem(
     int Depth = 0,
     string? Upstream = null,
     int Ahead = 0,
-    int Behind = 0) : ITreeRow, INotifyPropertyChanged
+    int Behind = 0,
+    bool IsWorktreeMissing = false) : ITreeRow, INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -23,6 +24,8 @@ public sealed record BranchItem(
     public string Label => (DisplayLabel ?? Name).TrimStart();
 
     public bool IsInWorktree => !string.IsNullOrEmpty(WorktreePath);
+
+    public BranchWorktree? Worktree => IsInWorktree ? new(WorktreePath!, IsWorktreeMissing) : null;
 
     public bool HasAhead => Ahead > 0;
 
@@ -70,7 +73,8 @@ public sealed record BranchItem(
         && Depth == other.Depth
         && string.Equals(Upstream, other.Upstream, StringComparison.Ordinal)
         && Ahead == other.Ahead
-        && Behind == other.Behind;
+        && Behind == other.Behind
+        && IsWorktreeMissing == other.IsWorktreeMissing;
 
     public override int GetHashCode()
     {
@@ -85,6 +89,7 @@ public sealed record BranchItem(
         hash.Add(Upstream, StringComparer.Ordinal);
         hash.Add(Ahead);
         hash.Add(Behind);
+        hash.Add(IsWorktreeMissing);
         return hash.ToHashCode();
     }
 

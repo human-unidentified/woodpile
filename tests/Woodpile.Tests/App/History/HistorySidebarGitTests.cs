@@ -70,6 +70,23 @@ public sealed class HistorySidebarGitTests : IDisposable
     });
 
     [Fact]
+    public Task HistoryLoad_InALinkedWorktree_MarksTheBranchOfTheMainWorktree() => UiThread.Run(async () =>
+    {
+        CommitInitial();
+        _linkedPath = Path.Combine(Path.GetDirectoryName(_repo.RepoPath)!, $"woodpile-linked-{Guid.NewGuid():N}");
+        _repo.Run("worktree", "add", "--quiet", _linkedPath, "-b", "linked-branch");
+
+        using var tab = await TestTab.OpenAsync(_repo, _ui, path: _linkedPath);
+        await tab.LoadHistoryAsync();
+
+        var branch = Enumerable.Range(0, tab.Branches.Count)
+            .Select(index => tab.Branches.RowAt(index))
+            .OfType<BranchItem>()
+            .Single(row => row.Name == "main");
+        Assert.True(branch.IsInWorktree);
+    });
+
+    [Fact]
     public Task RefsRefresh_AfterTheHistoryLoad_StillShowsNewBranches() => UiThread.Run(async () =>
     {
         CommitInitial();

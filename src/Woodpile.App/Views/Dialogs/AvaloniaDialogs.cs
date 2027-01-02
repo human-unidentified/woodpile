@@ -43,7 +43,8 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
             request.RemoteBranchName,
             request.InitialLocalBranch,
             request.ExistingLocalBranches,
-            request.ValidateName).ShowDialog<CheckoutRemoteDialogResult?>(Owner);
+            request.ValidateName,
+            request.Worktrees).ShowDialog<CheckoutRemoteDialogResult?>(Owner);
 
     public Task<NewTagDialogResult?> ShowNewTagAsync(NewTagDialogRequest request) =>
         new NewTagDialog(

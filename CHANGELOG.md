@@ -23,6 +23,7 @@
 - Marks on the scroll bar of a diff show where the removed and the added lines are.
 
 ### Fixed
+- A branch that is checked out in another worktree no longer offers `Checkout` or `Delete…`, which git refuses. The menu says which worktree has it, and double click, `Enter` and the branch list open that worktree. A branch of a missing worktree asks you to prune first.
 - The Pull window preselects the mode of the git settings `pull.rebase`, `branch.<name>.rebase` and `pull.ff`, unless you chose a mode before.
 - A pull with rebase of a changed working tree without autostash stops before the fetch, as `git pull` does.
 - In the `Interactive rebase` window, a group has the new message mark only when its text changed.

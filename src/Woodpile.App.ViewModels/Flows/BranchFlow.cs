@@ -37,7 +37,7 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
 
     public async Task DeleteAsync(RepoTabViewModel tab, BranchItem branch)
     {
-        if (branch.IsCurrent)
+        if (DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent, branch.Worktree) is not null)
         {
             return;
         }
@@ -99,11 +99,18 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
             remoteBranchName,
             localName,
             localBranches,
-            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token));
+            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token),
+            tab.WorktreeList.CaptureBranchWorktrees());
         main.BeginDialog(tab);
         var result = await dialogs.ShowCheckoutRemoteAsync(request);
         if (result is null || string.IsNullOrWhiteSpace(result.LocalBranchName))
         {
+            return;
+        }
+
+        if (result.CheckoutExisting && tab.WorktreeOf(result.LocalBranchName) is { } worktree)
+        {
+            await main.OpenBranchWorktreeAsync(worktree);
             return;
         }
 

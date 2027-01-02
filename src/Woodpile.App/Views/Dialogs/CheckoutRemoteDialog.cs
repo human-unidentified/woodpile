@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Media;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 
 namespace Woodpile.App.Views;
@@ -11,11 +12,13 @@ public sealed class CheckoutRemoteDialog : DialogBase
         string remoteBranchName,
         string initialLocalBranch,
         IReadOnlyList<string> existingLocalBranches,
-        Func<string, CancellationToken, Task<bool>>? validateName = null)
+        Func<string, CancellationToken, Task<bool>>? validateName = null,
+        IReadOnlyDictionary<string, BranchWorktree>? worktrees = null)
         : base("Checkout remote branch", DialogSizing.WidthOnly(520))
     {
         var remoteBranchBox = new TextBox { Text = remoteBranchName, IsReadOnly = true };
         Button? checkoutButton = null;
+        BranchWorktree? worktree = null;
         var localBranchBox = new RefNameField(
             existingLocalBranches,
             validateName,
@@ -25,7 +28,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
             {
                 if (checkoutButton is not null)
                 {
-                    checkoutButton.IsEnabled = enabled;
+                    checkoutButton.IsEnabled = enabled && worktree?.IsMissing != true;
                 }
             })
         {
@@ -63,9 +66,15 @@ public sealed class CheckoutRemoteDialog : DialogBase
             localBranchBox.Classes.Set("error", error is not null);
             SetFooterText(error, isError: error is not null);
             existingHint.IsVisible = localBranchBox.IsExisting;
-            existingHint.Text = localBranchBox.IsExisting
-                ? $"Branch '{localBranchBox.TrimmedName}' already exists. Checkout switches to it."
-                : string.Empty;
+            worktree = localBranchBox.IsExisting ? worktrees?.GetValueOrDefault(localBranchBox.TrimmedName) : null;
+            existingHint.Text = !localBranchBox.IsExisting ? string.Empty
+                : DisabledActionRules.CheckoutBlockedReason(isCurrentBranch: false, worktree)
+                    ?? $"Branch '{localBranchBox.TrimmedName}' already exists. Checkout switches to it.";
+            if (checkoutButton is not null)
+            {
+                checkoutButton.Content = worktree is { IsMissing: false } ? "Open worktree" : "Checkout";
+                checkoutButton.IsEnabled = localBranchBox.CanAccept && worktree?.IsMissing != true;
+            }
             trackBox.IsEnabled = !localBranchBox.IsExisting && localBranchBox.IsValid;
         }
 
@@ -74,7 +83,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
         AddCancelButton("Cancel", () => Close(null));
         checkoutButton = AddPrimaryButton("Checkout", () =>
         {
-            if (localBranchBox.CanAccept)
+            if (localBranchBox.CanAccept && worktree?.IsMissing != true)
             {
                 Close(new CheckoutRemoteDialogResult(
                     localBranchBox.TrimmedName,
@@ -82,7 +91,6 @@ public sealed class CheckoutRemoteDialog : DialogBase
                     localBranchBox.IsExisting));
             }
         });
-        checkoutButton.IsEnabled = false;
         UpdateValidation();
         _ = localBranchBox.ValidateInitialAsync();
     }

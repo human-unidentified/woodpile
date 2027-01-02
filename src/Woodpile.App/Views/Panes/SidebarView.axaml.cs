@@ -820,6 +820,12 @@ public sealed partial class SidebarView : Border
             return;
         }
 
+        if (branch.Worktree is { } worktree)
+        {
+            await viewModel.OpenBranchWorktreeAsync(worktree);
+            return;
+        }
+
         await Owner.RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
     }
 }

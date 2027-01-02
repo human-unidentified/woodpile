@@ -512,15 +512,14 @@ public sealed partial class WorktreeListViewModel
 
     internal bool UpdateBranchWorktreeMap(IReadOnlyList<WorktreeInfo> worktrees)
     {
-        var previous = new Dictionary<string, string>(_branchWorktrees, StringComparer.Ordinal);
+        var previous = new Dictionary<string, BranchWorktree>(_branchWorktrees, StringComparer.Ordinal);
         _branchWorktrees.Clear();
         foreach (var worktree in worktrees)
         {
-            if (!worktree.IsMain
-                && !string.IsNullOrEmpty(worktree.Branch)
+            if (!string.IsNullOrEmpty(worktree.Branch)
                 && !PathText.Same(worktree.Path, RepoPath))
             {
-                _branchWorktrees[worktree.Branch] = worktree.Path;
+                _branchWorktrees[worktree.Branch] = new BranchWorktree(worktree.Path, worktree.IsPrunable);
             }
         }
 
@@ -529,9 +528,9 @@ public sealed partial class WorktreeListViewModel
             return true;
         }
 
-        foreach (var (branch, path) in previous)
+        foreach (var (branch, other) in previous)
         {
-            if (!_branchWorktrees.TryGetValue(branch, out var current) || !string.Equals(current, path, StringComparison.Ordinal))
+            if (!_branchWorktrees.TryGetValue(branch, out var current) || current != other)
             {
                 return true;
             }
