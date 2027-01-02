@@ -57,7 +57,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         catch (OperationCanceledException)
         {
             cancelled = true;
-            error = progress.StopRequested && kind != ProgressKind.Network
+            error = progress.StopRequested && progress.Kind != ProgressKind.Network
                 ? ProgressStopText.StoppedMessage
                 : "Operation cancelled.";
         }
@@ -83,7 +83,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             {
                 progress.Title = cancelled ? title.Cancelled : failedTitle;
             }
-            else if (progress.StopRequested && kind != ProgressKind.Network)
+            else if (progress.StopRequested && progress.Kind != ProgressKind.Network)
             {
                 progress.Detail = ProgressStopText.StoppedAfterStep;
             }
@@ -94,9 +94,9 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             progress.Dismiss();
         }
 
-        if (offerAbort && progress.StopRequested && kind != ProgressKind.Network)
+        if (offerAbort && progress.StopRequested && progress.Kind != ProgressKind.Network)
         {
-            await OfferRecoveryAfterStopAsync(tab, kind, cancelled);
+            await OfferRecoveryAfterStopAsync(tab, progress.Kind, cancelled);
         }
 
         return error;

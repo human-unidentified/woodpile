@@ -162,6 +162,18 @@ public sealed partial class TabProgress : ObservableObject
         _timer.Start();
     }
 
+    /// <summary>For a command with more than one step: what Stop can do changes with the step.</summary>
+    public void ChangeKind(ProgressKind kind)
+    {
+        if (!_ui.CheckAccess())
+        {
+            _ui.Post(() => ChangeKind(kind));
+            return;
+        }
+
+        Kind = kind;
+    }
+
     public void Append(string chunk)
     {
         if (string.IsNullOrEmpty(chunk))

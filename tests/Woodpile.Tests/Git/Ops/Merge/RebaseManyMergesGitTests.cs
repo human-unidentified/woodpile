@@ -167,6 +167,7 @@ public sealed class RebaseManyMergesGitTests : IDisposable
         var git = await new GitLocator().LocateAsync();
         var runner = new GitRunner(git.ExecutablePath, log, version: GitVersion.Parse(git.Version));
         await new PullCheck(runner).RunAsync(
-            _repo.RepoPath, rebase: true, source: null, expectedUpstream: null, confirmedLosses: null, onOutput: null, CancellationToken.None);
+            _repo.RepoPath, rebase: true, source: null, expectedUpstream: null, confirmedLosses: null, onOutput: null,
+            rebasing: true, "pull", CancellationToken.None);
     }
 }

@@ -221,13 +221,19 @@ public sealed class RemoteOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Does what "git pull" does in two steps. The user can stop the fetch. The merge or the rebase after it runs to its
+    /// end.
+    /// </summary>
+    /// <param name="onIntegrate">Runs once, on any thread, when the step that the user cannot stop starts.</param>
     public async Task<GitResult> PullWithOptionsAsync(
         string repoPath,
         PullOptions options,
         Action<string>? onOutput = null,
+        Action? onIntegrate = null,
         CancellationToken cancellationToken = default)
     {
-        // git pull drops --end-of-options before it runs git fetch, so a name with a leading dash is refused here.
+        // A branch of "git fetch" that starts with a dash is not a safe refspec, so such a name is refused here.
         if (options.Remote?.StartsWith('-') == true || options.RemoteBranch?.StartsWith('-') == true)
         {
             throw new ArgumentException("Remote and branch names must not start with '-'.", nameof(options));
@@ -238,73 +244,37 @@ public sealed class RemoteOps
             throw new ArgumentException("Give both the remote and the branch, or neither.", nameof(options));
         }
 
-        var mergeOptions = new List<string>();
-        if (!options.Rebase && !options.FastForwardOnly)
-        {
-            if (!options.CommitMerged)
-            {
-                mergeOptions.Add("--no-commit");
-            }
-
-            if (options.IncludeMessages)
-            {
-                mergeOptions.Add("--log");
-            }
-
-            if (options.NoFastForward)
-            {
-                mergeOptions.Add("--no-ff");
-            }
-        }
+        var integration = new PullIntegration(_runner, repoPath, options);
+        await integration.PrepareAsync(cancellationToken).ConfigureAwait(false);
+        (string Remote, string Branch)? source = options is { Remote: { } remote, RemoteBranch: { } branch } ? (remote, branch) : null;
+        var check = new PullCheck(_runner);
+        var fetched = await check.RunAsync(
+            repoPath, options.Rebase, source, options.ExpectedUpstream, options.ConfirmedLosses, onOutput,
+            integration.Rebasing, integration.ReflogAction, cancellationToken).ConfigureAwait(false);
 
         var encoding = !options.Rebase && !options.FastForwardOnly && !options.IncludeMessages
             ? await new MergeCommitEncoding(_runner)
                 .ForPullAsync(repoPath, options.Remote, options.RemoteBranch, cancellationToken)
                 .ConfigureAwait(false)
             : [];
-        return await RunPullAsync(
-            repoPath,
-            encoding,
-            options.Rebase ? "--rebase" : options.FastForwardOnly ? "--ff-only" : "--no-rebase",
-            [.. mergeOptions],
-            options is { Remote: { } remote, RemoteBranch: { } branch } ? (remote, branch) : null,
-            options.ExpectedUpstream,
-            options.ConfirmedLosses,
-            onOutput,
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<GitResult> RunPullAsync(
-        string repoPath,
-        string[] encoding,
-        string strategy,
-        string[] mergeOptions,
-        (string Remote, string Branch)? source,
-        string? expectedUpstream,
-        IReadOnlyList<string>? confirmedLosses,
-        Action<string>? onOutput,
-        CancellationToken cancellationToken)
-    {
-        var rebase = strategy == "--rebase";
-        await new PullCheck(_runner).RunAsync(repoPath, rebase, source, expectedUpstream, confirmedLosses, onOutput, cancellationToken).ConfigureAwait(false);
-        string[] sourceArguments = source is { } named ? ["--end-of-options", named.Remote, named.Branch] : [];
         // The question before this rebase names one branch, so no other branch moves with it.
-        string[] settings = expectedUpstream is null ? encoding : [.. encoding, "-c", "rebase.updateRefs=false"];
-        string[] arguments = [.. settings, "pull", strategy, .. mergeOptions, "--progress", .. sourceArguments];
-        var backup = rebase
-            ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
+        string[] settings = options.ExpectedUpstream is null ? encoding : [.. encoding, "-c", "rebase.updateRefs=false"];
+
+        // Another program can fetch while the checks run. The merge takes FETCH_HEAD, so it must be the checked one.
+        if (!fetched.Heads.SequenceEqual(await check.ReadFetchedAsync(repoPath, cancellationToken).ConfigureAwait(false)))
+        {
+            throw new InvalidOperationException("Another fetch ran during the pull. Pull again.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        onIntegrate?.Invoke();
+        var backup = options.Rebase
+            ? await CreateRebaseBackupAsync(repoPath, CancellationToken.None).ConfigureAwait(false)
             : null;
         GitResult result;
         try
         {
-            result = await _runner.RunAsync(
-                repoPath,
-                arguments,
-                new GitOptions { ThrowOnError = false },
-                cancellationToken: cancellationToken,
-                onOutput: onOutput).ConfigureAwait(false);
-
-            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, MergeExitCheck.MergeOrRebase, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
+            result = await integration.RunAsync(fetched, settings, onOutput, CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {

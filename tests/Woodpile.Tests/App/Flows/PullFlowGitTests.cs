@@ -480,7 +480,8 @@ public sealed class PullFlowGitTests : IDisposable
     private static PullDialogResult Choice(bool noFastForward = false, bool rebase = false) =>
         new("origin", "main", CommitMerged: true, IncludeMessages: false, noFastForward, rebase, FastForwardOnly: false);
 
-    private string Refs() => _repo.Run("for-each-ref").StandardOutput + Head(_repo);
+    // Without the remote-tracking refs: the fetch of a pull moves them also when the user then cancels.
+    private string Refs() => string.Join('\n', _repo.Run("for-each-ref").StandardOutput.Split('\n').Where(line => !line.Contains("\trefs/remotes/", StringComparison.Ordinal))) + Head(_repo);
 
     private async Task OpenAsync()
     {
