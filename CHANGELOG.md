@@ -5,6 +5,7 @@
 ### Changed
 - The menu of a commit and of a branch is shorter and grouped. `Reset … to here`, `Edit history` and `Remote` are submenus. The name of the branch or tag is no longer the first row, and `Backups…` stays only in `Actions`.
 - All context menus use the same group order. An action that cannot run is grey and its tooltip says why, and destructive actions are red.
+- A splitter shows a line when the pointer is on it and while you drag it, in all windows.
 - A file in the commit window has a menu with `Open`, `Copy path`, `External diff` and `File history at this commit in Browse files`, and `Ctrl+D` opens `External diff`. The message has `Copy` and `Copy message`.
 - The commit window has visible borders, a `Files` header with the file count and the tree button, the parents of the commit and `Show in History`. Drag the line below the header to change its height. The first file has the focus when the window opens.
 
