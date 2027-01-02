@@ -5,7 +5,7 @@ namespace Woodpile.Tests.App;
 public sealed class SourceSizeGuardTests
 {
     // Each limit is the current number of lines. Lower it when the files shrink.
-    private const int MainWindowCodeLimit = 4603;
+    private const int MainWindowCodeLimit = 4601;
     private const int MainWindowMarkupLimit = 376;
     private const int RepoTabViewModelLimit = 6920;
 

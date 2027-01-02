@@ -357,7 +357,12 @@ internal sealed partial class DiffCanvas : Control
         var selectAll = new MenuItem { Header = "Select all", InputGesture = new KeyGesture(Key.A, gesture) };
         selectAll.Click += (_, _) => SelectAll();
         var menu = new ContextMenu { ItemsSource = new[] { _copyItem, selectAll } };
-        menu.Opening += (_, _) => _copyItem.IsEnabled = !_textSelection.IsEmpty;
+        ToolTip.SetShowOnDisabled(_copyItem, true);
+        menu.Opening += (_, _) =>
+        {
+            _copyItem.IsEnabled = !_textSelection.IsEmpty;
+            ToolTip.SetTip(_copyItem, _copyItem.IsEnabled ? null : "Select text first.");
+        };
         return menu;
     }
 

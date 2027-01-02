@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Ops;
 
@@ -59,41 +58,21 @@ public sealed partial class MainWindow
         var tagName = item.Name;
         var remote = await tab.ResolveRemoteAsync(viewModel.PushRemote);
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action, bool isEnabled = true)
-        {
-            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
-            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(menuItem);
-        }
-
-        flyout.Items.Add(new MenuItem
-        {
-            Header = new TextBlock
-            {
-                Text = tagName,
-                FontFamily = UiTokens.MonoFontFamily,
-            },
-            IsEnabled = false,
-        });
-        flyout.Items.Add(new Separator());
-        AddAction("Checkout (detached HEAD)", () => viewModel.Tags.CheckoutDetachedAsync(tab, tagName, item.Sha));
-        AddAction(
-            "New branch from tag...",
+        var menu = new MenuBuilder(flyout, RunUiAsync);
+        menu.Item("Checkout (detached HEAD)…", () => viewModel.Tags.CheckoutDetachedAsync(tab, tagName, item.Sha));
+        menu.Separator();
+        menu.Item(
+            remote is null ? "Push tag" : $"Push to {MenuBuilder.Literal(remote)}",
+            () => remote is null ? Task.CompletedTask : viewModel.Tags.PushAsync(tab, tagName, remote),
+            isEnabled: remote is not null,
+            disabledTip: DisabledActionRules.NoRemoteReason);
+        menu.Separator();
+        menu.Item(
+            "New branch from tag…",
             () => viewModel.Branches.CreateAsync(tab, item.Sha, $"From tag: {tagName}"));
-        AddAction(
-            remote is null ? "Push tag" : $"Push to {remote}",
-            async () =>
-            {
-                if (remote is null)
-                {
-                    return;
-                }
-
-                await viewModel.Tags.PushAsync(tab, tagName, remote);
-            },
-            isEnabled: remote is not null);
-        AddAction("Copy name", () => CopyTextAsync(tagName));
-        AddAction("Delete...", () => viewModel.Tags.DeleteAsync(tab, tagName, remote));
+        menu.Separator();
+        menu.Item("Copy name", () => CopyTextAsync(tagName));
+        menu.Item("Delete…", () => viewModel.Tags.DeleteAsync(tab, tagName, remote), foreground: LookupBrush("WpDangerBrush"));
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
@@ -122,84 +101,70 @@ public sealed partial class MainWindow
     {
         var remoteBranchName = item.Name;
         var onBranch = !tab.Head.IsDetached;
-        var currentBranch = tab.Head.Branch ?? "HEAD";
+        var currentBranch = MenuBuilder.Literal(tab.Head.Branch ?? "HEAD");
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action, bool isEnabled = true, IBrush? foreground = null)
-        {
-            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
-            if (foreground is not null)
-            {
-                menuItem.Foreground = foreground;
-            }
+        var menu = new MenuBuilder(flyout, RunUiAsync);
+        var viewModel = (MainWindowViewModel)DataContext!;
+        var detachedReason = onBranch ? null : DisabledActionRules.DetachedHeadReason;
 
-            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(menuItem);
-        }
+        menu.Item(
+            "Checkout as local branch…",
+            () => viewModel.Branches.CheckoutRemoteAsync(tab, remoteBranchName),
+            isDefault: true);
+        menu.Separator();
 
-        AddAction("Checkout as local branch...", () => ((MainWindowViewModel)DataContext!).Branches.CheckoutRemoteAsync(tab, remoteBranchName));
-        MenuBuilder.SetDefault((MenuItem)flyout.Items[^1]!, true);
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            AddAction(
-                "Pull into current...",
-                () => viewModel.Pull.RunAsync(tab, remoteBranchName),
-                isEnabled: onBranch);
-            AddAction(
-                $"Merge into {currentBranch}...",
-                () => viewModel.Merge.ConfirmAndMergeAsync(tab, remoteBranchName));
-        }
-        AddAction(
-            $"Rebase {currentBranch} onto this branch...",
+        menu.Item(
+            "Pull into current…",
+            () => viewModel.Pull.RunAsync(tab, remoteBranchName),
+            isEnabled: onBranch,
+            disabledTip: detachedReason);
+        menu.Item(
+            $"Merge into {currentBranch}…",
+            () => viewModel.Merge.ConfirmAndMergeAsync(tab, remoteBranchName));
+        menu.Item(
+            $"Rebase {currentBranch} onto this branch…",
             () => ConfirmAndRebaseBranchAsync(tab, remoteBranchName, $"refs/remotes/{remoteBranchName}"),
-            isEnabled: onBranch);
+            isEnabled: onBranch,
+            disabledTip: detachedReason);
+        menu.Item(
+            "Compare with HEAD",
+            () => viewModel.BranchCompare.CompareRemoteBranchAsync(tab, remoteBranchName));
+        menu.Separator();
+
         var resetRev = string.IsNullOrEmpty(item.Sha) ? $"refs/remotes/{remoteBranchName}" : item.Sha;
-        var resetItem = new MenuItem { Header = $"Reset {currentBranch} to this", IsEnabled = onBranch };
-        void AddResetAction(string header, ResetMode mode, string detail)
-        {
-            var resetAction = new MenuItem { Header = header };
-            resetAction.Click += async (_, _) => await RunUiAsync(
+        var reset = menu.Submenu($"Reset {currentBranch} to this", isEnabled: onBranch);
+        SetDisabledHint(reset, detachedReason);
+        void AddResetAction(string header, ResetMode mode, string detail, IBrush? foreground = null) =>
+            menu.ChildItem(
+                reset,
+                header,
                 () => ConfirmAndResetAsync(tab, resetRev, remoteBranchName, remoteBranchName, mode, detail),
-                header);
-            resetItem.Items.Add(resetAction);
-        }
+                foreground: foreground);
 
-        AddResetAction("Soft", ResetMode.Soft, "Changes stay staged.");
-        AddResetAction("Mixed", ResetMode.Mixed, "Changes stay in the working tree.");
-        AddResetAction("Hard...", ResetMode.Hard, "Changes are discarded.");
-        flyout.Items.Add(resetItem);
-        var prIsBaseBranch = false;
+        AddResetAction("Soft, keep staged…", ResetMode.Soft, "Changes stay staged.");
+        AddResetAction("Mixed, keep in working tree…", ResetMode.Mixed, "Changes stay in the working tree.");
+        menu.ChildSeparator(reset);
+        AddResetAction("Hard, discard changes…", ResetMode.Hard, "Changes are discarded.", LookupBrush("WpDangerBrush"));
+
         var prBranchName = tab.SplitKnownRemoteBranch(remoteBranchName)?.Branch ?? string.Empty;
-        if (DataContext is MainWindowViewModel baseViewModel)
-        {
-            prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
-                prBranchName,
-                ResolveBaseBranchName(baseViewModel, tab));
-        }
-
-        AddAction(
-            "Create pull request...",
+        var prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(prBranchName, ResolveBaseBranchName(viewModel, tab));
+        menu.Item(
+            "Create pull request…",
             async () =>
             {
-                if (DataContext is MainWindowViewModel prViewModel
-                    && await SplitRemoteBranchOrShowErrorAsync(tab, remoteBranchName, "Create pull request") is var (prRemote, prBranch))
+                if (await SplitRemoteBranchOrShowErrorAsync(tab, remoteBranchName, "Create pull request") is var (prRemote, prBranch))
                 {
-                    await CreatePullRequestAsync(prViewModel, tab, prRemote, prBranch);
+                    await CreatePullRequestAsync(viewModel, tab, prRemote, prBranch);
                 }
             },
-            isEnabled: !prIsBaseBranch);
-        if (prIsBaseBranch && flyout.Items[^1] is MenuItem prItem)
-        {
-            ToolTip.SetShowOnDisabled(prItem, true);
-            ToolTip.SetTip(prItem, PullRequestBranchRule.BaseBranchHint(prBranchName));
-        }
+            isEnabled: !prIsBaseBranch,
+            disabledTip: prIsBaseBranch ? PullRequestBranchRule.BaseBranchHint(prBranchName) : null);
+        menu.Separator();
 
-        AddAction(
-            "Compare with HEAD",
-            () => ((MainWindowViewModel)DataContext!).BranchCompare.CompareRemoteBranchAsync(tab, remoteBranchName));
-        AddAction("Copy name", () => CopyTextAsync(remoteBranchName));
-        AddAction(
-            "Delete remote branch...",
-            () => ((MainWindowViewModel)DataContext!).Branches.DeleteRemoteAsync(tab, item),
+        menu.Item("Copy name", () => CopyTextAsync(remoteBranchName));
+        menu.Item(
+            "Delete remote branch…",
+            () => viewModel.Branches.DeleteRemoteAsync(tab, item),
             foreground: LookupBrush("WpDangerBrush"));
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
@@ -299,9 +264,11 @@ public sealed partial class MainWindow
         var flyout = new MenuFlyout();
         var menu = new MenuBuilder(flyout, RunUiAsync);
         menu.Item("Show changes", () => viewModel.Stashes.ShowDiffAsync(tab, entry));
+        menu.Separator();
         menu.Item("Apply", () => viewModel.Stashes.ApplyAsync(tab, entry));
         menu.Item("Pop", () => viewModel.Stashes.PopAsync(tab, entry));
-        menu.Item("Drop...", () => viewModel.Stashes.DropAsync(tab, entry));
+        menu.Separator();
+        menu.Item("Drop…", () => viewModel.Stashes.DropAsync(tab, entry), foreground: LookupBrush("WpDangerBrush"));
         flyout.ShowAt(button, showAtPointer: showAtPointer);
     }
 }

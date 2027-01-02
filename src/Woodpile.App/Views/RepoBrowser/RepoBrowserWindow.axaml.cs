@@ -518,7 +518,7 @@ public sealed partial class RepoBrowserWindow : Window
             ? "Select a file first."
             : DisabledActionRules.SaveAsBlockedReason(snapshot, viewModel.IsAvailable);
         AddItem(
-            "Save as...",
+            "Save as…",
             () => snapshot is null || actions is null
                 ? Task.CompletedTask
                 : actions.SaveAsAsync(session, snapshot, token),

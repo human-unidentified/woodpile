@@ -73,5 +73,5 @@ public sealed class WorktreeLabelsWindowTests(HeadlessApp app)
             : null;
 
     private static MenuItem? FindEditItem(WindowDriver driver) =>
-        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Edit labels..."));
+        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Edit labels…"));
 }

@@ -1053,27 +1053,27 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             tab.SetRefreshMode(RefreshMode.Paused);
 
             await OpenRemoteBranchMenuAsync(driver);
-            Assert.True(RemoteAction(driver, "Pull into current...")!.IsEffectivelyEnabled);
-            Assert.True(RemoteAction(driver, "Rebase main onto this branch...")!.IsEffectivelyEnabled);
+            Assert.True(RemoteAction(driver, "Pull into current…")!.IsEffectivelyEnabled);
+            Assert.True(RemoteAction(driver, "Rebase main onto this branch…")!.IsEffectivelyEnabled);
             Assert.True(RemoteAction(driver, "Reset main to this")!.IsEffectivelyEnabled);
             WindowDriver.Press(driver.Window, PhysicalKey.Escape);
-            await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current...") is null);
+            await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current…") is null);
 
             repo.Run("checkout", "--quiet", "--detach");
             await tab.RefreshStatusAsync();
             await OpenRemoteBranchMenuAsync(driver);
-            Assert.False(RemoteAction(driver, "Pull into current...")!.IsEffectivelyEnabled);
-            Assert.False(RemoteAction(driver, "Rebase HEAD onto this branch...")!.IsEffectivelyEnabled);
+            Assert.False(RemoteAction(driver, "Pull into current…")!.IsEffectivelyEnabled);
+            Assert.False(RemoteAction(driver, "Rebase HEAD onto this branch…")!.IsEffectivelyEnabled);
             Assert.False(RemoteAction(driver, "Reset HEAD to this")!.IsEffectivelyEnabled);
             WindowDriver.Press(driver.Window, PhysicalKey.Escape);
-            await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current...") is null);
+            await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current…") is null);
         });
     }
 
     private static async Task OpenRemoteBranchMenuAsync(WindowDriver driver)
     {
         RemoteRow(driver, "origin/main")!.RaiseEvent(new ContextRequestedEventArgs());
-        await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current...") is not null);
+        await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current…") is not null);
     }
 
     private static MenuItem? RemoteAction(WindowDriver driver, string header) =>
