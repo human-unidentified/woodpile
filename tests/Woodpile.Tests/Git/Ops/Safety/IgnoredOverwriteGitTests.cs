@@ -600,6 +600,94 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("merge")]
+    [InlineData("rebase")]
+    [InlineData("cherry-pick")]
+    [InlineData("abort")]
+    public async Task LinkedWorktree_KeepsAnIgnoredFile(string way)
+    {
+        const string local = "app.local";
+        if (way == "abort")
+        {
+            CommitFile(local, "tracked\n");
+            _repo.Run("switch", "--quiet", "-c", "side");
+            _repo.Run("rm", "--quiet", "--", local);
+            CommitFile("file.txt", "side\n");
+            _repo.Run("switch", "--quiet", "main");
+        }
+        else
+        {
+            CommitOnSide(local);
+        }
+
+        await WithLinkedWorktreeAsync(async worktree =>
+        {
+            var path = Path.Combine(worktree, local);
+            if (way == "abort")
+            {
+                File.WriteAllText(Path.Combine(worktree, "file.txt"), "worktree\n");
+                _repo.Run("-C", worktree, "commit", "--quiet", "-a", "-m", "Worktree");
+                await _merges.MergeAsync(worktree, "side", cancellationToken: TestContext.Current.CancellationToken);
+                Assert.False(File.Exists(path));
+            }
+
+            File.WriteAllText(path, Mine);
+            var head = _repo.Run("-C", worktree, "rev-parse", "HEAD").StandardOutput;
+
+            var token = TestContext.Current.CancellationToken;
+            var error = await Record.ExceptionAsync(() => way switch
+            {
+                "merge" => _merges.MergeAsync(worktree, "side", cancellationToken: token),
+                "rebase" => _merges.RebaseAsync(worktree, "side", cancellationToken: token),
+                "cherry-pick" => _merges.CherryPickAsync(worktree, Sha("side"), cancellationToken: token),
+                _ => _merges.AbortAsync(worktree, RepoState.Merging, cancellationToken: token),
+            });
+
+            Assert.Equal(Mine, File.ReadAllText(path));
+            Assert.Equal(head, _repo.Run("-C", worktree, "rev-parse", "HEAD").StandardOutput);
+            Assert.Contains($"not in git: {local}. ", Assert.IsType<InvalidOperationException>(error).Message, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task LinkedWorktree_ScansNameTheIgnoredFile()
+    {
+        const string local = "app.local";
+        CommitOnSide(local);
+
+        await WithLinkedWorktreeAsync(async worktree =>
+        {
+            _repo.Run("-C", worktree, "reset", "--quiet", "--hard", "side");
+            var backup = await _rewrites.CreateBackupAsync(worktree, cancellationToken: TestContext.Current.CancellationToken);
+            _repo.Run("-C", worktree, "reset", "--quiet", "--hard", "main");
+            File.WriteAllText(Path.Combine(worktree, local), Mine);
+            var reset = new HardResetOps(
+                await RepoSession.OpenAsync(_repo.Runner, worktree, cancellationToken: TestContext.Current.CancellationToken), new FakeBin());
+
+            var resetScan = await reset.ScanAsync("side", TestContext.Current.CancellationToken);
+            var restoreScan = await _rewrites.ScanRestoreAsync(worktree, backup.RefName, stashLocalChanges: false, TestContext.Current.CancellationToken);
+
+            Assert.Contains(local, resetScan.Files);
+            Assert.Contains(local, restoreScan.Files);
+        });
+    }
+
+    private async Task WithLinkedWorktreeAsync(Func<string, Task> test)
+    {
+        var parent = Directory.CreateTempSubdirectory("woodpile-worktree-").FullName;
+        try
+        {
+            var worktree = Path.Combine(parent, "linked");
+            _repo.Run("worktree", "add", "--quiet", "-b", "linked", worktree, "main");
+            await test(worktree);
+        }
+        finally
+        {
+            TestDirectory.Delete(parent);
+        }
+    }
+
     private static void IgnoreSecret(TempRepo repo) =>
         File.AppendAllText(Path.Combine(repo.RepoPath, ".git", "info", "exclude"), "*.local\n");
 
