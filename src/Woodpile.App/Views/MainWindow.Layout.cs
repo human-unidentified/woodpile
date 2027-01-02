@@ -164,14 +164,6 @@ public sealed partial class MainWindow
             LayoutLimits.HistoryMinHeightFor(chrome, rowHeight));
     }
 
-    private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
-    {
-        if (viewModel.SidebarMode == SidebarMode.Pinned && sidebarBorder.IsVisible && sidebarBorder.Bounds.Width > 0)
-        {
-            viewModel.SidebarWidth = Math.Max(LayoutLimits.SidebarMinWidth, sidebarBorder.Bounds.Width);
-        }
-    }
-
     private void OnMenuLayoutClick(object? sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: string layout } && DataContext is MainWindowViewModel viewModel)
