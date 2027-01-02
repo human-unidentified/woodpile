@@ -23,6 +23,7 @@ public sealed partial class InteractiveRebaseView : UserControl
         FilesList.AddHandler(KeyDownEvent, OnFilesKeyDown, RoutingStrategies.Tunnel);
         FilesList.AddHandler(Button.ClickEvent, OnFolderChevronClick);
         FilesList.SizeChanged += _filesSync.OnSizeChanged;
+        InitializeDrag();
     }
 
     public void FocusSelected() => RevealSelected(focus: true);
@@ -50,6 +51,7 @@ public sealed partial class InteractiveRebaseView : UserControl
             return;
         }
 
+        EndDrag();
         _viewModel = null;
         viewModel.ItemsChanged -= ShowItems;
         viewModel.Details.CommitSelectionChanged -= _filesSync.ApplySelection;
@@ -65,6 +67,8 @@ public sealed partial class InteractiveRebaseView : UserControl
             return;
         }
 
+        // The dragged line belongs to the old list.
+        EndDrag();
         var hadFocus = RowsList.IsKeyboardFocusWithin;
         _isShowingItems = true;
         try

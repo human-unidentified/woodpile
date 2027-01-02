@@ -117,6 +117,40 @@ public sealed class RebaseEditor
         : _rows[index + 1].IsDeleted ? "The previous commit is deleted. Restore it or move this commit."
         : null;
 
+    /// <param name="slot">The place between the rows before the move, from 0 to the number of rows.</param>
+    /// <returns>The new row of the moved one.</returns>
+    public int MoveTo(int index, int slot)
+    {
+        SaveStep();
+        var row = _rows[index];
+        _rows.RemoveAt(index);
+        var target = slot > index ? slot - 1 : slot;
+        _rows.Insert(target, row);
+        return target;
+    }
+
+    /// <returns>The row of the group.</returns>
+    public int SquashInto(int index, int into)
+    {
+        SaveStep();
+        return Merge(index, into);
+    }
+
+    /// <returns>The row of the commit that left the group.</returns>
+    public int TakeOutTo(int index, string sha, int slot)
+    {
+        SaveStep();
+        return TakeOutCore(index, sha, slot);
+    }
+
+    /// <returns>The row of the group that got the commit.</returns>
+    public int SquashMemberInto(int index, string sha, int into)
+    {
+        SaveStep();
+        TakeOutCore(index, sha, index);
+        return Merge(index, into > index ? into + 1 : into);
+    }
+
     public void Squash(int index)
     {
         SaveStep();

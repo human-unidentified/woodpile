@@ -5,6 +5,12 @@
              xmlns:views="using:Woodpile.App.Views"
              x:Class="Woodpile.App.Views.InteractiveRebaseView"
              x:DataType="vm:InteractiveRebaseViewModel">
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem.dragging">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </UserControl.Styles>
+
     <Grid RowDefinitions="Auto,3*,6,4*">
         <Border Classes="banner" IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
@@ -99,6 +105,25 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <Canvas x:Name="DropCanvas" IsHitTestVisible="False" ClipToBounds="True">
+                <Border x:Name="DropLine"
+                        Height="2"
+                        IsVisible="False"
+                        Background="{DynamicResource WoodpileAccentTextBrush}" />
+                <Border x:Name="DropFrame"
+                        IsVisible="False"
+                        BorderThickness="2"
+                        CornerRadius="4"
+                        BorderBrush="{DynamicResource WoodpileAccentTextBrush}">
+                    <Border HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            CornerRadius="0,0,0,4"
+                            Padding="8,1"
+                            Background="{DynamicResource WoodpileAccentTextBrush}">
+                        <TextBlock Text="Squash" Classes="caption" Foreground="{DynamicResource WpBgBrush}" />
+                    </Border>
+                </Border>
+            </Canvas>
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Space8}">
                 <Button x:Name="ResetButton"
                         Classes="outline"

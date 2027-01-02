@@ -1,3 +1,4 @@
+using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
@@ -58,6 +59,23 @@ public sealed class RebasePlanGitTests
         Assert.False(File.Exists(Path.Combine(repo.RepoPath, "two.txt")));
         Assert.True(File.Exists(Path.Combine(repo.RepoPath, "one.txt")));
         Assert.Equal("Ann Example", repo.Run("log", "-1", "--format=%an").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task RunAsync_CommitDroppedOntoAnOlderOne_KeepsTheOrderOfTheWindow()
+    {
+        using var repo = new TempRepo();
+        var commits = CreateIndependentCommits(repo);
+        var tree = Tree(repo, "HEAD");
+        var editor = new RebaseEditor(await new RebaseRangeReader(repo.Runner).ReadDownToAsync(repo.RepoPath, commits[1], Token));
+
+        editor.SquashInto(0, 2);
+        var plan = editor.ToPlan();
+        await RunAsync(repo, plan.BaseSha, [.. plan.Steps]);
+
+        Assert.Equal(["Base", "One", "Two"], Subjects(repo));
+        Assert.Equal("One\n\nThree", repo.Run("log", "-1", "--format=%B", "HEAD^").StandardOutput.Trim());
+        Assert.Equal(tree, Tree(repo, "HEAD"));
     }
 
     [Fact]

@@ -211,6 +211,109 @@ public sealed class RebaseEditorTests
         Assert.False(editor.CanUndo);
     }
 
+    [Theory]
+    [InlineData(2, 0, "c1 c3 c4 c2", 0)]
+    [InlineData(0, 3, "c1 c4 c2 c3", 2)]
+    [InlineData(3, 0, "c2 c3 c4 c1", 0)]
+    [InlineData(0, 4, "c4 c1 c2 c3", 3)]
+    public void MoveTo_PutsTheRowInTheSlot(int index, int slot, string order, int result)
+    {
+        var editor = Create(4);
+
+        Assert.Equal(result, editor.MoveTo(index, slot));
+
+        Assert.Equal(order.Split(' '), editor.ToPlan().Steps.Select(step => step.Sha));
+    }
+
+    [Theory]
+    [InlineData(0, 2, 1, "c2 c4")]
+    [InlineData(3, 1, 1, "c1 c3")]
+    public void SquashInto_PutsTheLowerRowFirst(int index, int into, int result, string group)
+    {
+        var editor = Create(4);
+
+        Assert.Equal(result, editor.SquashInto(index, into));
+
+        Assert.Equal(group.Split(' '), editor.Rows[result].Commits.Select(commit => commit.Sha));
+        Assert.Null(editor.Error);
+    }
+
+    [Theory]
+    [InlineData(0, 1, 0, "c3,c4,c1,c2")]
+    [InlineData(1, 0, 0, "c1,c2,c3,c4")]
+    public void SquashInto_JoinsTwoGroups(int index, int into, int result, string order)
+    {
+        var editor = Create(4);
+        editor.Squash(0);
+        editor.Squash(1);
+
+        Assert.Equal(result, editor.SquashInto(index, into));
+
+        var group = Assert.Single(editor.Rows);
+        Assert.Equal(order.Split(',').Order(), group.Commits.Select(commit => commit.Sha).Order());
+        Assert.Null(editor.Error);
+    }
+
+    [Theory]
+    [InlineData(0, "c4", 1, "c1 c2 c4", 1)]
+    [InlineData(1, "c2", 0, "c2 c3 c4", 0)]
+    public void SquashMemberInto_MovesOneCommitBetweenGroups(int index, string sha, int into, string group, int result)
+    {
+        var editor = Create(4);
+        editor.Squash(0);
+        editor.Squash(1);
+
+        Assert.Equal(result, editor.SquashMemberInto(index, sha, into));
+
+        Assert.Equal(group.Split(' ').Order(), editor.Rows[result].Commits.Select(commit => commit.Sha).Order());
+        Assert.Equal(2, editor.Rows.Count);
+        Assert.Null(editor.Error);
+    }
+
+    [Fact]
+    public void RandomActions_KeepEveryCommitOnce()
+    {
+        var random = new Random(76);
+        var editor = Create(6);
+        var all = editor.ToPlan().Steps.Select(step => step.Sha).Order().ToList();
+        for (var i = 0; i < 500; i++)
+        {
+            var index = random.Next(editor.Rows.Count);
+            var other = (index + 1 + random.Next(Math.Max(1, editor.Rows.Count - 1))) % editor.Rows.Count;
+            var slot = random.Next(editor.Rows.Count + 1);
+            var row = editor.Rows[index];
+            var sha = row.Commits[random.Next(row.Commits.Count)].Sha;
+            var canSquash = other != index && !row.IsDeleted && !editor.Rows[other].IsDeleted;
+            switch (random.Next(7))
+            {
+                case 0:
+                    editor.MoveTo(index, slot);
+                    break;
+                case 1 when canSquash:
+                    editor.SquashInto(index, other);
+                    break;
+                case 2 when row.IsGroup:
+                    editor.TakeOutTo(index, sha, slot);
+                    break;
+                case 3 when row.IsGroup && canSquash:
+                    editor.SquashMemberInto(index, sha, other);
+                    break;
+                case 4:
+                    editor.ToggleDeleted(index);
+                    break;
+                case 5 when row.IsGroup:
+                    editor.Ungroup(index);
+                    break;
+                case 6:
+                    editor.Undo();
+                    break;
+            }
+
+            Assert.Equal(all, editor.ToPlan().Steps.Select(step => step.Sha).Order());
+            Assert.True(editor.Error is null or "Keep at least one commit.", editor.Error);
+        }
+    }
+
     private static string[] Steps(RebaseEditor editor) =>
         editor.ToPlan().Steps.Select(step => $"{step.Sha} {step.Action} {step.Message}".TrimEnd()).ToArray();
 

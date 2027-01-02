@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -78,6 +80,141 @@ public sealed class InteractiveRebaseWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => !dialog.IsVisible);
         });
     }
+
+    [Fact]
+    public Task DragBetweenRows_MovesTheCommit() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        var newest = viewModel.Items[0].Row.Commits[0].Sha;
+
+        StartDrag(dialog, Point(dialog, list, 0), Point(dialog, list, 2, 0.9));
+        Assert.True(Mark(dialog, "DropLine").IsVisible);
+        Release(dialog, Point(dialog, list, 2, 0.9));
+
+        Assert.Equal(newest, viewModel.Items[2].Row.Commits[0].Sha);
+        Assert.Equal(2, list.SelectedIndex);
+        Assert.False(Mark(dialog, "DropLine").IsVisible);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task DragOntoACommit_MakesAnOpenGroup() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        StartDrag(dialog, Point(dialog, list, 0), Point(dialog, list, 2));
+        Assert.True(Mark(dialog, "DropFrame").IsVisible);
+        Assert.Equal("No changes", viewModel.Summary);
+        Release(dialog, Point(dialog, list, 2));
+
+        Assert.Equal("1 squashed", viewModel.Summary.Split(" · ")[^1]);
+        Assert.Equal(5, list.ItemCount);
+        Assert.True(viewModel.SelectedItem is { IsFolder: true, IsExpanded: true });
+        Assert.False(Mark(dialog, "DropFrame").IsVisible);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task DragOutOfAGroup_TakesTheCommitOut() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        viewModel.Squash();
+        viewModel.SetExpanded(viewModel.Items[0], true);
+        dialog.UpdateLayout();
+
+        var target = Point(dialog, list, 4, 0.9);
+        StartDrag(dialog, Point(dialog, list, 1), target);
+        Release(dialog, target);
+
+        Assert.Equal(4, list.ItemCount);
+        Assert.Equal(3, list.SelectedIndex);
+        Assert.DoesNotContain(viewModel.Items, item => item.IsFolder);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Escape_DuringTheDrag_KeepsThePlanAndTheWindow() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        var target = Point(dialog, list, 2);
+        StartDrag(dialog, Point(dialog, list, 0), target);
+
+        WindowDriver.Press(dialog, PhysicalKey.Escape);
+        Release(dialog, target);
+
+        Assert.True(dialog.IsVisible);
+        Assert.Equal("No changes", viewModel.Summary);
+        Assert.DoesNotContain("dragging", ((Control)list.ContainerFromIndex(0)!).Classes);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ReleaseAfterAKeyChangedTheList_ChangesNothingMore() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        var target = Point(dialog, list, 2);
+        StartDrag(dialog, Point(dialog, list, 0), target);
+
+        WindowDriver.Press(dialog, PhysicalKey.Delete);
+        Release(dialog, target);
+
+        Assert.Equal("1 deleted", viewModel.Summary);
+        Assert.Equal(4, list.ItemCount);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ReleaseOutsideTheList_ChangesNothing() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        var outside = Point(dialog, list, 2).WithY(5000);
+        StartDrag(dialog, Point(dialog, list, 0), outside);
+        Release(dialog, outside);
+
+        Assert.Equal("No changes", viewModel.Summary);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task SmallMove_OnlySelectsTheRow() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        var start = Point(dialog, list, 1);
+        StartDrag(dialog, start, start.WithY(start.Y + 4));
+        Release(dialog, start.WithY(start.Y + 4));
+
+        Assert.Equal(1, list.SelectedIndex);
+        Assert.Equal("No changes", viewModel.Summary);
+        await Task.CompletedTask;
+    });
+
+    private async Task WithListAsync(Func<WindowDriver, InteractiveRebaseDialog, InteractiveRebaseViewModel, ListBox, Task> test)
+    {
+        using var repo = HistoryRepo.Create(4);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 4);
+            var (dialog, viewModel) = await OpenDialogAsync(driver);
+            await test(driver, dialog, viewModel, ListOf(dialog));
+            viewModel.Reset();
+            dialog.Close();
+            await driver.WaitForAsync(() => !dialog.IsVisible);
+        });
+    }
+
+    private static Point Point(Window dialog, ListBox list, int line, double part = 0.5)
+    {
+        var row = (Control)list.ContainerFromIndex(line)!;
+        return row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height * part), dialog)!.Value;
+    }
+
+    private static void StartDrag(Window dialog, Point from, Point to)
+    {
+        dialog.MouseMove(from);
+        dialog.MouseDown(from, MouseButton.Left);
+        dialog.MouseMove(to, RawInputModifiers.LeftMouseButton);
+    }
+
+    private static void Release(Window dialog, Point at)
+    {
+        dialog.MouseUp(at, MouseButton.Left);
+        dialog.UpdateLayout();
+    }
+
+    private static Border Mark(Window dialog, string name) =>
+        dialog.GetVisualDescendants().OfType<Border>().Single(border => border.Name == name);
 
     [Fact]
     public async Task Escape_WithChanges_AsksAndKeepsThePlan()
