@@ -1008,7 +1008,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                 : null;
             var lines = picture is not null && visibleFiles[0].IsBinary ? []
                 : built.Lines.Count > 0 ? built.Lines
-                : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
+                : [new DiffLine(DiffLineKind.Message, null, null, "No changes for this file.")];
             if (built.Lines.Count > 0
                 && built.Sources.Any(source => source is not null)
                 && _syntax is not null

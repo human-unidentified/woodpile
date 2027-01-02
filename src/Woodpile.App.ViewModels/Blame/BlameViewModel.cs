@@ -347,7 +347,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         }
         catch (GitException)
         {
-            return [new DiffLine(DiffLineKind.Context, null, null, "Could not read the change. Details are in the command log.")];
+            return [new DiffLine(DiffLineKind.Message, null, null, "Could not read the change. Details are in the command log.")];
         }
     }
 
