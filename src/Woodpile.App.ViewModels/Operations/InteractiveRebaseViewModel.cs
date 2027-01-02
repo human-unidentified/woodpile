@@ -99,6 +99,12 @@ public sealed partial class InteractiveRebaseViewModel : ViewModelBase, IDisposa
     public string SquashTip =>
         (SelectedRow is { } row ? _editor.SquashBlockedReason(row) : null) ?? "Puts the selected commit into the older commit below it. Shortcut: S";
 
+    public bool CanTakeOut => SelectedItem is { } item && (item.IsMember || item.IsFolder);
+
+    public string TakeOutText => SelectedItem is { IsFolder: true } ? "Ungroup" : "Take out";
+
+    public bool CanUndo => _editor.CanUndo;
+
     public string DeleteText => SelectedRow is { } row && _editor.Rows[row].IsDeleted ? "Restore" : "Delete";
 
     public string SelectedMessage =>
@@ -132,6 +138,32 @@ public sealed partial class InteractiveRebaseViewModel : ViewModelBase, IDisposa
         {
             _editor.ToggleDeleted(row);
             ShowItems(row);
+        }
+    }
+
+    public void TakeOut()
+    {
+        if (SelectedItem is { IsMember: true, Member: { } member } item)
+        {
+            var wasExpanded = _expanded.Contains(item.Row.Commits[0].Sha);
+            var taken = _editor.TakeOut(item.RowIndex, member.Sha);
+            // The taken commit is next to what is left of its group.
+            KeepExpanded(wasExpanded, taken == item.RowIndex ? item.RowIndex + 1 : item.RowIndex);
+            ShowItems(taken);
+        }
+        else if (SelectedItem is { IsFolder: true } group)
+        {
+            ShowItems(_editor.Ungroup(group.RowIndex));
+        }
+    }
+
+    public void Undo()
+    {
+        if (_editor.CanUndo)
+        {
+            var selected = SelectedItem?.RowIndex ?? 0;
+            _editor.Undo();
+            ShowItems(Math.Min(selected, _editor.Rows.Count - 1));
         }
     }
 
@@ -187,6 +219,15 @@ public sealed partial class InteractiveRebaseViewModel : ViewModelBase, IDisposa
         ShowDetails(value);
     }
 
+    // The key of an open group is its oldest commit, and that commit can leave the group.
+    private void KeepExpanded(bool wasExpanded, int row)
+    {
+        if (wasExpanded && _editor.Rows[row].IsGroup)
+        {
+            _expanded.Add(_editor.Rows[row].Commits[0].Sha);
+        }
+    }
+
     private void ShowItems(int selectedRow)
     {
         Items = CreateItems();
@@ -224,6 +265,9 @@ public sealed partial class InteractiveRebaseViewModel : ViewModelBase, IDisposa
         OnPropertyChanged(nameof(CanDelete));
         OnPropertyChanged(nameof(CanEditMessage));
         OnPropertyChanged(nameof(CanSquash));
+        OnPropertyChanged(nameof(CanTakeOut));
+        OnPropertyChanged(nameof(TakeOutText));
+        OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(SquashTip));
         OnPropertyChanged(nameof(DeleteText));
         OnPropertyChanged(nameof(SelectedMessage));

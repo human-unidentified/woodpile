@@ -123,6 +123,12 @@ public sealed partial class InteractiveRebaseView : UserControl
             case (Key.S, KeyModifiers.None):
                 viewModel.Squash();
                 break;
+            case (Key.U, KeyModifiers.None):
+                viewModel.TakeOut();
+                break;
+            case (Key.Z, KeyModifiers.Control):
+                viewModel.Undo();
+                break;
             case (Key.Delete, KeyModifiers.None):
                 viewModel.ToggleDeleted();
                 break;
@@ -177,6 +183,10 @@ public sealed partial class InteractiveRebaseView : UserControl
     private void OnResetClick(object? _, RoutedEventArgs _1) => _viewModel?.Reset();
 
     private void OnSquashClick(object? _, RoutedEventArgs _1) => _viewModel?.Squash();
+
+    private void OnTakeOutClick(object? _, RoutedEventArgs _1) => _viewModel?.TakeOut();
+
+    private void OnUndoClick(object? _, RoutedEventArgs _1) => _viewModel?.Undo();
 
     private void OnDeleteClick(object? _, RoutedEventArgs _1) => _viewModel?.ToggleDeleted();
 

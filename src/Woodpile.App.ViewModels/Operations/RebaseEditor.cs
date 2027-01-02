@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -8,7 +9,11 @@ public sealed class RebaseEditor
 {
     private readonly RebaseRange _range;
     private readonly List<string> _originalOrder;
+    private readonly Stack<(List<RebaseRow> Rows, ImmutableDictionary<string, string> Messages)> _undo = new();
     private List<RebaseRow> _rows;
+
+    // The new messages of single commits. A commit gets its message back when it leaves a group.
+    private ImmutableDictionary<string, string> _messages = ImmutableDictionary<string, string>.Empty;
 
     public RebaseEditor(RebaseRange range)
     {
@@ -20,6 +25,8 @@ public sealed class RebaseEditor
     public IReadOnlyList<RebaseRow> Rows => _rows;
 
     public bool HasChanges => MovedCount + SquashedCount + DeletedCount + RewordedCount > 0;
+
+    public bool CanUndo => _undo.Count > 0;
 
     public string Summary
     {
@@ -77,13 +84,27 @@ public sealed class RebaseEditor
         }
     }
 
-    public void Reset() => _rows = CreateRows();
+    public void Reset()
+    {
+        SaveStep();
+        _rows = CreateRows();
+        _messages = ImmutableDictionary<string, string>.Empty;
+    }
+
+    public void Undo()
+    {
+        if (_undo.TryPop(out var state))
+        {
+            (_rows, _messages) = state;
+        }
+    }
 
     public bool CanMove(int index, int offset) =>
         index >= 0 && index < _rows.Count && index + offset >= 0 && index + offset < _rows.Count;
 
     public void Move(int index, int offset)
     {
+        SaveStep();
         var row = _rows[index];
         _rows.RemoveAt(index);
         _rows.Insert(index + offset, row);
@@ -98,20 +119,52 @@ public sealed class RebaseEditor
 
     public void Squash(int index)
     {
-        var newer = _rows[index];
-        var older = _rows[index + 1];
-        _rows[index + 1] = new RebaseRow([.. older.Commits, .. newer.Commits], $"{older.Message.TrimEnd()}\n\n{newer.Message.TrimEnd()}");
-        _rows.RemoveAt(index);
+        SaveStep();
+        Merge(index, index + 1);
     }
 
-    public void ToggleDeleted(int index) => _rows[index] = _rows[index] with { IsDeleted = !_rows[index].IsDeleted };
+    public void ToggleDeleted(int index)
+    {
+        SaveStep();
+        _rows[index] = _rows[index] with { IsDeleted = !_rows[index].IsDeleted };
+    }
+
+    /// <returns>The row of the commit that left the group.</returns>
+    public int TakeOut(int index, string sha)
+    {
+        SaveStep();
+        // The oldest commit goes below the group, the others above it.
+        return TakeOutCore(index, sha, _rows[index].Commits[0].Sha == sha ? index + 1 : index);
+    }
+
+    /// <returns>The row of the newest commit of the group.</returns>
+    public int Ungroup(int index)
+    {
+        SaveStep();
+        var group = _rows[index];
+        _rows.RemoveAt(index);
+        _rows.InsertRange(index, group.Commits.Reverse().Select(commit => CreateSingle(commit, group.IsDeleted)));
+        return index;
+    }
 
     public void SetMessage(int index, string message)
     {
         var row = _rows[index];
         var text = message.ReplaceLineEndings("\n").TrimEnd();
         var unchanged = !row.IsGroup && text == row.Commits[0].Message.ReplaceLineEndings("\n").TrimEnd();
-        _rows[index] = row with { NewMessage = unchanged ? null : text };
+        var newMessage = unchanged ? null : text;
+        if (row.IsGroup ? text == row.Message.ReplaceLineEndings("\n").TrimEnd() : newMessage == row.NewMessage)
+        {
+            return;
+        }
+
+        SaveStep();
+        _rows[index] = row with { NewMessage = newMessage };
+        if (!row.IsGroup)
+        {
+            var sha = row.Commits[0].Sha;
+            _messages = newMessage is null ? _messages.Remove(sha) : _messages.SetItem(sha, newMessage);
+        }
     }
 
     public RebasePlan ToPlan()
@@ -137,6 +190,39 @@ public sealed class RebaseEditor
         return row.Commits[0].Parents.Count > 0
             && row.Commits.Select((commit, index) => _originalOrder[Math.Min(first + index, _originalOrder.Count - 1)] == commit.Sha).All(same => same);
     }
+
+    private void SaveStep() => _undo.Push(([.. _rows], _messages));
+
+    // The row below is the older one. Its commits and its message go first.
+    private int Merge(int index, int into)
+    {
+        var (newer, older) = index < into ? (_rows[index], _rows[into]) : (_rows[into], _rows[index]);
+        _rows[into] = new RebaseRow([.. older.Commits, .. newer.Commits], $"{older.Message.TrimEnd()}\n\n{newer.Message.TrimEnd()}");
+        _rows.RemoveAt(index);
+        return index < into ? into - 1 : into;
+    }
+
+    // The group keeps at least one commit, so the other rows do not change their places before the insert.
+    private int TakeOutCore(int index, string sha, int slot)
+    {
+        var row = _rows[index];
+        var taken = row.Commits.First(commit => commit.Sha == sha);
+        var rest = row.Commits.Where(commit => commit.Sha != sha).ToList();
+        _rows[index] = rest.Count == 1 ? CreateSingle(rest[0], row.IsDeleted)
+            : row with { Commits = rest, NewMessage = HasOwnText(row) ? row.NewMessage : JoinMessages(rest) };
+        _rows.Insert(slot, CreateSingle(taken, row.IsDeleted));
+        return slot;
+    }
+
+    private RebaseRow CreateSingle(RebaseCommit commit, bool isDeleted) =>
+        new([commit], _messages.GetValueOrDefault(commit.Sha), isDeleted);
+
+    private bool HasOwnText(RebaseRow group) =>
+        group.Message.ReplaceLineEndings("\n").TrimEnd() != JoinMessages(group.Commits);
+
+    private string JoinMessages(IEnumerable<RebaseCommit> commits) =>
+        string.Join("\n\n", commits.Select(commit =>
+            _messages.GetValueOrDefault(commit.Sha, commit.Message).ReplaceLineEndings("\n").TrimEnd()));
 
     private List<RebaseRow> CreateRows() => _range.Commits.Select(commit => new RebaseRow([commit])).ToList();
 }
