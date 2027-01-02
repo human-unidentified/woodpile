@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `Confirm Merge` and `Compare branches` warn about the files that a merge would leave with a conflict. This needs git 2.38 or later.
 - `Rebase interactively…` in the menu of a commit, and `Actions`, `Interactive rebase…`, open a window that moves, squashes, rewords and deletes several commits at once. A backup keeps the old commits. The window says when some commits are already pushed, and then the next `Push` starts with `Force push` turned on.
 - Woodpile saves your unsaved work in a hidden snapshot every 5 minutes. `Actions`, `Snapshots…` lists the snapshots, saves one now and restores the files of one. A restore first saves the current files. `Settings`, `General` turns the automatic snapshots off and has the limits.
 - Drag a repository tab to change the order, or use `Move left` and `Move right` in its menu. Woodpile keeps the order after a restart.

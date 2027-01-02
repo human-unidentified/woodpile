@@ -76,6 +76,33 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task ConflictingBranches_WarnInCompareAndInConfirmMerge()
+    {
+        using var repo = CreateRepo();
+        repo.WriteFile("feature.txt", "main side\n");
+        repo.Commit("Main two");
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 3);
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await driver.WaitForAsync(() => viewModel.HasConflicts);
+            var warning = dialog.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "1 file would conflict on merge");
+            Assert.Equal("feature.txt", ToolTip.GetTip(warning));
+            dialog.Width = dialog.MinWidth;
+            await driver.WaitForAsync(() => warning.IsEffectivelyVisible && warning.Bounds.Width > 0);
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await flow;
+
+            var merge = driver.ViewModel.Merge.ConfirmAndMergeAsync(tab, "feature");
+            var confirm = await driver.WaitForDialogAsync<MergeDialog>();
+            await driver.WaitForAsync(() => confirm.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text == "Merging may conflict in 1 file: feature.txt" && text.IsEffectivelyVisible && text.Bounds.Width > 0));
+            WindowDriver.Press(confirm, PhysicalKey.Escape);
+            await merge;
+        });
+    }
+
+    [Fact]
     public async Task Tab_ReachesTheFileListAndCloseButton()
     {
         using var repo = CreateRepo();

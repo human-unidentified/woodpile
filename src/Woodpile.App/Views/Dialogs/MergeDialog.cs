@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Media;
+using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Ops;
 using Woodpile.App.Themes;
@@ -31,7 +33,7 @@ public sealed class MergeDialog : DialogBase
 
             noFastForwardBox.IsEnabled = !squash;
         };
-        SetBody(new StackPanel
+        var body = new StackPanel
         {
             Spacing = UiTokens.Space(24),
             Children =
@@ -39,9 +41,30 @@ public sealed class MergeDialog : DialogBase
                 Caption("Into the current branch", request.CurrentBranch),
                 Options(noFastForwardBox, squashBox),
             },
-        });
+        };
+        if (request.ConflictFiles is { Count: > 0 } conflicts)
+        {
+            body.Children.Add(ConflictWarning(conflicts));
+        }
+
+        SetBody(body);
         AddCancelButton("Cancel", () => Close(null));
         AddPrimaryButton("Merge", () => Close(new MergeDialogResult(ReadMode(noFastForwardBox, squashBox))));
+    }
+
+    private static Border ConflictWarning(IReadOnlyList<string> files)
+    {
+        var warning = CreateWarning(new TextBlock
+        {
+            Text = ConflictPreviewText.Merge(files),
+            TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 4,
+            Classes = { "caption" },
+        });
+        ToolTip.SetTip(warning, ConflictPreviewText.List(files));
+        warning.IsVisible = true;
+        return warning;
     }
 
     private static MergeMode ReadMode(CheckBox noFastForwardBox, CheckBox squashBox) =>
