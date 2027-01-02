@@ -158,13 +158,13 @@ public sealed partial class MainWindow
             changesListWidth = ChangesOverlay.ListWidth;
         }
 
-        if (HistoryHeaderGrid.ColumnDefinitions.Count >= 9
-            && HistoryHeaderGrid.ColumnDefinitions[0].ActualWidth > 0
-            && HistoryHeaderGrid.ColumnDefinitions[4].ActualWidth > 0
-            && HistoryHeaderGrid.ColumnDefinitions[6].ActualWidth > 0
-            && HistoryHeaderGrid.ColumnDefinitions[8].ActualWidth > 0)
+        if (HistoryGrid.HistoryHeaderGrid.ColumnDefinitions.Count >= 9
+            && HistoryGrid.HistoryHeaderGrid.ColumnDefinitions[0].ActualWidth > 0
+            && HistoryGrid.HistoryHeaderGrid.ColumnDefinitions[4].ActualWidth > 0
+            && HistoryGrid.HistoryHeaderGrid.ColumnDefinitions[6].ActualWidth > 0
+            && HistoryGrid.HistoryHeaderGrid.ColumnDefinitions[8].ActualWidth > 0)
         {
-            var columns = HistoryHeaderGrid.ColumnDefinitions;
+            var columns = HistoryGrid.HistoryHeaderGrid.ColumnDefinitions;
             viewModel.UpdateHistoryColumnWidths(new HistoryColumnWidths
             {
                 GraphWidth = Math.Max(60, columns[0].ActualWidth),

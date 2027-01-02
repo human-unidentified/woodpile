@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
 
@@ -41,5 +42,32 @@ public sealed partial class MainWindow
         {
             await RunUiAsync(() => viewModel.Rewrite.DropAsync(tab, commit), "Drop commit");
         }
+    }
+
+    private async void OnParentClick(object? sender, RoutedEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+                && sender is Button { DataContext: SidebarRefItem item }
+                && !string.IsNullOrEmpty(item.Sha))
+            {
+                await tab.SelectCommitByShaAsync(item.Sha);
+            }
+        }, "Open commit");
+    }
+
+    private async void OnCopyShaClick(object? sender, RoutedEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.CommitDetails.SelectedCommit?.Sha;
+            if (string.IsNullOrEmpty(sha))
+            {
+                return;
+            }
+
+            await CopyTextAsync(sha);
+        }, "Copy commit SHA");
     }
 }

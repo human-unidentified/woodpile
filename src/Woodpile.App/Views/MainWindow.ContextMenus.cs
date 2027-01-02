@@ -622,7 +622,7 @@ public sealed partial class MainWindow
         ToolTip.SetTip(item, reason);
     }
 
-    private async void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal async void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -644,7 +644,7 @@ public sealed partial class MainWindow
         }, "Commit actions");
     }
 
-    private async Task ShowHistoryContextMenuAsync(
+    internal async Task ShowHistoryContextMenuAsync(
         Control control,
         HistoryRow commit,
         MainWindowViewModel viewModel,

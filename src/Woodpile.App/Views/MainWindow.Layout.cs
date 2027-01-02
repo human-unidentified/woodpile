@@ -138,32 +138,6 @@ public sealed partial class MainWindow
 
     private double GetCommitLineHeight(string fontKey) => Math.Ceiling(UiTokens.Size(fontKey) * 1.35);
 
-    // Reserve room for one full row: the chrome above the list (pane bar and
-    // column header) plus one row height. Both change with the UI font size, so measure them
-    // instead of using a fixed pixel minimum. Before the first layout pass nothing is measured
-    // and the fixed floor applies until the layout clamp runs.
-    private double GetHistoryMinHeight()
-    {
-        var chrome = HistoryGrid.RowDefinitions.Count >= 2
-            ? HistoryGrid.RowDefinitions[0].ActualHeight + HistoryGrid.RowDefinitions[1].ActualHeight
-            : 0;
-        var rowHeight = UiTokens.Size("HistoryRowHeight");
-        // A realized row can be taller than the token row (branch badges). The first realized
-        // row may be a buffer row, so use the tallest realized height.
-        var realizedHeight = HistoryList.GetRealizedContainers()
-            .Select(container => container.Bounds.Height)
-            .DefaultIfEmpty(0)
-            .Max();
-        if (realizedHeight > rowHeight)
-        {
-            rowHeight = realizedHeight;
-        }
-
-        return Math.Max(
-            LayoutLimits.HistoryMinHeight,
-            LayoutLimits.HistoryMinHeightFor(chrome, rowHeight));
-    }
-
     private void OnMenuLayoutClick(object? sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: string layout } && DataContext is MainWindowViewModel viewModel)
@@ -180,15 +154,14 @@ public sealed partial class MainWindow
 
     private void ApplyLayout(LayoutMode layout)
     {
-        var historyPlace = FirstVisibleHistoryRow();
+        var historyPlace = HistoryGrid.FirstVisibleHistoryRow();
         if (_layoutApplied)
         {
             SaveSessionState();
         }
 
         _currentLayout = layout;
-        ApplyHistoryHeaderMode(layout);
-        HistoryList.ItemTemplate = layout == LayoutMode.Right ? _historyCompactRowTemplate : _historyRowTemplate;
+        HistoryGrid.ApplyLayout(layout);
 
         var sizes = DataContext as MainWindowViewModel;
 
@@ -199,7 +172,7 @@ public sealed partial class MainWindow
                 new RowDefinition
                 {
                     Height = new GridLength(1, GridUnitType.Star),
-                    MinHeight = GetHistoryMinHeight(),
+                    MinHeight = HistoryGrid.GetHistoryMinHeight(),
                 },
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition
@@ -302,7 +275,7 @@ public sealed partial class MainWindow
         // constraints after that pass, with the new bounds.
         if (historyPlace is not null)
         {
-            RestoreHistoryPlace(historyPlace);
+            HistoryGrid.RestoreHistoryPlace(historyPlace);
         }
     }
 
@@ -323,7 +296,7 @@ public sealed partial class MainWindow
         _historySplitterDragging = false;
         if (_currentLayout == LayoutMode.Bottom && !ChangesOverlay.IsVisible
             && MainContentGrid.RowDefinitions.Count >= 3
-            && MainContentGrid.RowDefinitions[0].ActualHeight <= GetHistoryMinHeight() + 0.5)
+            && MainContentGrid.RowDefinitions[0].ActualHeight <= HistoryGrid.GetHistoryMinHeight() + 0.5)
         {
             AlignHistoryAtMinimum();
         }
@@ -333,9 +306,9 @@ public sealed partial class MainWindow
 
     private void AlignHistoryAtMinimum()
     {
-        if (FirstVisibleHistoryRow() is { Y: < -0.5 } place)
+        if (HistoryGrid.FirstVisibleHistoryRow() is { Y: < -0.5 } place)
         {
-            RestoreHistoryPlace(place with { Y = 0 });
+            HistoryGrid.RestoreHistoryPlace(place with { Y = 0 });
         }
     }
 
@@ -532,7 +505,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var historyMinHeight = GetHistoryMinHeight();
+            var historyMinHeight = HistoryGrid.GetHistoryMinHeight();
             rows[0].MinHeight = historyMinHeight;
             rows[2].MaxHeight = double.PositiveInfinity;
             if (available <= 0)

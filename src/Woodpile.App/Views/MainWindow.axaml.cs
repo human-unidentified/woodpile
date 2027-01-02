@@ -2,12 +2,10 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using Woodpile.App.Controls;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Flows;
@@ -19,13 +17,6 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow : Window
 {
-    private const double HistoryDescriptionMinWidth = 96;
-    private const double HistoryCellHorizontalPadding = 16;
-    private const double HistoryGraphMinWidth = 60;
-    private const double HistoryGraphMaxWidth = 272;
-    private const double HistoryAuthorMinWidth = 60;
-    private const double HistoryDateMinWidth = 48;
-    private const double HistoryCommitMinWidth = 60;
     private const double AutoCollapseSidebarWidth = 900;
     private const double HistoryRowBaseHeight = 28;
     private const double HistoryRowCompactBaseHeight = 48;
@@ -58,10 +49,6 @@ public sealed partial class MainWindow : Window
     private RepoTabViewModel? _historySelectionTab;
     private RepoTabViewModel? _placedTab;
     private readonly ConditionalWeakTable<RepoTabViewModel, TabPlace> _tabPlaces = [];
-    private bool _syncingHistorySelection;
-    private bool _historyGraphDragMoved;
-    private readonly ReusedRowTemplate _historyRowTemplate;
-    private readonly ReusedRowTemplate _historyCompactRowTemplate;
     private double _commandLogHeight = CommandLogMinHeight;
     private readonly double _defaultMinHeight;
     private double _baseMinHeight;
@@ -80,6 +67,7 @@ public sealed partial class MainWindow : Window
         _commitFiles = new(CommitFilesList, () => _historySelectionTab?.CommitDetails);
         RepositoryTabsHost.Owner = this;
         SidebarBorder.Owner = this;
+        HistoryGrid.Owner = this;
         ToolbarHost.Owner = this;
         OperationBannerHost.Owner = this;
         ProgressOverlay.Owner = this;
@@ -89,13 +77,10 @@ public sealed partial class MainWindow : Window
         FileHistoryOverlay.Owner = this;
         ChangesOverlay.Owner = this;
         _findShortcut = new FindShortcut(this, MainMenu);
-        _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
-        _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = _defaultMinHeight = MinHeight;
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(InputElement.PointerPressedEvent, (_, _) => UserInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
-        HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.SizeChanged += _commitFiles.OnSizeChanged;
         if (Shortcuts.IsMacOS)
@@ -234,10 +219,10 @@ public sealed partial class MainWindow : Window
         {
             _historySelectionTab.PropertyChanged -= OnActiveTabPropertyChanged;
             _historySelectionTab.StatusApplied -= OnActiveTabStatusApplied;
-            _historySelectionTab.HistoryRowsReplacing -= OnHistoryRowsReplacing;
-            _historySelectionTab.HistoryRowsReplaced -= OnHistoryRowsReplaced;
-            _historySelectionTab.HistorySelectionRestored -= OnHistorySelectionRestored;
-            _historySelectionTab.HistoryLabelsUpdated -= OnHistoryLabelsUpdated;
+            _historySelectionTab.HistoryRowsReplacing -= HistoryGrid.OnHistoryRowsReplacing;
+            _historySelectionTab.HistoryRowsReplaced -= HistoryGrid.OnHistoryRowsReplaced;
+            _historySelectionTab.HistorySelectionRestored -= HistoryGrid.OnHistorySelectionRestored;
+            _historySelectionTab.HistoryLabelsUpdated -= HistoryGrid.OnHistoryLabelsUpdated;
             var firstVisible = _tabPlaces.TryGetValue(_historySelectionTab, out var place) ? place.History : null;
             // A reload in the background keeps the old rows until this commit is loaded.
             _historySelectionTab.FirstVisibleRow = () => firstVisible;
@@ -258,13 +243,13 @@ public sealed partial class MainWindow : Window
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
             tab.StatusApplied += OnActiveTabStatusApplied;
-            tab.HistoryRowsReplacing += OnHistoryRowsReplacing;
-            tab.HistoryRowsReplaced += OnHistoryRowsReplaced;
-            tab.HistorySelectionRestored += OnHistorySelectionRestored;
-            tab.HistoryLabelsUpdated += OnHistoryLabelsUpdated;
+            tab.HistoryRowsReplacing += HistoryGrid.OnHistoryRowsReplacing;
+            tab.HistoryRowsReplaced += HistoryGrid.OnHistoryRowsReplaced;
+            tab.HistorySelectionRestored += HistoryGrid.OnHistorySelectionRestored;
+            tab.HistoryLabelsUpdated += HistoryGrid.OnHistoryLabelsUpdated;
             // Until ShowTabPlace runs, the list does not show the place of this tab yet.
             tab.FirstVisibleRow = () => ReferenceEquals(_placedTab, tab)
-                ? FirstVisibleHistoryRow()
+                ? HistoryGrid.FirstVisibleHistoryRow()
                 : _tabPlaces.TryGetValue(tab, out var saved) ? saved.History : null;
             SidebarBorder.SubscribeSidebarFilterPlace(tab);
             tab.SidebarRowsChanging += SidebarBorder.OnActiveTabSidebarRowsChanging;
@@ -275,7 +260,7 @@ public sealed partial class MainWindow : Window
             tab.CommitDetails.CommitRowsClearing += _commitFiles.OnRowsClearing;
             tab.ChangeRowsChanging += ChangesOverlay.OnChangeRowsChanging;
             tab.ChangeRowsChanged += ChangesOverlay.OnChangeRowsChanged;
-            ApplyGraphColumnWidth(tab);
+            HistoryGrid.ApplyGraphColumnWidth(tab);
         }
 
         ApplyOverlayEnabledState(tab);
@@ -305,7 +290,7 @@ public sealed partial class MainWindow : Window
             _tabPlaces.AddOrUpdate(
                 tab,
                 new TabPlace(
-                    FirstVisibleHistoryRow(),
+                    HistoryGrid.FirstVisibleHistoryRow(),
                     tab.CommitDetails.SelectedCommit?.Sha,
                     SidebarBorder.SidebarScrollViewer.Offset.Y,
                     SidebarBorder.SidebarScrollViewer.Offset.Y > 0 ? SidebarBorder.FirstVisibleSidebarRow() : null));
@@ -319,12 +304,12 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        SyncHistorySelectionFromViewModel();
+        HistoryGrid.SyncHistorySelectionFromViewModel();
         if (_tabPlaces.TryGetValue(tab, out var place))
         {
-            if (place.CanRestoreHistory(tab.CommitDetails.SelectedCommit?.Sha, IndexOfShownCommit))
+            if (place.CanRestoreHistory(tab.CommitDetails.SelectedCommit?.Sha, HistoryGrid.IndexOfShownCommit))
             {
-                RestoreHistoryPlace(place.History);
+                HistoryGrid.RestoreHistoryPlace(place.History);
             }
 
             SidebarBorder.RestoreSidebarPlace(new Vector(0, place.SidebarOffset), place.Sidebar);
@@ -347,7 +332,7 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(CommitDetailsViewModel.SelectedCommit))
         {
-            SyncHistorySelectionFromViewModel();
+            HistoryGrid.SyncHistorySelectionFromViewModel();
         }
     }
 
@@ -355,11 +340,11 @@ public sealed partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(RepoTabViewModel.HistoryItems))
         {
-            Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
+            Dispatcher.UIThread.Post(HistoryGrid.SyncHistorySelectionFromViewModel);
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.MaxGraphLane))
         {
-            ApplyGraphColumnWidth(sender as RepoTabViewModel);
+            HistoryGrid.ApplyGraphColumnWidth(sender as RepoTabViewModel);
         }
         else if (e.PropertyName is nameof(RepoTabViewModel.IsChangesView) or nameof(RepoTabViewModel.IsFileHistoryView) or nameof(RepoTabViewModel.IsBlameView))
         {
@@ -510,8 +495,8 @@ public sealed partial class MainWindow : Window
         ApplyCommandLogRow(viewModel.IsCommandLogVisible);
         ApplyLayout(viewModel.Layout);
         ApplySidebarMode(viewModel.SidebarMode);
-        ApplyHistoryColumnWidths(viewModel);
-        ApplyGraphColumnWidth(viewModel.ActiveTab);
+        HistoryGrid.ApplyHistoryColumnWidths(viewModel);
+        HistoryGrid.ApplyGraphColumnWidth(viewModel.ActiveTab);
         ApplyWindowPlacement(viewModel);
         SidebarBorder.SetStartupScrollOffset(viewModel.SidebarScrollOffset);
         _settingsApplied = true;

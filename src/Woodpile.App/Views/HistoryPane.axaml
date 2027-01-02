@@ -1,0 +1,354 @@
+<Grid xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:Woodpile.App.ViewModels"
+      xmlns:controls="using:Woodpile.App.Controls"
+      xmlns:views="using:Woodpile.App.Views"
+      xmlns:conv="using:Woodpile.App.Converters"
+      x:Class="Woodpile.App.Views.HistoryPane"
+      x:DataType="vm:MainWindowViewModel"
+      RowDefinitions="Auto,Auto,*"
+      Background="{DynamicResource WpCardBrush}">
+    <Grid.Resources>
+        <conv:HalfWidthConverter x:Key="HalfWidthConverter" />
+        <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
+            <Grid MinHeight="{DynamicResource HistoryRowHeight}" Margin="{DynamicResource WpScrollBarGutter}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding Columns.GraphWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="{Binding Columns.AuthorWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="{Binding Columns.DateWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="{Binding Columns.CommitWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
+                </Grid.ColumnDefinitions>
+                <controls:CommitGraphControl Grid.Column="0"
+                                             Graph="{Binding Graph}"
+                                             IsHead="{Binding IsHead}" />
+                <Grid Grid.Column="2"
+                      VerticalAlignment="Center"
+                      ClipToBounds="True"
+                      ColumnDefinitions="Auto,*">
+                    <controls:FadingStackPanel Grid.Column="0"
+                                               Orientation="Horizontal"
+                                               VerticalAlignment="Center"
+                                               ClipToBounds="True"
+                                               MaxWidth="{Binding $parent[Grid].Bounds.Width, Converter={StaticResource HalfWidthConverter}}">
+                        <ItemsControl ItemsSource="{Binding Labels}"
+                                      ItemTemplate="{StaticResource RefBadgeTemplate}"
+                                      VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <Border Background="Transparent"
+                                VerticalAlignment="Center"
+                                Margin="0,0,4,0"
+                                IsVisible="{Binding IsUnpushed}"
+                                ToolTip.Tip="Not pushed"
+                                AutomationProperties.Name="Not pushed">
+                            <controls:StrokeIcon Data="{StaticResource IconPush}"
+                                                 Size="12"
+                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                        </Border>
+                    </controls:FadingStackPanel>
+                    <controls:FadingTextBlock Grid.Column="1"
+                                              Text="{Binding Subject}"
+                                              Classes="item"
+                                              Classes.strong="{Binding IsHead}"
+                                              MinWidth="120"
+                                              VerticalAlignment="Center" />
+                </Grid>
+                <controls:FadingTextBlock Grid.Column="4"
+                                          Text="{Binding Author}"
+                                          Classes="caption muted"
+                                          Classes.strong="{Binding IsHead}"
+                                          VerticalAlignment="Center" />
+                <TextBlock Grid.Column="6"
+                           Text="{Binding Date}"
+                           Classes="caption muted"
+                           Classes.strong="{Binding IsHead}"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="8"
+                           Text="{Binding ShortSha}"
+                           Classes="mono muted"
+                           Classes.strong="{Binding IsHead}"
+                           VerticalAlignment="Center" />
+                <Border Grid.Column="2"
+                        Grid.ColumnSpan="7"
+                        Height="1"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource WpBorderBrush}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="HistoryRowCompactTemplate" x:DataType="vm:HistoryRow">
+            <Grid MinHeight="{DynamicResource HistoryRowCompactHeight}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding Columns.GraphWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:CommitGraphControl Grid.Column="0"
+                                             Graph="{Binding Graph}"
+                                             IsHead="{Binding IsHead}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space2}">
+                    <DockPanel LastChildFill="True">
+                        <Border DockPanel.Dock="Left"
+                                Background="Transparent"
+                                VerticalAlignment="Center"
+                                Margin="0,0,4,0"
+                                IsVisible="{Binding IsUnpushed}"
+                                ToolTip.Tip="Not pushed"
+                                AutomationProperties.Name="Not pushed">
+                            <controls:StrokeIcon Data="{StaticResource IconPush}"
+                                                 Size="12"
+                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                        </Border>
+                        <TextBlock Text="{Binding Subject}"
+                                   Classes="item"
+                                   Classes.strong="{Binding IsHead}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
+                        <!-- The badges get only the room that the date and the SHA leave. -->
+                        <DockPanel Grid.Column="0">
+                            <controls:FadingStackPanel DockPanel.Dock="Left"
+                                                       Orientation="Horizontal"
+                                                       VerticalAlignment="Center"
+                                                       ClipToBounds="True">
+                                <ItemsControl ItemsSource="{Binding Labels}"
+                                              ItemTemplate="{StaticResource RefBadgeTemplate}"
+                                              VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </controls:FadingStackPanel>
+                            <TextBlock Text="{Binding Author}"
+                                       Classes="meta muted"
+                                       Classes.strong="{Binding IsHead}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Date}"
+                                   Classes="meta muted"
+                                   Classes.strong="{Binding IsHead}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding ShortSha}"
+                                   Classes="mono meta muted"
+                                   Classes.strong="{Binding IsHead}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+                <Border Grid.Column="1"
+                        Grid.ColumnSpan="2"
+                        Height="1"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource WpBorderBrush}" />
+            </Grid>
+        </DataTemplate>
+    </Grid.Resources>
+
+    <Border Classes="paneBar">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space8}">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
+                <Border Classes="seg"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                        <ToggleButton Classes="seg"
+                                      Content="Changes"
+                                      IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
+                                      Click="OnShowChangesClick"
+                                      ToolTip.Tip="Show the working copy changes. Shortcut: Ctrl+Shift+G" />
+                        <ToggleButton Classes="seg"
+                                      Content="History"
+                                      IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
+                                      Click="OnShowHistoryClick"
+                                      ToolTip.Tip="Show the commit history. Shortcut: Ctrl+Shift+H" />
+                    </StackPanel>
+                </Border>
+                <controls:ShortLabelRow x:Name="HistoryScopeRow" Grid.Column="1" Spacing="{StaticResource Space12}">
+                    <Border Classes="seg"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                            <ToggleButton Classes="seg"
+                                          IsChecked="{Binding ActiveTab.IsCurrentBranchScope, Mode=OneWay}"
+                                          Click="OnShowCurrentBranchClick"
+                                          ToolTip.Tip="Show commits from the current branch"
+                                          AutomationProperties.Name="Current branch">
+                                <controls:ShortLabel FullText="Current branch" ShortText="Current" />
+                            </ToggleButton>
+                            <ToggleButton Classes="seg"
+                                          IsChecked="{Binding ActiveTab.IsAllBranches, Mode=OneWay}"
+                                          Click="OnShowAllBranchesClick"
+                                          ToolTip.Tip="Show commits from all branches"
+                                          AutomationProperties.Name="All branches">
+                                <controls:ShortLabel FullText="All branches" ShortText="All" />
+                            </ToggleButton>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding ActiveTab.HistorySummary}"
+                               Classes="caption muted"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </controls:ShortLabelRow>
+            </Grid>
+            <Grid Grid.Row="1" RowDefinitions="Auto,Auto">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto">
+                    <Border MinHeight="30"
+                            Background="{DynamicResource WpBgBrush}"
+                            BorderBrush="{DynamicResource WpBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8,0">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space8}">
+                            <controls:StrokeIcon Data="{StaticResource IconSearch}"
+                                                 Size="14"
+                                                 StrokeThickness="1.4"
+                                                 Foreground="{DynamicResource WpMutedBrush}"
+                                                 VerticalAlignment="Center" />
+                            <TextBox x:Name="SearchBox"
+                                     Grid.Column="1"
+                                     Classes="compact"
+                                     PlaceholderText="Search: text, sha, author:, msg:, file:"
+                                     Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
+                                     KeyDown="OnSearchBoxKeyDown"
+                                     BorderThickness="0"
+                                     Background="{DynamicResource WpBgBrush}"
+                                     MinHeight="0"
+                                     Padding="0"
+                                     VerticalContentAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <Button x:Name="HistoryFilterButton"
+                            Grid.Column="1"
+                            Classes="outline"
+                            Margin="{StaticResource WpInlineGap}"
+                            ToolTip.Tip="{Binding ActiveTab.FilterButtonToolTip}"
+                            AutomationProperties.Name="{Binding ActiveTab.FilterButtonAccessibleName}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
+                            <controls:StrokeIcon Data="{StaticResource IconFilter}"
+                                                 Size="12"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding ActiveTab.FilterButtonText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight" Opened="OnHistoryFilterOpened">
+                                <views:HistoryFilterPanel DataContext="{Binding ActiveTab}" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="HistoryClearFilterButton"
+                            Grid.Column="2"
+                            Classes="outline"
+                            Margin="{StaticResource WpInlineGap}"
+                            Content="Clear filter"
+                            Click="OnClearHistoryFilterClick"
+                            IsVisible="{Binding ActiveTab.HasActiveFilter, FallbackValue=False}"
+                            ToolTip.Tip="Remove the author and date filter and show all commits." />
+                    <Button Grid.Column="3"
+                            Classes="outline"
+                            Content="Search via git"
+                            Margin="8,0,0,0"
+                            Click="OnSearchViaGitClick"
+                            IsVisible="{Binding ActiveTab.IsFileSearch}"
+                            ToolTip.Tip="Search file names with git. This is slower, but it does not need the file list." />
+                </Grid>
+                <Border Grid.Row="1"
+                        Margin="{StaticResource WpSummaryGap}"
+                        IsVisible="{Binding ActiveTab.HasActiveFilter, FallbackValue=False}">
+                    <TextBlock Text="{Binding ActiveTab.FilterSummary}"
+                               Classes="caption muted"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding ActiveTab.FilterSummary}" />
+                </Border>
+            </Grid>
+        </Grid>
+    </Border>
+
+    <Border Grid.Row="1"
+            Classes="lineBottom">
+        <Grid x:Name="HistoryHeaderGrid" Margin="{DynamicResource WpHistoryHeaderMargin}" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120" MinWidth="60" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="*" MinWidth="96" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="180" MinWidth="40" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="140" MinWidth="40" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="80" MinWidth="40" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Graph" Classes="colHeader" />
+            <GridSplitter x:Name="HistoryGraphSplitter"
+                          Focusable="False"
+                          Grid.Column="1"
+                          Width="6"
+                          ResizeDirection="Columns"
+                          Background="Transparent"
+                          DragDelta="OnHistoryGraphSplitterDragDelta"
+                          DragCompleted="OnHistoryGraphSplitterDragCompleted"
+                          DoubleTapped="OnHistoryGraphSplitterDoubleTapped" />
+            <TextBlock Grid.Column="2" Text="Description" Classes="colHeader" />
+            <GridSplitter x:Name="HistoryDescriptionSplitter"
+                          Focusable="False"
+                          Grid.Column="3"
+                          Width="6"
+                          ResizeDirection="Columns"
+                          Background="Transparent"
+                          DoubleTapped="OnHistoryDescriptionSplitterDoubleTapped" />
+            <TextBlock x:Name="HistoryAuthorHeader" Grid.Column="4" Text="Author" Classes="colHeader" />
+            <GridSplitter x:Name="HistoryAuthorSplitter"
+                          Focusable="False"
+                          Grid.Column="5"
+                          Width="6"
+                          ResizeDirection="Columns"
+                          Background="Transparent"
+                          DoubleTapped="OnHistoryAuthorSplitterDoubleTapped" />
+            <TextBlock x:Name="HistoryDateHeader" Grid.Column="6" Text="Date" Classes="colHeader" />
+            <GridSplitter x:Name="HistoryDateSplitter"
+                          Focusable="False"
+                          Grid.Column="7"
+                          Width="6"
+                          ResizeDirection="Columns"
+                          Background="Transparent"
+                          DoubleTapped="OnHistoryDateSplitterDoubleTapped" />
+            <TextBlock x:Name="HistoryCommitHeader" Grid.Column="8" Text="Commit" Classes="colHeader" />
+        </Grid>
+    </Border>
+
+    <ListBox x:Name="HistoryList"
+             Grid.Row="2"
+             Classes="flat"
+             ContextRequested="OnHistoryContextRequested"
+             ItemsSource="{Binding ActiveTab.HistoryItems}"
+             SelectionMode="Multiple"
+             SelectionChanged="OnHistorySelectionChanged"
+             ItemTemplate="{StaticResource HistoryRowSingleTemplate}"
+             AutoScrollToSelectedItem="False"
+             DoubleTapped="OnHistoryListDoubleTapped"
+             Background="Transparent"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+    </ListBox>
+    <TextBlock Grid.Row="2"
+               Text="{Binding ActiveTab.HistoryEmptyMessage}"
+               IsVisible="{Binding ActiveTab.IsHistoryEmpty}"
+               Classes="caption muted"
+               Margin="24"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Top" />
+</Grid>
