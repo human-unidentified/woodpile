@@ -814,6 +814,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Rewrite = new RewriteFlow(this, Operations, dialogs, LogCritical);
         DiscardCopies = new DiscardCopyFlow(this, Operations, dialogs, platformShell);
         SnapshotList = new SnapshotFlow(this, Operations, dialogs, LogCritical);
+        LostFound = new LostFoundFlow(this, Operations, dialogs, LogCritical);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         BranchCompare = new BranchCompareFlow(this, dialogs, LogCritical);
         RecentFlow = new RecentRepositoriesFlow(this, dialogs);
@@ -851,6 +852,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public DiscardCopyFlow DiscardCopies { get; }
 
     public SnapshotFlow SnapshotList { get; }
+
+    public LostFoundFlow LostFound { get; }
 
     public WorktreeFlow Worktree { get; }
 

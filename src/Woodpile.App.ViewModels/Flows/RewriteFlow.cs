@@ -36,12 +36,15 @@ public sealed partial class RewriteFlow(
             await tab.ReadRestoreBlockedReasonAsync(),
             tab.ReadRestoreBlockedReasonAsync);
         main.BeginDialog(tab);
-        var action = await dialogs.ShowRewriteBackupsAsync(request);
-        if (action is null)
+        if (await dialogs.ShowRewriteBackupsAsync(request) is { } action)
         {
-            return;
+            await RunBackupActionAsync(tab, action);
         }
+    }
 
+    /// <summary>Asks when the action can lose something, then runs it.</summary>
+    public async Task RunBackupActionAsync(RepoTabViewModel tab, RewriteBackupsDialogResult action)
+    {
         if (action.Kind == RewriteBackupActionKind.DeleteOld)
         {
             var items = action.Backups

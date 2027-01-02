@@ -7,6 +7,7 @@
 - Woodpile saves your unsaved work in a hidden snapshot every 5 minutes. `Actions`, `Snapshots…` lists the snapshots, saves one now and restores the files of one. A restore first saves the current files. `Settings`, `General` turns the automatic snapshots off and has the limits.
 - Drag a repository tab to change the order, or use `Move left` and `Move right` in its menu. Woodpile keeps the order after a restart.
 - Repository tabs that do not fit scroll with the mouse wheel and two arrow buttons.
+- `Actions`, `Lost & found…` lists commits and stashes that no branch, tag or stash entry keeps, for example after a reset or a deleted branch. It restores a commit as a new branch and a stash as a stash entry. The window also has the backups and the snapshots.
 
 ### Fixed
 - Search in Blame scrolls sideways to the found word on a long line.

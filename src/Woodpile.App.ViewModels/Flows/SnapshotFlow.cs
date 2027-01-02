@@ -102,7 +102,8 @@ public sealed class SnapshotFlow(
             : "There is no new unsaved work to save.") + skipped;
     }
 
-    private async Task RestoreAsync(RepoTabViewModel tab, WorktreeSnapshot snapshot)
+    /// <summary>Asks first, then restores the files of the snapshot.</summary>
+    public async Task RestoreAsync(RepoTabViewModel tab, WorktreeSnapshot snapshot)
     {
         var snapshots = new SnapshotOps(tab.Session.Runner);
         IReadOnlyList<string> files;
@@ -155,8 +156,9 @@ public sealed class SnapshotFlow(
         }
     }
 
+    /// <summary>Asks first, then deletes the snapshot.</summary>
     /// <returns>False after an error.</returns>
-    private async Task<bool> DeleteAsync(RepoTabViewModel tab, WorktreeSnapshot snapshot)
+    public async Task<bool> DeleteAsync(RepoTabViewModel tab, WorktreeSnapshot snapshot)
     {
         main.BeginDialog(tab);
         var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(

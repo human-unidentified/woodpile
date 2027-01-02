@@ -634,6 +634,10 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<SnapshotsDialogResult?> ShowSnapshotsAsync(SnapshotsDialogRequest request) => throw new NotSupportedException();
 
+        public Task<LostFoundDialogResult?> ShowLostFoundAsync(LostFoundDialogRequest request) => throw new NotSupportedException();
+
+        public Task<string?> ShowRestoreBranchAsync(RestoreBranchDialogRequest request) => throw new NotSupportedException();
+
         public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) => throw new NotSupportedException();
 
         public Task<CommitGuardDialogResult?> ShowCommitGuardAsync(CommitGuardDialogRequest request) => throw new NotSupportedException();

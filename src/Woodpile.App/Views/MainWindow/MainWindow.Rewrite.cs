@@ -29,6 +29,14 @@ public sealed partial class MainWindow
         }
     }
 
+    private async void OnLostFoundClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await RunUiAsync(() => viewModel.LostFound.OpenAsync(tab), "Lost & found");
+        }
+    }
+
     internal async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel

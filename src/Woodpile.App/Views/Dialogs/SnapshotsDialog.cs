@@ -73,7 +73,7 @@ public sealed class SnapshotsDialog : DialogBase
         };
     }
 
-    private static Grid CreateRow(WorktreeSnapshot snapshot)
+    internal static Grid CreateRow(WorktreeSnapshot snapshot)
     {
         var grid = new Grid
         {
