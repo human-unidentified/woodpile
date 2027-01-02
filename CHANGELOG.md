@@ -37,6 +37,7 @@ Woodpile 0.8.0 opens a commit in its own window and finds your recent repositori
 - On Windows, git operations no longer delete local work in a submodule folder when `core.ignorecase` is `false` and the incoming file differs only in letter case.
 - `Update all` can fast-forward a branch that puts a file in the place of a submodule with no local work. It skipped such a branch before.
 - In Side by side, a message such as `No diff` or `Untracked folder` shows once instead of in both columns.
+- With a large font in a narrow History pane, the labels of the branch switch end with an ellipsis instead of being cut.
 
 ## [0.7.0] - 2026-12-31
 
