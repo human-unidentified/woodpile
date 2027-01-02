@@ -584,6 +584,8 @@ public sealed class RepoBrowserViewModelTests
         {
             await Task.Delay(20);
         }
+
+        Assert.True(condition(), "The condition was not met in 10 seconds.");
     }
 
     private sealed class FakeHost : IRepoBrowserHost

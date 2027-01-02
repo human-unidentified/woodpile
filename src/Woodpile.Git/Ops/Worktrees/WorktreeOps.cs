@@ -409,7 +409,7 @@ public sealed class WorktreeOps
 
         var result = await _runner.RunAsync(
             repoPath,
-            ["branch", "--merged", baseBranch, "--format=%(refname:short)"],
+            ["branch", "--no-column", "--merged", baseBranch, "--format=%(refname:short)"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)

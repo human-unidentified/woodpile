@@ -251,6 +251,27 @@ public sealed class WorktreeOpsTests
     }
 
     [Fact]
+    public async Task IsBranchMerged_WithColumnOutput_IsTrue()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        string[] branches = ["one", "two", "three"];
+        foreach (var branch in branches)
+        {
+            repo.Branch(branch);
+        }
+
+        repo.Run("config", "column.ui", "always");
+        var operations = new WorktreeOps(repo.Runner);
+
+        foreach (var branch in branches)
+        {
+            Assert.True(await operations.IsBranchMergedAsync(repo.RepoPath, branch, "main", TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
     public async Task IsBranchMergedAndReadBranchDiff_WorkAgainstBase()
     {
         using var repo = new TempRepo();
