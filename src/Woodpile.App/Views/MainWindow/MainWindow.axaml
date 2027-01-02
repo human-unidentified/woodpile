@@ -164,6 +164,7 @@
                 <Separator />
                 <MenuItem Header="Interactive _rebase…" IsEnabled="{Binding CanRebaseInteractively}" Click="OnInteractiveRebaseClick" />
                 <MenuItem Header="_Backups…" IsEnabled="{Binding CanRunCommands}" Click="OnHistoryEditsClick" />
+                <MenuItem Header="Sna_pshots…" IsEnabled="{Binding CanRunCommands}" Click="OnSnapshotsClick" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard shortcuts" Click="OnKeyboardShortcutsClick" />

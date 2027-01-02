@@ -73,6 +73,9 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<RebasePlan?> ShowInteractiveRebaseAsync(InteractiveRebaseDialogRequest request) =>
         (RebasePlan?)await ShowAsync(request, answer => answer is null or RebasePlan);
 
+    public async Task<SnapshotsDialogResult?> ShowSnapshotsAsync(SnapshotsDialogRequest request) =>
+        (SnapshotsDialogResult?)await ShowAsync(request, answer => answer is null or SnapshotsDialogResult);
+
     public async Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         (string?)await ShowAsync(request, answer => answer is null or string);
 

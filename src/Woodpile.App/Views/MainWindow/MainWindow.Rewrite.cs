@@ -21,6 +21,14 @@ public sealed partial class MainWindow
         }
     }
 
+    private async void OnSnapshotsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await RunUiAsync(() => viewModel.SnapshotList.OpenAsync(tab), "Snapshots");
+        }
+    }
+
     internal async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel

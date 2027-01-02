@@ -49,6 +49,9 @@ public interface IDialogs
     /// <returns>Null when the user closes the dialog.</returns>
     Task<DiscardCopiesDialogResult?> ShowDiscardCopiesAsync(DiscardCopiesDialogRequest request);
 
+    /// <returns>Null when the user closes the dialog.</returns>
+    Task<SnapshotsDialogResult?> ShowSnapshotsAsync(SnapshotsDialogRequest request);
+
     /// <returns>Null when the user cancels.</returns>
     Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request);
 
