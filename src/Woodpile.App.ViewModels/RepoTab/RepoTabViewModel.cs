@@ -154,6 +154,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             () => RebuildSidebarAsync(),
             (action, token) => ExecuteAndRefreshAsync(action, token));
         _autoFetchTimer = ui.CreateTimer(TimeSpan.Zero, () => _ui.Observe(AutoFetchAsync(), "Auto fetch"));
+        Snapshots = new AutoSnapshot(session, autoFetchCoordinator, ui, fileLog, _lifetime.Token);
         Drafts = new CommitDraftKeeper(
             ui,
             () => _autoFilledMessage,
@@ -179,6 +180,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             AutoFetchState.Clear();
         }
     }
+
+    public AutoSnapshot Snapshots { get; }
 
     public AutoFetchState AutoFetchState => _autoFetchCoordinator.StateOf(Session.CommonDir);
 
@@ -290,6 +293,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _refsGeneration++;
         WorktreeList.Dispose();
         _autoFetchTimer.Stop();
+        Snapshots.Stop();
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _historyLabelsCancellation);
         CommitDetails.CommitManuallySelected -= OnCommitManuallySelected;

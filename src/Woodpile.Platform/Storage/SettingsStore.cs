@@ -155,6 +155,7 @@ public sealed class SettingsStore
         settings.Commit ??= new();
         settings.Commit.GuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
         settings.Worktree ??= new();
+        settings.Snapshots ??= new();
         settings.Worktree.PathTemplate ??= Settings.WorktreeSettings.DefaultPathTemplate;
         settings.ExternalTools ??= new();
         settings.ExternalTools.DiffTool ??= string.Empty;

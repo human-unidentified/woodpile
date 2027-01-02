@@ -197,6 +197,7 @@ public sealed partial class MainWindow
         {
             tab.WorktreeList.WorktreeActiveThresholdMinutes = viewModel.WorktreeActiveThresholdMinutes;
             tab.SetAutoFetchMinutes(viewModel.AutoFetchMinutes);
+            tab.Snapshots.Use(viewModel.Snapshots);
             var baseBranch = viewModel.GetRepositoryBaseBranch(tab.RepoPath);
             if (!string.Equals(tab.BaseBranch, baseBranch, StringComparison.Ordinal))
             {
