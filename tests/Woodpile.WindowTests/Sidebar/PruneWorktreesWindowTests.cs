@@ -58,7 +58,7 @@ public sealed class PruneWorktreesWindowTests(HeadlessApp app)
                     .SingleOrDefault(button => ReferenceEquals(button.DataContext, tab.WorktreeList.Worktrees[0]) && button.Classes.Contains("it"))
                 : null;
             MenuItem? MenuItemOf() => driver.Window.GetVisualDescendants().OfType<MenuItem>()
-                .SingleOrDefault(item => Equals(item.Header, "Prune missing worktrees"));
+                .SingleOrDefault(item => Equals(item.Header, "Prune missing worktrees…"));
             Button? PruneButton() => driver.Window.GetVisualDescendants().OfType<Button>()
                 .SingleOrDefault(button => Equals(button.Content, "Prune missing"));
         });

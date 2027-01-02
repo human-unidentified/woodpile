@@ -267,8 +267,13 @@ public partial class BlameView : UserControl
         {
             var commit = ViewModel?.CurrentCommit;
             var committed = commit is { IsUncommitted: false };
-            _showInHistory.IsVisible = ViewModel?.ShowCommitEnabled != false;
-            _showInHistory.IsEnabled = committed;
+            _showInHistory.IsEnabled = committed && ViewModel!.ShowCommitEnabled;
+            var uncommitted = committed ? null : "This line is not committed yet.";
+            MainWindow.SetDisabledHint(
+                _showInHistory, uncommitted ?? (ViewModel!.ShowCommitEnabled ? null : "History is not available in this window."));
+            MainWindow.SetDisabledHint(_showChange, uncommitted);
+            MainWindow.SetDisabledHint(_copySha, uncommitted);
+            MainWindow.SetDisabledHint(_blamePrevious, uncommitted ?? "There is no earlier revision of this line.");
             MenuBuilder.SetDefault(_showInHistory, true);
             _showChange.IsEnabled = committed;
             _copySha.IsEnabled = committed;

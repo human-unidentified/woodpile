@@ -80,12 +80,12 @@ public sealed class DefaultMenuItemWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => RemoteRow(driver, "origin/main") is { Bounds.Width: > 0 });
             RemoteRow(driver, "origin/main")!.RaiseEvent(new ContextRequestedEventArgs());
 
-            var checkout = await WaitForMenuItemAsync(driver, driver.Window, "Checkout as local branch...");
+            var checkout = await WaitForMenuItemAsync(driver, driver.Window, "Checkout as local branch…");
 
             Assert.True(checkout.IsEnabled);
             Assert.Contains(DefaultActionClass, checkout.Classes);
             Assert.Same(checkout, Assert.Single(BoldItems(driver.Window)));
-            await CloseMenuAsync(driver, driver.Window, "Checkout as local branch...");
+            await CloseMenuAsync(driver, driver.Window, "Checkout as local branch…");
         });
     }
 
@@ -295,9 +295,9 @@ public sealed class DefaultMenuItemWindowTests(HeadlessApp app)
             await CloseMenuAsync(driver, driver.Window, "Expand all");
 
             TagRow(driver, "v1.0")!.RaiseEvent(new ContextRequestedEventArgs());
-            await WaitForMenuItemAsync(driver, driver.Window, "Checkout (detached HEAD)");
+            await WaitForMenuItemAsync(driver, driver.Window, "Checkout (detached HEAD)…");
             Assert.Empty(BoldItems(driver.Window));
-            await CloseMenuAsync(driver, driver.Window, "Checkout (detached HEAD)");
+            await CloseMenuAsync(driver, driver.Window, "Checkout (detached HEAD)…");
 
             StashRow(driver, tab)!.RaiseEvent(new ContextRequestedEventArgs());
             await WaitForMenuItemAsync(driver, driver.Window, "Show changes");

@@ -48,6 +48,10 @@ public sealed partial class RepoContentsView : UserControl
             _copyItem.IsEnabled = ContentsControl.HasSelection;
             _copyLineItem.IsEnabled = hasLine;
             _blameLineItem.IsEnabled = hasLine && ViewModel is { CanBlame: true };
+            MainWindow.SetDisabledHint(_copyItem, _copyItem.IsEnabled ? null : "Select text first.");
+            MainWindow.SetDisabledHint(_copyLineItem, hasLine ? null : "Select a line first.");
+            MainWindow.SetDisabledHint(
+                _blameLineItem, _blameLineItem.IsEnabled ? null : "Blame is available for a line of a text file.");
         };
         ContentsControl.ContextMenu = menu;
         FolderList.AddHandler(KeyDownEvent, OnFolderListKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);

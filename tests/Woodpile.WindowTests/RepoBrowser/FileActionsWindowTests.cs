@@ -80,7 +80,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => app.Bin.OpenedFolders.Count == 1);
             Assert.Equal(Path.GetFullPath(repo.RepoPath), app.Bin.OpenedFolders[0]);
 
-            var save = await OpenBrowserActionAsync(driver, browser, "Save as...");
+            var save = await OpenBrowserActionAsync(driver, browser, "Save as…");
             Assert.Contains("exact bytes", ToolTip.GetTip(save) as string, StringComparison.Ordinal);
             save.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await driver.WaitForAsync(() => File.Exists(savedTarget));
@@ -97,7 +97,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             File.WriteAllText(existingTarget, "keep");
             browserDialogs.SavePath = existingTarget;
             browserDialogs.ConfirmAnswer = false;
-            var saveExisting = await OpenBrowserActionAsync(driver, browser, "Save as...");
+            var saveExisting = await OpenBrowserActionAsync(driver, browser, "Save as…");
             saveExisting.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await driver.WaitForAsync(() => browserDialogs.Shown.OfType<ConfirmRequest>().Any());
             var confirm = browserDialogs.Shown.OfType<ConfirmRequest>().Last();
@@ -106,7 +106,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             Assert.Equal("keep", await File.ReadAllTextAsync(existingTarget));
 
             browserDialogs.ConfirmAnswer = true;
-            saveExisting = await OpenBrowserActionAsync(driver, browser, "Save as...");
+            saveExisting = await OpenBrowserActionAsync(driver, browser, "Save as…");
             saveExisting.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await driver.WaitForAsync(() => File.ReadAllText(existingTarget) == "hello\n");
             Assert.Empty(mainDialogs.Shown);
@@ -189,7 +189,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
             var menu = await OpenBrowserActionAsync(driver, browser, "Open");
             Assert.True(menu.IsEnabled);
-            foreach (var header in new[] { "Open", "Save as...", PlatformText.OpenInEditor("code"), PlatformText.ShowInFolder, "Copy path", "Copy SHA" })
+            foreach (var header in new[] { "Open", "Save as…", PlatformText.OpenInEditor("code"), PlatformText.ShowInFolder, "Copy path", "Copy SHA" })
             {
                 var item = await FindMenuItemAsync(driver, browser, header);
                 Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(item) as string), $"{header} has no tooltip.");
@@ -230,7 +230,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
                 await driver.ConfirmCloseAsync(browser);
                 await driver.WaitForAsync(() => Browsers().Count == 0);
             };
-            var save = await OpenBrowserActionAsync(driver, browser, "Save as...");
+            var save = await OpenBrowserActionAsync(driver, browser, "Save as…");
             save.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await driver.WaitForAsync(() => Browsers().Count == 0);
             await driver.WaitForIdleAsync();
@@ -271,7 +271,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             OpenMainMenu(driver, "CommitFilesList");
             var open = await FindMenuItemAsync(driver, driver.Window, "Open");
             Assert.True(open.IsEnabled);
-            var save = await FindMenuItemAsync(driver, driver.Window, "Save as...");
+            var save = await FindMenuItemAsync(driver, driver.Window, "Save as…");
             Assert.True(save.IsEnabled);
             var copySha = await FindMenuItemAsync(driver, driver.Window, "Copy SHA");
             Assert.True(copySha.IsEnabled);
@@ -316,7 +316,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             await WaitForMainClipboardAsync(driver, "a.txt");
 
             OpenMainMenu(driver, "CommitFilesList");
-            save = await FindMenuItemAsync(driver, driver.Window, "Save as...");
+            save = await FindMenuItemAsync(driver, driver.Window, "Save as…");
             save.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await driver.WaitForAsync(() => File.Exists(savedTarget));
             Assert.Equal("two\n", await File.ReadAllTextAsync(savedTarget));
@@ -361,7 +361,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             Assert.True((await FindMenuItemAsync(driver, driver.Window, "Copy path")).IsEnabled);
             Assert.DoesNotContain(
                 driver.Window.GetVisualDescendants().OfType<MenuItem>(),
-                item => Equals(item.Header, "Save as...") || Equals(item.Header, "Copy SHA"));
+                item => Equals(item.Header, "Save as…") || Equals(item.Header, "Copy SHA"));
             tab.Session.Runner.StartGate = Task.CompletedTask;
             gate.SetResult(string.Empty);
             open.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -414,7 +414,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             var open = await FindMenuItemAsync(driver, driver.Window, "Open");
             Assert.False(open.IsEnabled);
             Assert.Contains("Select one commit", ToolTip.GetTip(open) as string, StringComparison.Ordinal);
-            Assert.False((await FindMenuItemAsync(driver, driver.Window, "Save as...")).IsEnabled);
+            Assert.False((await FindMenuItemAsync(driver, driver.Window, "Save as…")).IsEnabled);
             Assert.False((await FindMenuItemAsync(driver, driver.Window, "Copy SHA")).IsEnabled);
             Assert.False((await FindMenuItemAsync(driver, driver.Window, PlatformText.OpenInEditor("code"))).IsEnabled);
             Assert.True((await FindMenuItemAsync(driver, driver.Window, "Copy path")).IsEnabled);
@@ -431,7 +431,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             open = await FindMenuItemAsync(driver, driver.Window, "Open");
             Assert.False(open.IsEnabled);
             Assert.Equal("This file does not exist at this commit.", ToolTip.GetTip(open));
-            Assert.False((await FindMenuItemAsync(driver, driver.Window, "Save as...")).IsEnabled);
+            Assert.False((await FindMenuItemAsync(driver, driver.Window, "Save as…")).IsEnabled);
             Assert.True((await FindMenuItemAsync(driver, driver.Window, "Copy SHA")).IsEnabled);
             var editor = await FindMenuItemAsync(driver, driver.Window, PlatformText.OpenInEditor("code"));
             Assert.False(editor.IsEnabled);

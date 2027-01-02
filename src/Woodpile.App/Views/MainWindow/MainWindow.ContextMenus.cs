@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -107,7 +106,10 @@ public sealed partial class MainWindow
             flyout.Items.Add(menuItem);
         }
 
-        flyout.Items.Add(new MenuItem { Header = "File history", IsEnabled = false });
+        var history = new MenuItem { Header = "File history", IsEnabled = false };
+        SetDisabledHint(history, "Select one file to see its history.");
+        flyout.Items.Add(history);
+        flyout.Items.Add(new Separator());
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
         var commitSha = tab.CommitDetails.IsComparingCommits ? string.Empty : tab.CommitDetails.SelectedCommit?.Sha ?? string.Empty;
         var snapshots = files
@@ -153,6 +155,7 @@ public sealed partial class MainWindow
             }
         }
 
+        flyout.Items.Add(new Separator());
         AddAction(
             "Copy paths",
             () => CopyTextAsync(string.Join(Environment.NewLine, files.Select(file => file.Path))));
@@ -171,14 +174,18 @@ public sealed partial class MainWindow
         FileFolderRow? folder)
     {
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action, bool isEnabled = true)
+        var menu = new MenuBuilder(flyout, RunUiAsync);
+        menu.Item(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ChangesOverlay.ToggleStageFilesAsync(tab, items));
+        menu.Separator();
+        menu.Item(
+            "Copy paths",
+            () => CopyTextAsync(string.Join(Environment.NewLine, items.Select(item => item.Path))));
+        if (folder is not null && ChangesOverlay.ChangeTree(tab, folder.IsStaged == true) is { } tree)
         {
-            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
-            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(menuItem);
+            AddFolderItems(flyout, tree, folder);
         }
 
-        AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ChangesOverlay.ToggleStageFilesAsync(tab, items));
+        flyout.Items.Add(new Separator());
         var discardBlocked = DisabledActionRules.DiscardBlockedReason(
             items.Any(item => item.IsStaged), anyFileInConflict: items.Any(item => item.IsInConflict));
         var touched = DiscardTargets.CountTouched(items, path => Path.Exists(Path.Combine(ToRepoFullPath(tab, path), ".git")));
@@ -187,16 +194,12 @@ public sealed partial class MainWindow
             ? $"Delete {count}\u2026"
             : $"Discard {count}\u2026";
         var fromFolder = tab.SelectedChangeRows.OfType<FileFolderRow>().Any();
-        AddAction(discardHeader, () => ChangesOverlay.DiscardSelectedChangeAsync(tab, items, fromFolder), isEnabled: discardBlocked is null);
-        SetDisabledHint(flyout, discardBlocked);
-
-        AddAction(
-            "Copy paths",
-            () => CopyTextAsync(string.Join(Environment.NewLine, items.Select(item => item.Path))));
-        if (folder is not null && ChangesOverlay.ChangeTree(tab, folder.IsStaged == true) is { } tree)
-        {
-            AddFolderItems(flyout, tree, folder);
-        }
+        menu.Item(
+            discardHeader,
+            () => ChangesOverlay.DiscardSelectedChangeAsync(tab, items, fromFolder),
+            isEnabled: discardBlocked is null,
+            disabledTip: discardBlocked,
+            foreground: LookupBrush("WpDangerBrush"));
 
         flyout.ShowAt(anchor, showAtPointer: true);
     }
@@ -339,7 +342,7 @@ public sealed partial class MainWindow
         if (isCommitFile)
         {
             AddFileAction(
-                "Save as...",
+                "Save as…",
                 () => actions.SaveAsAsync(tab.Session, snapshot, token),
                 "Save the exact bytes of the file at this commit to a path you choose. A Git LFS file saves the pointer file, not its content.",
                 DisabledActionRules.SaveAsBlockedReason(snapshot));
@@ -363,6 +366,7 @@ public sealed partial class MainWindow
                 ? $"Show the working file in {PlatformText.FileManager}, not the file at this commit."
                 : $"Show the working file in {PlatformText.FileManager}.",
             DisabledActionRules.WorkingFileBlockedReason(workingCheck));
+        flyout.Items.Add(new Separator());
         AddFileAction(
             "Copy path",
             () => CopyTextAsync(snapshot.Path),
@@ -404,11 +408,13 @@ public sealed partial class MainWindow
         {
             var discardBlocked = DisabledActionRules.DiscardBlockedReason(
                 change.IsStaged, singleFile: true, anyFileInConflict: change.IsInConflict);
+            flyout.Items.Add(new Separator());
             AddAction(
-                change.IsNewOnDisk ? "Delete" : "Discard changes...",
+                change.IsNewOnDisk ? "Delete…" : "Discard changes…",
                 () => ChangesOverlay.DiscardSelectedChangeAsync(tab, [change]),
                 isEnabled: discardBlocked is null);
             SetDisabledHint(flyout, discardBlocked);
+            ((MenuItem)flyout.Items[^1]!).Foreground = LookupBrush("WpDangerBrush");
         }
 
         flyout.ShowAt(anchor, showAtPointer: true);
@@ -429,6 +435,7 @@ public sealed partial class MainWindow
             InputGesture = new KeyGesture(Key.D, Shortcuts.PlatformModifier),
             IsEnabled = request is not null,
         };
+        SetDisabledHint(menuItem, request is null ? "There is no diff to open for this file." : null);
         if (request is not null)
         {
             menuItem.Click += async (_, _) => await RunUiAsync(() => OpenExternalDiffAsync(tab, request), "External diff");

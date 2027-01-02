@@ -334,7 +334,7 @@ public sealed class DeleteWorktreeWindowTests(HeadlessApp app)
             : null;
 
     private static MenuItem? FindDeleteItem(WindowDriver driver) =>
-        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Delete worktree..."));
+        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Delete worktree…"));
 
     private static void CheckForceBox(Window dialog) =>
         dialog.GetVisualDescendants().OfType<CheckBox>().First(box => box.IsEffectivelyVisible).IsChecked = true;
