@@ -578,6 +578,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int AutoFetchMinutes { get; set; } = Settings.GeneralSettings.DefaultAutoFetchMinutes;
 
+    public SnapshotPreferences Snapshots { get; private set; } = SnapshotPreferences.Default;
+
     public bool ConfirmClose { get; private set; } = Settings.GeneralSettings.DefaultConfirmClose;
 
     public bool ConfirmCloseTab { get; private set; } = Settings.GeneralSettings.DefaultConfirmCloseTab;
@@ -1082,6 +1084,7 @@ public partial class MainWindowViewModel : ViewModelBase
             EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : settings.General.EditorCommand.Trim();
             TerminalCommand = settings.General.TerminalCommand.Trim();
             AutoFetchMinutes = Math.Clamp(settings.General.AutoFetchMinutes, 0, 1440);
+            Snapshots = SnapshotPreferences.From(settings.Snapshots);
             ConfirmClose = settings.General.ConfirmClose;
             ConfirmCloseTab = settings.General.ConfirmCloseTab;
             SidebarMode = SidebarModeText.Parse(settings.Sidebar.Mode);
@@ -1381,6 +1384,7 @@ public partial class MainWindowViewModel : ViewModelBase
             BranchesAsTree = BranchesAsTree,
             FilesAsTree = FilesAsTree,
             HighlightRows = HighlightRows,
+            Snapshots = Snapshots,
             ConfirmClose = ConfirmClose,
             ConfirmCloseTab = ConfirmCloseTab,
             Syntax = Syntax,
@@ -1399,6 +1403,7 @@ public partial class MainWindowViewModel : ViewModelBase
         EditorCommand = string.IsNullOrWhiteSpace(result.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : result.EditorCommand.Trim();
         TerminalCommand = result.TerminalCommand?.Trim() ?? string.Empty;
         AutoFetchMinutes = Math.Clamp(result.AutoFetchMinutes, 0, 1440);
+        Snapshots = result.Snapshots.Normalize();
         Theme = NormalizeTheme(result.Theme);
         Accent = NormalizeAccent(result.Accent);
         UiFontSelection = result.UiFont.Normalize();
@@ -2134,6 +2139,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
+            tab.Snapshots.Use(Snapshots);
             var transientStatus = new TransientStatus();
             _transientStatuses[tab] = transientStatus;
             tab.SearchStatusChanged += text =>
@@ -2426,6 +2432,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.General.EditorCommand = EditorCommand;
             settings.General.TerminalCommand = TerminalCommand;
             settings.General.AutoFetchMinutes = AutoFetchMinutes;
+            Snapshots.WriteTo(settings.Snapshots ??= new());
             settings.General.ConfirmClose = ConfirmClose;
             settings.General.ConfirmCloseTab = ConfirmCloseTab;
             settings.Window ??= new();

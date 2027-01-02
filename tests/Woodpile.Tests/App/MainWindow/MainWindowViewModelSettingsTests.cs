@@ -244,6 +244,55 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         Assert.Equal("Arial", second.Diff.Font.Family);
     }
 
+    [Theory]
+    [InlineData("{}", 5, 7, 20, 10)]
+    [InlineData("""{ "snapshots": null }""", 5, 7, 20, 10)]
+    [InlineData("""{ "snapshots": { "autoMinutes": 0, "keepDays": 30 } }""", 0, 30, 20, 10)]
+    [InlineData("""{ "snapshots": { "autoMinutes": -1, "keepDays": 0, "keepCount": 0, "maxFileMegabytes": 5000 } }""", 0, 1, 1, 100)]
+    public void Snapshots_AreReadWithDefaultsAndLimits(string json, int minutes, int days, int count, int megabytes)
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, json);
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+
+        viewModel.LoadPreferences();
+
+        Assert.Equal(new SnapshotPreferences(minutes, days, count, megabytes), viewModel.CreateSettingsDialogResult(null).Snapshots);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Snapshots_AreSavedOnlyAfterOk(bool accept)
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, """{ "snapshots": { "autoMinutes": 3, "unknownSnapshotField": true } }""");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+        viewModel.LoadPreferences();
+        var session = viewModel.BeginSettingsPreview(null, _ => { });
+        var changed = new SnapshotPreferences(15, 14, 50, 25);
+
+        var edited = viewModel.CreateSettingsDialogResult(null) with { Snapshots = changed };
+
+        session.Change(edited);
+        if (accept)
+        {
+            session.Accept(edited);
+        }
+        else
+        {
+            session.Cancel();
+        }
+
+        var saved = new SettingsStore(path).Load().Snapshots;
+        var expected = accept ? changed : new SnapshotPreferences(3, 7, 20, 10);
+        Assert.Equal(expected, SnapshotPreferences.From(saved));
+        Assert.Equal(expected, viewModel.Snapshots);
+        Assert.Contains("unknownSnapshotField", File.ReadAllText(path));
+    }
+
     [Fact]
     public void AnUnknownSyntaxTheme_IsTheDefaultInTheDialog()
     {

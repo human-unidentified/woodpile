@@ -41,6 +41,8 @@ public sealed class Settings
 
     public WorktreeSettings Worktree { get; set; } = new();
 
+    public SnapshotSettings Snapshots { get; set; } = new();
+
     public ExternalToolSettings ExternalTools { get; set; } = new();
 
     public Dictionary<string, RepositorySettings> Repositories { get; set; } = new();
@@ -473,6 +475,28 @@ public sealed class Settings
         public string MergePath { get; set; } = string.Empty;
 
         public string MergeArguments { get; set; } = string.Empty;
+    }
+
+    public sealed class SnapshotSettings
+    {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+        public const int DefaultAutoMinutes = 5;
+
+        public int AutoMinutes { get; set; } = DefaultAutoMinutes;
+
+        public const int DefaultKeepDays = 7;
+
+        public int KeepDays { get; set; } = DefaultKeepDays;
+
+        public const int DefaultKeepCount = 20;
+
+        public int KeepCount { get; set; } = DefaultKeepCount;
+
+        public const int DefaultMaxFileMegabytes = 10;
+
+        public int MaxFileMegabytes { get; set; } = DefaultMaxFileMegabytes;
     }
 
     public sealed class WorktreeSettings

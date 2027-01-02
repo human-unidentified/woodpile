@@ -51,6 +51,7 @@ public sealed class SettingsDialog : DialogBase
     private readonly ExternalToolEditor _diffToolEditor;
     private readonly ExternalToolEditor _mergeToolEditor;
     private readonly SyntaxSettingsEditor _syntaxEditor;
+    private readonly SnapshotSettingsEditor _snapshotEditor;
     private readonly CheckBox _commitGuideCheck;
     private readonly CheckBox _branchesAsTreeBox;
     private readonly CheckBox _filesAsTreeBox;
@@ -338,9 +339,18 @@ public sealed class SettingsDialog : DialogBase
             _confirmCloseTabBox,
             EditorWidth.Auto,
             "Asks before closing a repository tab. Commands that still run always ask.");
+        _snapshotEditor = new SnapshotSettingsEditor(initial.Snapshots, () =>
+        {
+            UpdateValidationState();
+            if (_snapshotEditor!.Error is null)
+            {
+                NotifyChanged();
+            }
+        });
         _pageContent["General"] = new FormPage(
             Card(gitRow, editorRow, terminalRow),
             Card(autoFetchRow),
+            Card(_snapshotEditor.Rows),
             Card(confirmCloseRow),
             Card(confirmCloseTabRow));
 
@@ -946,6 +956,7 @@ public sealed class SettingsDialog : DialogBase
         SetClass(_worktreeThresholdNumber, "error", _thresholdInvalid);
         UpdateFooter();
         _okButton.IsEnabled = !_autoFetchInvalid
+            && _snapshotEditor.Error is null
             && !_accentInvalid
             && !_thresholdInvalid
             && _gitPathError is null
@@ -957,6 +968,12 @@ public sealed class SettingsDialog : DialogBase
         if (_autoFetchInvalid)
         {
             SetFooterText(AutoFetchErrorText, isError: true);
+            return;
+        }
+
+        if (_snapshotEditor.Error is { } snapshotError)
+        {
+            SetFooterText(snapshotError, isError: true);
             return;
         }
 
@@ -1398,6 +1415,7 @@ public sealed class SettingsDialog : DialogBase
             BranchesAsTree = _branchesAsTreeBox.IsChecked == true,
             FilesAsTree = _filesAsTreeBox.IsChecked == true,
             HighlightRows = _highlightRowsBox.IsChecked == true,
+            Snapshots = _snapshotEditor.Value,
             ConfirmClose = _confirmCloseBox.IsChecked == true,
             ConfirmCloseTab = _confirmCloseTabBox.IsChecked == true,
             Syntax = _syntaxEditor.Value,

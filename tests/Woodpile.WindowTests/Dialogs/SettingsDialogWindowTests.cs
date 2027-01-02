@@ -46,6 +46,33 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
     });
 
     [Fact]
+    public async Task SnapshotLimit_OutOfRange_ShowsTheErrorAndTurnsSaveOff() => await app.RunAsync(async driver =>
+    {
+        var dialog = await OpenSettingsAsync(driver);
+        try
+        {
+            var row = dialog.GetVisualDescendants().OfType<FormRow>()
+                .Single(row => row.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "Largest file in a snapshot"));
+            var number = row.GetVisualDescendants().OfType<NumericUpDown>().Single();
+            var save = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault);
+            await driver.WaitForAsync(() => save.IsEnabled);
+
+            number.Text = "101";
+            Assert.False(save.IsEnabled);
+            Assert.Contains(
+                dialog.GetVisualDescendants().OfType<TextBlock>(),
+                block => block.Text == "Largest file in a snapshot must be a whole number from 1 to 100." && block.IsEffectivelyVisible);
+
+            number.Text = "100";
+            Assert.True(save.IsEnabled);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    });
+
+    [Fact]
     public async Task CheckBoxRadioButtonAndToggleButton_KeyboardFocus_DrawRoundedFocusFrames() => await app.RunAsync(async driver =>
     {
         var toggle = new ToggleButton { Content = "Segmented", Classes = { "seg" } };

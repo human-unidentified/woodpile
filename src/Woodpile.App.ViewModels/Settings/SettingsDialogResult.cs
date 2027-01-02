@@ -37,6 +37,8 @@ public sealed record SettingsDialogResult(
 
     public required bool HighlightRows { get; init; }
 
+    public required SnapshotPreferences Snapshots { get; init; }
+
     public required bool ConfirmClose { get; init; }
 
     public required bool ConfirmCloseTab { get; init; }
