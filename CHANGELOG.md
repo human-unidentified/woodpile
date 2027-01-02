@@ -28,6 +28,7 @@
 - In the `Interactive rebase` window, a group has the new message mark only when its text changed.
 - In the `Interactive rebase` window, a long subject no longer touches the author.
 - The question after a history edit is not red, and `Keep` replaces `Cancel`.
+- `Pull` in the menu of the current branch follows `pull.rebase`, `branch.<name>.rebase` and `pull.ff`, as the Pull window does.
 - In a submodule, `History` no longer marks its own checkout as another worktree.
 - A commit without parents no longer shows an empty `Parents:` row, and the new branch window no longer says `Starts from From tag`.
 - Search in Blame scrolls sideways to the found word on a long line.

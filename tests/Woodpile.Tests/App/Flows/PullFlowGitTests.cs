@@ -203,6 +203,24 @@ public sealed class PullFlowGitTests : IDisposable
     });
 
     [Theory]
+    [InlineData("pull.rebase", "true", ProgressKind.Rewrite, 1)]
+    [InlineData("branch.main.rebase", "true", ProgressKind.Rewrite, 1)]
+    [InlineData("pull.rebase", "false", ProgressKind.Local, 2)]
+    public Task Upstream_UsesTheGitSettings(string key, string value, ProgressKind kind, int parents) => UiThread.Run(async () =>
+    {
+        PushRemoteCommit();
+        CommitLocal();
+        _repo.Run("config", key, value);
+        await OpenAsync();
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "remote.txt")));
+        Assert.Equal(kind, _tab.Progress.Kind);
+        Assert.Equal(parents, _repo.Run("rev-list", "--parents", "-n", "1", "HEAD").StandardOutput.Trim().Split(' ').Length - 1);
+    });
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]

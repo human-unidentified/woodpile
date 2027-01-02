@@ -98,7 +98,9 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
     public async Task RunUpstreamAsync(RepoTabViewModel tab)
     {
         // A pull without the dialog does not show its mode, so a last choice from another repository must not start a rebase.
-        var strategy = PullMode.For(PullBehaviorText.Parse(main.GetRepositorySettings(tab.RepoPath).PullBehavior), lastWasRebase: false);
+        var configured = await new RemoteOps(tab.Session.Runner).ReadConfiguredPullStrategyAsync(tab.RepoPath);
+        var strategy = PullMode.For(
+            PullBehaviorText.Parse(main.GetRepositorySettings(tab.RepoPath).PullBehavior), lastWasRebase: false, configured);
         await PullAsync(tab, ProgressTitle.For("Pull"), new PullOptions(
             Rebase: strategy == PullStrategy.Rebase,
             FastForwardOnly: strategy == PullStrategy.FastForwardOnly));
