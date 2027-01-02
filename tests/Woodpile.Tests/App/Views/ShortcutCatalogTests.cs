@@ -9,27 +9,27 @@ public sealed class ShortcutCatalogTests
 {
     private static readonly string ViewsFolder = Path.Combine(RepositoryRoot.Locate(), "src", "Woodpile.App", "Views");
 
-    private static readonly string MenuXaml = File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.axaml"));
+    private static readonly string MenuXaml = File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow", "MainWindow.axaml"));
 
     private static readonly string TipSources = MenuXaml
-        + File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.axaml.cs"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "StatusBarView.axaml.cs"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "ChangesView.axaml"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "ChangesView.axaml.cs"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "RepositoryTabsView.axaml"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "MainToolbarView.axaml"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "MainToolbarView.axaml.cs"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "OperationBannerView.axaml"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "SidebarView.axaml"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "SidebarView.axaml.cs"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "HistoryPane.axaml"))
-        + File.ReadAllText(Path.Combine(ViewsFolder, "HistoryPane.axaml.cs"));
+        + File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow", "MainWindow.axaml.cs"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "StatusBarView.axaml.cs"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "ChangesView.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "ChangesView.axaml.cs"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "RepositoryTabsView.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "MainToolbarView.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "MainToolbarView.axaml.cs"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "OperationBannerView.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "SidebarView.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "SidebarView.axaml.cs"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "HistoryPane.axaml"))
+        + File.ReadAllText(Path.Combine(ViewsFolder, "Panes", "HistoryPane.axaml.cs"));
 
     private static readonly string ViewsCode = string.Concat(
-        Directory.EnumerateFiles(ViewsFolder, "*.cs").Select(File.ReadAllText));
+        Directory.EnumerateFiles(ViewsFolder, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
 
     private static readonly string ShortcutsSource =
-        File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.Shortcuts.cs"));
+        File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow", "MainWindow.Shortcuts.cs"));
 
     public static TheoryData<string> Groups()
     {

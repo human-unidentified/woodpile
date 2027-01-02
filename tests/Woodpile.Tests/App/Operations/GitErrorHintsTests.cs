@@ -84,7 +84,7 @@ public sealed class GitErrorHintsTests
     public void RemoteFailureDialog_UsesUiErrorsFormat()
     {
         var path = Path.Combine(
-            RepositoryRoot.Locate(), "src", "Woodpile.App", "Views", "MainWindow.Commands.cs");
+            RepositoryRoot.Locate(), "src", "Woodpile.App", "Views", "MainWindow", "MainWindow.Commands.cs");
         var line = File.ReadLines(path)
             .Single(text => text.Contains("\"Remote failed\"", StringComparison.Ordinal));
 
