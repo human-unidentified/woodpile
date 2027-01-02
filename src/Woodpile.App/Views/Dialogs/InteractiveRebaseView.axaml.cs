@@ -20,6 +20,8 @@ public sealed partial class InteractiveRebaseView : UserControl
         _filesSync = new CommitFilesListSync(FilesList, () => _viewModel?.Details);
         RowsList.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
         RowsList.AddHandler(Button.ClickEvent, OnRowChevronClick);
+        // The shortcuts belong to the list, so it takes the focus back after a button.
+        Actions.AddHandler(Button.ClickEvent, (_, _) => RevealSelected(focus: true));
         FilesList.AddHandler(KeyDownEvent, OnFilesKeyDown, RoutingStrategies.Tunnel);
         FilesList.AddHandler(Button.ClickEvent, OnFolderChevronClick);
         FilesList.SizeChanged += _filesSync.OnSizeChanged;
