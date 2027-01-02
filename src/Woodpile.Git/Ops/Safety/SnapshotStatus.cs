@@ -1,15 +1,26 @@
+using System.Text.RegularExpressions;
+
 namespace Woodpile.Git.Ops;
 
 /// <summary>The changed paths of "git status --porcelain=v2 -z".</summary>
 /// <param name="Changed">Paths whose content in the working copy counts.</param>
 /// <param name="Unmerged">The part of <paramref name="Changed"/> that is in conflict.</param>
 /// <param name="DeletedInWorktree">Tracked paths whose file was deleted without git.</param>
-internal sealed record SnapshotStatus(
+internal sealed partial record SnapshotStatus(
     IReadOnlyList<string> Changed,
     IReadOnlySet<string> Unmerged,
     IReadOnlySet<string> DeletedInWorktree)
 {
     private const string SubmoduleMode = "160000";
+
+    /// <summary>Windows opens another file for such a name, or git on Windows refuses the whole tree because of it.</summary>
+    public static bool HasUnusableName(string path) =>
+        OperatingSystem.IsWindows()
+        && (DiscardCopyOps.FindAnotherNameOnWindows([path]) is not null || path.Split('/').Any(DeviceName().IsMatch));
+
+    // git also refuses a device name with an extension, for example "aux.txt".
+    [GeneratedRegex(@"^(con|conin\$|conout\$|prn|aux|nul|com[0-9]|lpt[0-9]) *(\.|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DeviceName();
 
     public static SnapshotStatus Parse(string output)
     {

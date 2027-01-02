@@ -80,13 +80,17 @@ public sealed class SnapshotOps
         var skipped = new List<string>();
         var fileCount = 0;
         var totalBytes = 0L;
+        var root = Path.GetDirectoryName(ToFullPath(repoPath, "x"))!;
+        var linkedFolders = new Dictionary<string, bool>(StringComparer.Ordinal) { [root] = false };
         var state = new StringBuilder().Append(head).Append('\0').Append(statusText);
         foreach (var path in status.Changed)
         {
             var full = ToFullPath(repoPath, path);
-            var stamp = ReadStamp(full);
+            // git on Windows lists the files behind a junction, but they are not files of this repository.
+            var cannotRestore = SnapshotStatus.HasUnusableName(path) || IsInLinkedFolder(Path.GetDirectoryName(full)!);
+            var stamp = cannotRestore ? null : ReadStamp(full);
             state.Append('\0').Append(stamp);
-            if (stamp is null)
+            if (stamp is null && !cannotRestore)
             {
                 // A file that only the index has stays as it is in the index, for example outside a sparse checkout.
                 if (status.DeletedInWorktree.Contains(path) || status.Unmerged.Contains(path))
@@ -96,7 +100,8 @@ public sealed class SnapshotOps
 
                 fileCount++;
             }
-            else if (!required.Contains(path) && stamp.LinkTarget is null && (stamp.Length > maxFileBytes || !CanRead(full)))
+            else if (stamp is null
+                || (!required.Contains(path) && stamp.LinkTarget is null && (stamp.Length > maxFileBytes || !CanRead(full))))
             {
                 skipped.Add(path);
                 if (status.Unmerged.Contains(path))
@@ -150,6 +155,17 @@ public sealed class SnapshotOps
         var refName = await CreateRefAsync(repoPath, sha, now, cancellationToken).ConfigureAwait(false);
         var snapshot = new WorktreeSnapshot(refName, sha, tree, now, branch, kind, fileCount, skipped);
         return new SnapshotResult(snapshot, skipped, stateHash);
+
+        bool IsInLinkedFolder(string folder)
+        {
+            if (!linkedFolders.TryGetValue(folder, out var isLinked))
+            {
+                isLinked = IsInLinkedFolder(Path.GetDirectoryName(folder)!) || new DirectoryInfo(folder).LinkTarget is not null;
+                linkedFolders[folder] = isLinked;
+            }
+
+            return isLinked;
+        }
     }
 
     /// <summary>The snapshots of all worktrees of the repository, newest first.</summary>
@@ -282,8 +298,18 @@ public sealed class SnapshotOps
             throw new InvalidOperationException("This snapshot has no files to restore.");
         }
 
+        // A link to a folder would block the restore, and a new link can need more rights than the user has.
+        var changed = new HashSet<RewriteOps.BackupEntry>();
+        foreach (var entry in entries)
+        {
+            if (!await _files.HasLinkAsync(repoPath, entry).ConfigureAwait(false))
+            {
+                changed.Add(entry);
+            }
+        }
+
         var gitlinks = await _files.ReadGitlinksAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        if (RewriteOps.FindRestoreObstacle(repoPath, entries, gitlinks) is { } obstacle)
+        if (RewriteOps.FindRestoreObstacle(repoPath, changed.ToList(), gitlinks) is { } obstacle)
         {
             throw new InvalidOperationException(obstacle);
         }
@@ -326,7 +352,10 @@ public sealed class SnapshotOps
                     throw new InvalidOperationException($"'{entry.Path}' changed during the restore.");
                 }
 
-                await _files.WriteRestoreEntryAsync(repoPath, entry).ConfigureAwait(false);
+                if (changed.Contains(entry))
+                {
+                    await _files.WriteRestoreEntryAsync(repoPath, entry).ConfigureAwait(false);
+                }
             }
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
@@ -438,11 +467,17 @@ public sealed class SnapshotOps
 
         var skipped = new HashSet<string>(message.SkippedFiles, StringComparer.Ordinal);
         var entries = new List<RewriteOps.BackupEntry>();
+        var added = new HashSet<string>(StringComparer.Ordinal);
         var tokens = diff.Split('\0');
         for (var i = 0; i + 1 < tokens.Length; i += 2)
         {
             // ":<old mode> <new mode> <old sha> <new sha> <letter>"
             var fields = tokens[i].Split(' ');
+            if (fields[4] == "A")
+            {
+                added.Add(tokens[i + 1]);
+            }
+
             AddEntry(fields[1], fields[3], tokens[i + 1]);
         }
 
@@ -462,7 +497,13 @@ public sealed class SnapshotOps
             }
         }
 
-        return entries.DistinctBy(entry => entry.Path, StringComparer.Ordinal).ToList();
+        // After a rename that changes only the letter case, the old and the new name are one file on Windows.
+        return entries
+            .GroupBy(
+                entry => entry.Path,
+                RewriteOps.IsCaseInsensitiveFileSystem(repoPath) ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .Select(names => names.OrderByDescending(entry => added.Contains(entry.Path)).First())
+            .ToList();
 
         void AddEntry(string mode, string sha, string path)
         {
@@ -471,7 +512,7 @@ public sealed class SnapshotOps
                 return;
             }
 
-            if (!RewriteOps.IsSafePath(path))
+            if (!RewriteOps.IsSafePath(path) || SnapshotStatus.HasUnusableName(path))
             {
                 throw new InvalidOperationException("This snapshot has an entry that cannot be restored.");
             }

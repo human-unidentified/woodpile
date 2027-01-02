@@ -1409,6 +1409,12 @@ public sealed class RewriteOps
         }
     }
 
+    /// <summary>True when the working copy already has the link of the entry. A junction counts as a link.</summary>
+    internal async Task<bool> HasLinkAsync(string repoPath, BackupEntry entry) =>
+        entry.Mode == "120000"
+        && new DirectoryInfo(Path.Combine(repoPath, entry.Path.Replace('/', Path.DirectorySeparatorChar))).LinkTarget is { } target
+        && target == Encoding.UTF8.GetString(await ReadBlobBytesAsync(repoPath, entry.Sha).ConfigureAwait(false));
+
     internal async Task WriteRestoreEntryAsync(string repoPath, BackupEntry entry)
     {
         var full = Path.Combine(repoPath, entry.Path.Replace('/', Path.DirectorySeparatorChar));
