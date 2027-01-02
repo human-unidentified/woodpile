@@ -47,6 +47,8 @@ public sealed partial class CommitWindowViewModel : ViewModelBase, IDisposable
 
     public CommitDetailsViewModel Details { get; }
 
+    internal RepoTabViewModel Tab => _tab;
+
     public DiffDisplayViewModel Diff { get; }
 
     public HistoryRow Commit { get; }

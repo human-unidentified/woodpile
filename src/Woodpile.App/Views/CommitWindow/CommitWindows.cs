@@ -4,7 +4,7 @@ using Woodpile.App.ViewModels;
 namespace Woodpile.App.Views;
 
 /// <summary>Opens the commit windows. One window shows one commit of one repository.</summary>
-internal sealed class CommitWindows(MainWindowViewModel main)
+internal sealed class CommitWindows(MainWindowViewModel main, MainWindow host)
 {
     private readonly BrowserWindowRegistry<CommitWindow> _registry = new();
 
@@ -32,7 +32,7 @@ internal sealed class CommitWindows(MainWindowViewModel main)
             viewModel = main.CreateCommitWindowViewModel(tab, commit);
             try
             {
-                return new CommitWindow(viewModel, main.CommitWindow, index, main.SaveCommitWindow);
+                return new CommitWindow(viewModel, host, main.CommitWindow, index, main.SaveCommitWindow);
             }
             catch
             {

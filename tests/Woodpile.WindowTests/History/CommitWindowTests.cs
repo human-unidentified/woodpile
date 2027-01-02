@@ -219,7 +219,7 @@ public sealed class CommitWindowTests(HeadlessApp app)
                 () => $"{window.ClientSize}");
             window.UpdateLayout();
 
-            foreach (var name in new[] { "SubjectText", "CopyShaButton", "FilesList", "DiffHost" })
+            foreach (var name in new[] { "SubjectText", "ShowInHistoryButton", "CopyShaButton", "FilesList", "DiffHost" })
             {
                 var control = window.FindControl<Control>(name)!;
                 var origin = control.TranslatePoint(default, window)!.Value;

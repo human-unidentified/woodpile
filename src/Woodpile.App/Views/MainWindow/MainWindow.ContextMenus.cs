@@ -80,15 +80,7 @@ public sealed partial class MainWindow
         }
 
         e.Handled = true;
-        var flyout = new MenuFlyout();
-        var copy = new MenuItem { Header = "Copy", IsEnabled = text.CanCopy };
-        copy.Click += (_, _) => text.Copy();
-        flyout.Items.Add(copy);
-        var message = tab.CommitDetails.CommitFullMessage;
-        var copyMessage = new MenuItem { Header = "Copy message", IsEnabled = message.Length > 0 };
-        copyMessage.Click += async (_, _) => await RunUiAsync(() => CopyTextAsync(message), "Copy message");
-        flyout.Items.Add(copyMessage);
-        flyout.ShowAt(text, showAtPointer: true);
+        CommitMenus.ShowMessageMenu(text, tab.CommitDetails.CommitFullMessage, CopyTextAsync, RunUiAsync);
     }
 
     private void ShowMultiCommitFileContextMenu(

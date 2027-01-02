@@ -1125,7 +1125,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 commitWindow.Width is > 200 and < 100000 ? commitWindow.Width : null,
                 commitWindow.Height is > 150 and < 100000 ? commitWindow.Height : null,
                 commitWindow.Maximized,
-                settings.Ui.CommitWindowFilesWidth);
+                settings.Ui.CommitWindowFilesWidth,
+                settings.Ui.CommitWindowHeaderHeight);
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
                 : Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
@@ -1172,6 +1173,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SyntaxPreferences.From(ui).WriteTo(ui);
         ui.BrowserTreeWidth = ui.BrowserTreeWidth is > 0 and < 100000 ? ui.BrowserTreeWidth : 0;
         ui.CommitWindowFilesWidth = ui.CommitWindowFilesWidth is > 0 and < 100000 ? ui.CommitWindowFilesWidth : 0;
+        ui.CommitWindowHeaderHeight = ui.CommitWindowHeaderHeight is > 0 and < 100000 ? ui.CommitWindowHeaderHeight : 0;
 
         var layout = settings.Layout;
         layout.Mode = LayoutModeText.ToSetting(LayoutModeText.Parse(layout.Mode));
@@ -1701,6 +1703,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         CommitWindow = state;
         SettingsModel.Ui.CommitWindowFilesWidth = state.FilesWidth;
+        SettingsModel.Ui.CommitWindowHeaderHeight = state.HeaderHeight;
         if (!_suppressSave)
         {
             SaveSettings();

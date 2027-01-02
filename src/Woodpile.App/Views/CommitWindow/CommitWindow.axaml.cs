@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 
@@ -10,13 +11,20 @@ namespace Woodpile.App.Views;
 /// <summary>Shows one commit: its header, its files and their diff. It only reads.</summary>
 public sealed partial class CommitWindow : Window
 {
-    private const double DefaultFilesWidth = 320;
+    private const double DefaultFilesWidth = 280;
     private const double MinFilesWidth = 160;
+    private const double MinDiffWidth = 360;
+    private const double AutoHeaderRatio = 0.45;
+    private const double MaxHeaderRatio = 0.6;
     private const int CascadeStep = 32;
 
     private readonly Action<CommitWindowState>? _saveState;
     private readonly int _cascadeIndex;
     private readonly bool _hasSavedPosition;
+    private readonly MainWindow? _host;
+    private double _filesWidth;
+    private double _headerHeight;
+    private bool _initialFocusDone;
     private CommitFilesListSync? _filesSync;
     private CommitWindowViewModel? _viewModel;
     private PixelPoint _normalPosition;
@@ -33,10 +41,12 @@ public sealed partial class CommitWindow : Window
 
     public CommitWindow(
         CommitWindowViewModel viewModel,
+        MainWindow host,
         CommitWindowState saved,
         int cascadeIndex,
         Action<CommitWindowState> saveState) : this()
     {
+        _host = host;
         _viewModel = viewModel;
         _saveState = saveState;
         _cascadeIndex = cascadeIndex;
@@ -48,13 +58,33 @@ public sealed partial class CommitWindow : Window
         viewModel.Details.CommitSelectionChanged += sync.ApplySelection;
         viewModel.Details.CommitRowsClearing += sync.OnRowsClearing;
         viewModel.Details.CommitRowsShown += sync.ShowRows;
+        viewModel.Details.CommitRowsShown += OnRowsShown;
         FilesList.SizeChanged += sync.OnSizeChanged;
+        if (host.DataContext is MainWindowViewModel main)
+        {
+            FilesTreeToggle.DataContext = main;
+        }
+
+        _filesWidth = saved.FilesWidth;
+        _headerHeight = saved.HeaderHeight;
+        DiffHost.FindControl<Border>("Header")!.SizeChanged += (_, e) => FilesHeader.Height = e.NewSize.Height;
+        BodyGrid.SizeChanged += (_, _) => UpdateFilesWidth();
+        SizeChanged += (_, _) => UpdateHeaderHeight();
+        MetaRow.SizeChanged += (_, _) => UpdateHeaderHeight();
+        BodyScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+            {
+                UpdateHeaderHeight();
+            }
+        };
 
         Width = Math.Max(MinWidth, saved.Width ?? Width);
         Height = Math.Max(MinHeight, saved.Height ?? Height);
         _normalSize = new Size(Width, Height);
-        BodyGrid.ColumnDefinitions[0].Width = new GridLength(Math.Max(MinFilesWidth, saved.FilesWidth > 0 ? saved.FilesWidth : DefaultFilesWidth));
         BodyGrid.ColumnDefinitions[0].MinWidth = MinFilesWidth;
+        BodyGrid.ColumnDefinitions[2].MinWidth = MinDiffWidth;
+        UpdateFilesWidth();
         if (saved.X is int x && saved.Y is int y)
         {
             _normalPosition = new PixelPoint(x + (CascadeStep * cascadeIndex), y + (CascadeStep * cascadeIndex));
@@ -141,14 +171,118 @@ public sealed partial class CommitWindow : Window
         }
 
         var offset = CascadeStep * _cascadeIndex;
-        var filesWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
         _saveState?.Invoke(new CommitWindowState(
             _hasNormalPosition ? _normalPosition.X - offset : null,
             _hasNormalPosition ? _normalPosition.Y - offset : null,
             _normalSize.Width,
             _normalSize.Height,
             WindowState == WindowState.Maximized,
-            filesWidth > MinFilesWidth ? filesWidth : 0));
+            _filesWidth,
+            _headerHeight));
+    }
+
+    // A small window narrows the list on screen and keeps the saved width.
+    private void UpdateFilesWidth()
+    {
+        var width = Math.Max(MinFilesWidth, _filesWidth > 0 ? _filesWidth : DefaultFilesWidth);
+        if (BodyGrid.Bounds.Width > 0)
+        {
+            var room = BodyGrid.Bounds.Width - BodyGrid.ColumnDefinitions[1].ActualWidth - MinDiffWidth;
+            width = Math.Min(width, Math.Max(MinFilesWidth, room));
+        }
+
+        BodyGrid.ColumnDefinitions[0].Width = new GridLength(width);
+    }
+
+    private void OnFilesSplitterDragCompleted(object? sender, VectorEventArgs e) =>
+        _filesWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
+
+    // The header is as high as its text. The maximum only cuts the body, which then scrolls.
+    private void UpdateHeaderHeight()
+    {
+        var height = ClientSize.Height > 0 ? ClientSize.Height : Height;
+        var wanted = _headerHeight > 0
+            ? Math.Min(_headerHeight, height * MaxHeaderRatio)
+            : height * AutoHeaderRatio;
+        HeaderBorder.MaxHeight = Math.Max(MinHeaderHeight(), Math.Floor(wanted));
+    }
+
+    // The subject, the meta row and one line of the body.
+    private double MinHeaderHeight()
+    {
+        var bottom = MetaRow.TranslatePoint(new Point(0, MetaRow.Bounds.Height), HeaderBorder)?.Y ?? 0;
+        var bodyLine = BodyScroll.IsVisible ? Math.Ceiling(BodyText.FontSize * 1.5) : 0;
+        return Math.Ceiling(bottom + bodyLine + HeaderBorder.Padding.Bottom + HeaderBorder.BorderThickness.Bottom);
+    }
+
+    private void OnHeaderSplitterDragDelta(object? sender, VectorEventArgs e)
+    {
+        if (e.Vector.Y == 0)
+        {
+            return;
+        }
+
+        var min = MinHeaderHeight();
+        var natural = HeaderBorder.Bounds.Height - BodyScroll.Viewport.Height + BodyScroll.Extent.Height;
+        var max = Math.Max(min, Math.Min(natural, Math.Floor(ClientSize.Height * MaxHeaderRatio)));
+        _headerHeight = Math.Clamp(HeaderBorder.Bounds.Height + e.Vector.Y, min, max);
+        UpdateHeaderHeight();
+    }
+
+    private void OnHeaderSplitterDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        _headerHeight = 0;
+        UpdateHeaderHeight();
+    }
+
+    private void OnRowsShown(double? offset, bool reveal) =>
+        Dispatcher.UIThread.Post(FocusFirstFile, DispatcherPriority.Background);
+
+    private void FocusFirstFile()
+    {
+        if (_initialFocusDone || _viewModel is null || FilesList.ItemCount == 0)
+        {
+            return;
+        }
+
+        _initialFocusDone = true;
+        var focused = FocusManager?.GetFocusedElement();
+        if (focused is not null && !ReferenceEquals(focused, this))
+        {
+            return;
+        }
+
+        var index = Math.Max(0, FilesList.SelectedIndex);
+        FilesList.ScrollIntoView(index);
+        FilesList.UpdateLayout();
+        FilesList.ContainerFromIndex(index)?.Focus();
+    }
+
+    private async void OnShowInHistoryClick(object? sender, RoutedEventArgs e) =>
+        await UiErrorBoundary.RunUiAsync(this, () => ShowInHistoryAsync(_viewModel?.Commit.Sha), "Show in History");
+
+    private async void OnParentClick(object? sender, RoutedEventArgs e) =>
+        await UiErrorBoundary.RunUiAsync(
+            this,
+            () => ShowInHistoryAsync((sender as Button)?.DataContext is SidebarRefItem parent ? parent.Sha : null),
+            "Show in History");
+
+    private Task ShowInHistoryAsync(string? sha) =>
+        _viewModel is { } viewModel && _host is { } host && !string.IsNullOrEmpty(sha)
+            ? host.ShowCommitInHistoryAsync(viewModel.Tab, sha)
+            : Task.CompletedTask;
+
+    private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is SelectableTextBlock text && _viewModel is { } viewModel)
+        {
+            e.Handled = true;
+            CommitMenus.ShowMessageMenu(
+                text,
+                viewModel.Details.CommitFullMessage,
+                message => ClipboardCopy.TrySetTextAsync(this, message),
+                (action, title) => UiErrorBoundary.RunUiAsync(this, action, title));
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -162,8 +296,10 @@ public sealed partial class CommitWindow : Window
         viewModel.Details.CommitSelectionChanged -= sync.ApplySelection;
         viewModel.Details.CommitRowsClearing -= sync.OnRowsClearing;
         viewModel.Details.CommitRowsShown -= sync.ShowRows;
+        viewModel.Details.CommitRowsShown -= OnRowsShown;
         FilesList.SizeChanged -= sync.OnSizeChanged;
         DiffHost.Lines = null;
+        FilesTreeToggle.DataContext = null;
         viewModel.Dispose();
         DataContext = null;
         _filesSync = null;

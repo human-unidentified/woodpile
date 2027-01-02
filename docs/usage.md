@@ -14,6 +14,8 @@ Each open repository has a tab. To change the order, drag a tab with the mouse, 
 
 A double click on a commit in History opens the commit in its own window. `Enter` and `Open in new window` in the commit menu do the same. The window shows the message, the files and the diff. It only reads, and `Ctrl+W` closes it.
 
+Drag the line below the header to change its height, and double-click it to fit the message again. A parent button and `Show in History` select that commit in the main window.
+
 The Off layout shows History only. To compare two commits, use the Bottom or the Right layout.
 
 ## Where data is stored

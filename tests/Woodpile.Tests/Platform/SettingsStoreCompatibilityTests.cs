@@ -114,6 +114,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Null(settings.CommitWindow.Width);
         Assert.False(settings.CommitWindow.Maximized);
         Assert.Equal(0, settings.Ui.CommitWindowFilesWidth);
+        Assert.Equal(0, settings.Ui.CommitWindowHeaderHeight);
     }
 
     [Fact]
@@ -126,6 +127,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         settings.CommitWindow.Width = 950.5;
         settings.CommitWindow.Maximized = true;
         settings.Ui.CommitWindowFilesWidth = 260;
+        settings.Ui.CommitWindowHeaderHeight = 180;
 
         store.Save(settings);
         var reloaded = CreateStore(path).Load();
@@ -134,6 +136,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Equal(950.5, reloaded.CommitWindow.Width);
         Assert.True(reloaded.CommitWindow.Maximized);
         Assert.Equal(260, reloaded.Ui.CommitWindowFilesWidth);
+        Assert.Equal(180, reloaded.Ui.CommitWindowHeaderHeight);
     }
 
     [Theory]
