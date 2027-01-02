@@ -188,6 +188,20 @@ public sealed class RebasePlanGitTests
     }
 
     [Fact]
+    public async Task RunAsync_SkipOfTheFirstCommitAtRoot_KeepsTheNewMessageOfTheNextOne()
+    {
+        using var repo = new TempRepo();
+        CreateFourCommits(repo);
+        var commits = Commits(repo);
+
+        var result = await RunAsync(repo, null, Pick(commits[1]), Pick(commits[0], "New text"), Drop(commits[2]), Drop(commits[3]));
+        Assert.True(result.HasConflicts);
+        await new MergeOps(repo.Runner).SkipAsync(repo.RepoPath, RepoState.Rebasing, cancellationToken: Token);
+
+        Assert.Equal(["New text"], Subjects(repo));
+    }
+
+    [Fact]
     public async Task RunAsync_CommitThatBecomesEmpty_KeepsItWithNewMessage()
     {
         using var repo = new TempRepo();

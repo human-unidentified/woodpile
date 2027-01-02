@@ -66,14 +66,12 @@ public static class RebaseTodoWriter
         var files = new List<(string Path, string Text)>();
         var label = string.Empty;
         var isRoot = plan.BaseSha is null;
-        var picks = 0;
         for (var i = 0; i < plan.Steps.Count; i++)
         {
             var step = plan.Steps[i];
             var number = (i + 1).ToString(CultureInfo.InvariantCulture);
             if (step.Action == RebaseAction.Pick)
             {
-                picks++;
                 if (GroupHasMessage(plan.Steps, i))
                 {
                     label = $"{LabelPrefix}{number}";
@@ -91,7 +89,8 @@ public static class RebaseTodoWriter
             files.Add((path, step.Message));
             // If the user skips the commit on a conflict, HEAD is an older commit that must keep its own message.
             var before = $"\"$(git rev-parse refs/rewritten/{label})\"";
-            var skipped = isRoot && picks == 1
+            // At the root, HEAD has no parent until a second commit is there: an earlier one can be skipped.
+            var skipped = isRoot
                 ? $"{SkipTestStart}HEAD)\" = {before}"
                 : $"{SkipTestStart}-q --verify HEAD^)\" != {before}";
             lines.Add($"exec {skipped}{AmendCommand}{ShellQuote(path)}");
