@@ -11,7 +11,7 @@
 | `Ctrl+Shift+B` | Switch or create a branch |
 | `Ctrl+Shift+E` | Browse files of the repository in a new window |
 | `Ctrl+Shift+A` | Blame the selected file |
-| `Ctrl+D` | Open the selected file in the external diff tool (set it in **Settings → External tools**) |
+| `Ctrl+D` | Open the selected file in the external diff tool, also in a commit window (set it in **Settings → External tools**) |
 | `Ctrl+Enter` | Commit changes from the commit message box |
 | `Ctrl+Shift+F` / `Ctrl+Shift+L` / `Ctrl+Shift+P` | Fetch / Pull / Push |
 | `Ctrl+Shift+U` | Update all local branches from their upstreams |

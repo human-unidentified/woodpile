@@ -18,6 +18,17 @@ public sealed partial class MainWindow
         }
     }
 
+    // The settings dialog belongs to this window, so a request from another window brings it up first.
+    internal Task OpenExternalDiffFromCommitWindowAsync(RepoTabViewModel tab, ExternalDiffRequest request)
+    {
+        if (DataContext is MainWindowViewModel { DiffTool.IsConfigured: false })
+        {
+            Activate();
+        }
+
+        return OpenExternalDiffAsync(tab, request);
+    }
+
     private async Task OpenExternalDiffAsync(RepoTabViewModel tab, ExternalDiffRequest request)
     {
         if (DataContext is not MainWindowViewModel viewModel)

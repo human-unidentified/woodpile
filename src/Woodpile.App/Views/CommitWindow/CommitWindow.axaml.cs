@@ -5,6 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Flows;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
 
@@ -27,6 +29,7 @@ public sealed partial class CommitWindow : Window
     private bool _initialFocusDone;
     private CommitFilesListSync? _filesSync;
     private CommitWindowViewModel? _viewModel;
+    private readonly FileActionsFlow? _fileActions;
     private PixelPoint _normalPosition;
     private Size _normalSize;
     private bool _placementReady;
@@ -47,6 +50,11 @@ public sealed partial class CommitWindow : Window
         Action<CommitWindowState> saveState) : this()
     {
         _host = host;
+        if (host.DataContext is MainWindowViewModel owner)
+        {
+            _fileActions = owner.CreateFileActions(new AvaloniaDialogs(() => this), text => owner.StatusMessage = text);
+        }
+
         _viewModel = viewModel;
         _saveState = saveState;
         _cascadeIndex = cascadeIndex;
@@ -320,6 +328,12 @@ public sealed partial class CommitWindow : Window
                 e.Handled = true;
                 Close();
             }
+            else if (e.Key == Key.D && e.KeyModifiers == Shortcuts.PlatformModifier
+                && viewModel.Details is { IsCommitFilesStale: false, SelectedCommitFile: { } file })
+            {
+                e.Handled = true;
+                await OpenExternalDiffAsync(ExternalDiffRequest.Commit(file.Path, file.OldPath, viewModel.Commit.Sha));
+            }
             else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
             {
                 e.Handled = true;
@@ -350,7 +364,12 @@ public sealed partial class CommitWindow : Window
                 return;
             }
 
-            if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.A)
+            if (MainWindow.IsContextMenuKey(e) && e.Source is ListBoxItem item)
+            {
+                e.Handled = true;
+                item.RaiseEvent(new ContextRequestedEventArgs());
+            }
+            else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.A)
             {
                 e.Handled = true;
                 FilesList.SelectAll();
@@ -386,6 +405,58 @@ public sealed partial class CommitWindow : Window
             }
         }, "Commit files");
     }
+
+    private void OnFilesContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (_viewModel is not { Details: { IsCommitFilesStale: false } details } viewModel
+            || _host is not { } host
+            || _fileActions is not { } actions
+            || RowOf(e.Source) is not { } row)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (!details.SelectedCommitRows.Contains(row))
+        {
+            details.SelectCommitRows([row]);
+        }
+
+        var flyout = new MenuFlyout();
+        var menu = new FileMenu(flyout, (action, title) => UiErrorBoundary.RunUiAsync(this, action, title));
+        Task CopyAsync(string text) => ClipboardCopy.TrySetTextAsync(this, text);
+        if (details.SelectedCommitRows is [CommitFileRow { File: var file }])
+        {
+            var tab = viewModel.Tab;
+            var sha = viewModel.Commit.Sha;
+            var snapshot = new RepositoryFileSnapshot(
+                tab.RepoPath, sha, file.BlobOid ?? string.Empty, file.Path, null, file.Kind, Mode: file.Mode);
+            menu.OpenSnapshot(actions, tab.Session, snapshot, tab.LifetimeToken);
+            flyout.Items.Add(new Separator());
+            menu.CopyPath(file.Path, CopyAsync);
+            flyout.Items.Add(new Separator());
+            menu.FileHistoryAtCommit(host.BrowserFlow, tab, sha, file.Path, file.Kind, comparison: false);
+            menu.ExternalDiff(ExternalDiffRequest.Commit(file.Path, file.OldPath, sha), OpenExternalDiffAsync);
+        }
+        else
+        {
+            const string OneFile = "Select one file.";
+            var paths = string.Join(Environment.NewLine, details.SelectedCommitFiles.Select(file => file.Path));
+            menu.Add("Open", () => Task.CompletedTask, string.Empty, OneFile);
+            flyout.Items.Add(new Separator());
+            menu.Add("Copy paths", () => CopyAsync(paths), "Copy the repository-relative paths of these files.", null);
+            flyout.Items.Add(new Separator());
+            menu.Add("File history at this commit in Browse files", () => Task.CompletedTask, string.Empty, OneFile);
+            menu.Add("External diff", () => Task.CompletedTask, string.Empty, OneFile);
+        }
+
+        flyout.ShowAt(FilesList, showAtPointer: true);
+    }
+
+    private Task OpenExternalDiffAsync(ExternalDiffRequest request) =>
+        _viewModel is { } viewModel && _host is { } host
+            ? host.OpenExternalDiffFromCommitWindowAsync(viewModel.Tab, request)
+            : Task.CompletedTask;
 
     private ITreeRow? RowOf(object? source) =>
         (source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as ITreeRow
