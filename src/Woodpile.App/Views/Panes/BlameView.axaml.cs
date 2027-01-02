@@ -303,6 +303,7 @@ public partial class BlameView : UserControl
         if (_subscribed is not null)
         {
             _subscribed.ScrollRequested -= OnScrollRequested;
+            _subscribed.MatchScrollRequested -= OnMatchScrollRequested;
             _subscribed.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribed.CommitMessageLoaded -= OnCommitMessageLoaded;
             _subscribed.OptimizeRequested -= OnOptimizeRequested;
@@ -320,6 +321,7 @@ public partial class BlameView : UserControl
 
         BlameControl.MessageProvider = viewModel.GetCommitMessage;
         viewModel.ScrollRequested += OnScrollRequested;
+        viewModel.MatchScrollRequested += OnMatchScrollRequested;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.CommitMessageLoaded += OnCommitMessageLoaded;
         viewModel.OptimizeRequested += OnOptimizeRequested;
@@ -391,6 +393,27 @@ public partial class BlameView : UserControl
                     viewModel.CurrentLine == line && line >= 1 && line <= lines.Count)
                 {
                     BlameControl.ScrollToLine(line);
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    private void OnMatchScrollRequested(int line, int characterIndex, int length)
+    {
+        var viewModel = ViewModel;
+        var lines = viewModel?.Lines;
+        if (viewModel is null || lines is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (ReferenceEquals(ViewModel, viewModel) && ReferenceEquals(viewModel.Lines, lines) &&
+                    viewModel.CurrentLine == line && line >= 1 && line <= lines.Count)
+                {
+                    BlameControl.ScrollToMatch(line, characterIndex, length);
                 }
             },
             DispatcherPriority.Loaded);

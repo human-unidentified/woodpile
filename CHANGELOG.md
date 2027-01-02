@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Search in Blame scrolls sideways to the found word on a long line.
+
 ## [0.8.0] - 2027-01-02
 
 Woodpile 0.8.0 opens a commit in its own window and finds your recent repositories faster.

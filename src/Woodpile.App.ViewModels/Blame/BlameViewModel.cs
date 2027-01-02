@@ -110,6 +110,9 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     /// <summary>Asks the view to select a line (1-based) and scroll to it.</summary>
     public event EventHandler<int>? ScrollRequested;
 
+    /// <summary>Asks the view to show a found text: line (1-based), character (0-based), length.</summary>
+    public event Action<int, int, int>? MatchScrollRequested;
+
     /// <summary>Raised on the UI thread when the full message of a commit has been read.</summary>
     public event EventHandler<string>? CommitMessageLoaded;
 
@@ -236,6 +239,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         CloseRequested = null;
         OptimizeRequested = null;
         ScrollRequested = null;
+        MatchScrollRequested = null;
         CommitMessageLoaded = null;
         ShowCommitRequested = null;
     }
@@ -322,7 +326,9 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
             ? matches.FirstOrDefault(line => line > current, matches[0])
             : matches.LastOrDefault(line => line < current, matches[^1]);
         FindStatus = $"{matches.IndexOf(target) + 1} of {matches.Count}";
-        SelectLine(target + 1);
+        CurrentLine = target + 1;
+        MatchScrollRequested?.Invoke(
+            CurrentLine, lines[target].IndexOf(FindText, StringComparison.OrdinalIgnoreCase), FindText.Length);
     }
 
     /// <summary>Reads the diff that the commit made to the file. A failure gives one line of text, not an exception.</summary>
