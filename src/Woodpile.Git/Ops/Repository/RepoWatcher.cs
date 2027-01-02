@@ -298,8 +298,15 @@ public sealed class RepoWatcher : IDisposable
             return true;
         }
 
-        var objects = Path.DirectorySeparatorChar + "objects" + Path.DirectorySeparatorChar;
-        return normalized.Contains(objects, StringComparison.OrdinalIgnoreCase);
+        // No view shows the snapshots, and an automatic one must not start a refresh.
+        var separator = Path.DirectorySeparatorChar;
+        if (normalized.Contains($"{separator}refs{separator}woodpile{separator}snapshots", StringComparison.OrdinalIgnoreCase)
+            || Path.GetFileName(normalized).StartsWith("woodpile-snapshot-", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return normalized.Contains($"{separator}objects{separator}", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsRefPath(string fullPath)

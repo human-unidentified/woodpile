@@ -25,7 +25,7 @@ public sealed class RewriteOps
 
     private readonly GitRunner _runner;
 
-    private readonly record struct BackupEntry(string Path, string Mode, string Sha);
+    internal readonly record struct BackupEntry(string Path, string Mode, string Sha);
 
     public RewriteOps(GitRunner runner)
     {
@@ -1297,7 +1297,7 @@ public sealed class RewriteOps
         }
     }
 
-    private async Task<HashSet<string>> ReadGitlinksAsync(string repoPath, CancellationToken cancellationToken)
+    internal async Task<HashSet<string>> ReadGitlinksAsync(string repoPath, CancellationToken cancellationToken)
     {
         var result = await _runner.RunAsync(
             repoPath,
@@ -1317,7 +1317,7 @@ public sealed class RewriteOps
         return gitlinks;
     }
 
-    private static string? FindRestoreObstacle(
+    internal static string? FindRestoreObstacle(
         string repoPath,
         IReadOnlyList<BackupEntry> entries,
         IReadOnlySet<string> gitlinks)
@@ -1409,7 +1409,7 @@ public sealed class RewriteOps
         }
     }
 
-    private async Task WriteRestoreEntryAsync(string repoPath, BackupEntry entry)
+    internal async Task WriteRestoreEntryAsync(string repoPath, BackupEntry entry)
     {
         var full = Path.Combine(repoPath, entry.Path.Replace('/', Path.DirectorySeparatorChar));
         var parent = Path.GetDirectoryName(full);
@@ -1622,7 +1622,7 @@ public sealed class RewriteOps
         }
     }
 
-    private static bool IsSafePath(string path)
+    internal static bool IsSafePath(string path)
     {
         if (path.StartsWith('/') || path.Contains('\0') || Path.IsPathRooted(path)
             || (OperatingSystem.IsWindows() && (path.Contains('\\') || path.Contains(':'))))

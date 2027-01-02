@@ -1,12 +1,16 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Search;
 
 public sealed class PathIndexBuilder
 {
+    // Each snapshot is a new ref, and the index would take its unsaved files as history.
+    private const string WithoutSnapshots = "--exclude=" + SnapshotOps.SnapshotPrefix + "*";
+
     private readonly GitRunner _runner;
     private readonly ProcessPriorityClass _priorityClass;
 
@@ -127,6 +131,7 @@ public sealed class PathIndexBuilder
             };
             if (!incremental)
             {
+                arguments.Add(WithoutSnapshots);
                 arguments.Add("--all");
             }
 
@@ -183,7 +188,7 @@ public sealed class PathIndexBuilder
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["rev-list", "--all", "--count"],
+            ["rev-list", WithoutSnapshots, "--all", "--count"],
             new GitOptions
             {
                 BackgroundRead = true,
@@ -212,7 +217,7 @@ public sealed class PathIndexBuilder
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["rev-list", "--all", "--no-walk"],
+            ["rev-list", WithoutSnapshots, "--all", "--no-walk"],
             new GitOptions
             {
                 BackgroundRead = true,
