@@ -422,9 +422,11 @@ public sealed partial class RewriteFlow(
             $"{summary} Undo the rewrite and return to {result.Backup.ShortSha}?",
             null,
             "Undo",
-            Dangerous: true,
+            Dangerous: false,
             BlockedReason: blockedReason,
-            ReadBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync()));
+            ReadBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync(),
+            CancelText: "Keep",
+            CancelIsDefault: true));
         if (!undo.Confirmed)
         {
             main.StatusMessage = $"{summary} Backup: {result.Backup.RefName}";
