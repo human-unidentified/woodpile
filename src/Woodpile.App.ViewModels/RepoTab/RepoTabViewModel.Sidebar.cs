@@ -474,9 +474,6 @@ public partial class RepoTabViewModel
         return true;
     }
 
-    public BranchWorktree? WorktreeOf(string branchName) =>
-        WorktreeList.CaptureBranchWorktrees().GetValueOrDefault(branchName);
-
     private SidebarSnapshot TakeSidebarSnapshot()
     {
         var filter = SidebarFilter.Trim();
@@ -549,14 +546,12 @@ public partial class RepoTabViewModel
             {
                 var branch = branches[row.FullName!];
                 var worktree = snapshot.Worktrees.GetValueOrDefault(branch.Name);
-                var worktreePath = worktree?.Path;
                 rows.Add(branch with
                 {
                     DisplayLabel = row.Label,
                     Depth = row.Depth,
-                    WorktreePath = worktreePath,
-                    IsWorktreeMissing = worktree?.IsMissing == true,
-                    WorktreeTooltip = worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
+                    WorktreePath = worktree?.Path, IsWorktreeMissing = worktree?.IsMissing == true,
+                    WorktreeTooltip = worktree is null ? null : $"Checked out in worktree: {worktree.Path}",
                     CommitMark = new(IsShownCommit(branch.Sha, snapshot.SelectedSha)),
                 });
             }
