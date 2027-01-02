@@ -91,6 +91,8 @@ public sealed class MinimumWindowSizeWindowTests(HeadlessApp app)
         model.SetLayout(layout);
         ApplyLayout(window, layout);
         await driver.OpenAsync(repo, commits: 2);
+        // OpenAsync does not wait for the files of the selected commit. Git reads them after the history.
+        await driver.WaitForAsync(() => driver.Find<ListBox>("CommitFilesList").ItemCount == 5);
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
         await driver.WaitForAsync(() => window.ClientSize.Height == window.MinHeight, () => $"{window.ClientSize}");
