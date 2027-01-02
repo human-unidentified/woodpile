@@ -291,6 +291,116 @@ public sealed class HiddenEditGitTests
         Assert.NotEmpty(repo.Run("stash", "list").StandardOutput);
     }
 
+    // git itself protects the marked file here. The tests notice a new git version or a new flag that does not.
+    [Theory]
+    [InlineData("rebase", "--assume-unchanged")]
+    [InlineData("rebase", "--skip-worktree")]
+    [InlineData("rebase own", "--assume-unchanged")]
+    [InlineData("rebase own", "--skip-worktree")]
+    [InlineData("cherry-pick", "--assume-unchanged")]
+    [InlineData("cherry-pick", "--skip-worktree")]
+    [InlineData("revert", "--assume-unchanged")]
+    [InlineData("revert", "--skip-worktree")]
+    [InlineData("checkout", "--assume-unchanged")]
+    [InlineData("checkout", "--skip-worktree")]
+    [InlineData("stash apply", "--assume-unchanged")]
+    [InlineData("stash apply", "--skip-worktree")]
+    [InlineData("drop", "--assume-unchanged")]
+    [InlineData("drop", "--skip-worktree")]
+    public async Task OtherCommands_KeepAnEditedMarkedFile(string way, string flag)
+    {
+        using var repo = CreateRepoForOtherCommands(way, way == "rebase own" ? "side.txt" : "set.txt");
+        MarkAndEditSetFile(repo, flag);
+
+        await Record.ExceptionAsync(() => RunOtherCommandAsync(repo, way));
+
+        Assert.Equal(LocalEdit, File.ReadAllText(FullPath(repo, "set.txt")));
+    }
+
+    [Theory]
+    [InlineData("reword", "--assume-unchanged")]
+    [InlineData("reword", "--skip-worktree")]
+    [InlineData("drop", "--assume-unchanged")]
+    [InlineData("drop", "--skip-worktree")]
+    [InlineData("rebase", "--assume-unchanged")]
+    [InlineData("rebase", "--skip-worktree")]
+    [InlineData("merge", "--assume-unchanged")]
+    [InlineData("merge", "--skip-worktree")]
+    [InlineData("pull rebase", "--assume-unchanged")]
+    [InlineData("pull rebase", "--skip-worktree")]
+    public async Task Autostash_KeepsAnEditedMarkedFile(string way, string flag)
+    {
+        using var repo = CreateRepoForOtherCommands(way, "side.txt");
+        repo.Run("config", "rebase.autoStash", "true");
+        repo.Run("config", "merge.autoStash", "true");
+        MarkAndEditSetFile(repo, flag);
+        repo.WriteFile("other.txt", "other edit\n");
+
+        await Record.ExceptionAsync(() => RunOtherCommandAsync(repo, way));
+
+        Assert.Equal(LocalEdit, File.ReadAllText(FullPath(repo, "set.txt")));
+        Assert.Equal("other edit\n", File.ReadAllText(FullPath(repo, "other.txt")));
+    }
+
+    private const string LocalEdit = "MY LOCAL EDIT\n";
+
+    private static TempRepo CreateRepoForOtherCommands(string way, string sideFile)
+    {
+        var repo = new TempRepo();
+        repo.Run("config", "core.autocrlf", "false");
+        repo.WriteFile("set.txt", "base\n");
+        repo.WriteFile("other.txt", "base\n");
+        repo.Commit("Base");
+        repo.Branch("side");
+        repo.Run("config", "branch.main.remote", ".");
+        repo.Run("config", "branch.main.merge", "refs/heads/side");
+        repo.Checkout("side");
+        repo.WriteFile(sideFile, "side\n");
+        repo.Commit("Side");
+        repo.Checkout("main");
+        repo.WriteFile("own.txt", "own\n");
+        repo.Commit("Own");
+        if (way is "revert" or "rebase own" or "drop" or "reword")
+        {
+            repo.WriteFile("set.txt", "main\n");
+            repo.Commit("Set");
+        }
+
+        if (way == "stash apply")
+        {
+            repo.WriteFile("set.txt", "stashed\n");
+            repo.Run("stash", "push", "--quiet");
+        }
+
+        return repo;
+    }
+
+    private static void MarkAndEditSetFile(TempRepo repo, string flag)
+    {
+        repo.Run("update-index", flag, "set.txt");
+        repo.WriteFile("set.txt", LocalEdit);
+    }
+
+    private static Task RunOtherCommandAsync(TempRepo repo, string way)
+    {
+        var merges = new MergeOps(repo.Runner);
+        var rewrites = new RewriteOps(repo.Runner);
+        string Sha(string revision) => repo.Run("rev-parse", revision).StandardOutput.Trim();
+        return way switch
+        {
+            "rebase" or "rebase own" => merges.RebaseAsync(repo.RepoPath, "side"),
+            "cherry-pick" => merges.CherryPickAsync(repo.RepoPath, Sha("side")),
+            "revert" => merges.RevertAsync(repo.RepoPath, Sha("HEAD")),
+            "merge" => merges.MergeAsync(repo.RepoPath, "side"),
+            "checkout" => new BranchOps(repo.Runner).CheckoutAsync(repo.RepoPath, "side"),
+            "stash apply" => new StashOps(repo.Runner).ApplyAsync(repo.RepoPath, "stash@{0}"),
+            "drop" => rewrites.DropAsync(repo.RepoPath, Sha("HEAD~1"), AppExecutableLocator.Locate()),
+            "reword" => rewrites.RewordAsync(repo.RepoPath, Sha("HEAD~1"), "New message", AppExecutableLocator.Locate()),
+            "pull rebase" => new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions(Rebase: true)),
+            _ => throw new ArgumentOutOfRangeException(nameof(way), way, null),
+        };
+    }
+
     private static TempRepo CreateRepo()
     {
         var repo = new TempRepo();
