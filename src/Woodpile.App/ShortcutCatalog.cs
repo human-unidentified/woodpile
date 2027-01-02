@@ -34,6 +34,7 @@ internal static class ShortcutCatalog
     public static IReadOnlyList<Entry> Entries { get; } =
     [
         new(Tabs, "Ctrl+T", "Open repository", Surface.MenuAndButton, "_Open repository…", ShortcutCommand.OpenRepository),
+        new(Tabs, "Ctrl+Shift+O", "Recent repositories", Surface.Menu, "_Recent repositories…", ShortcutCommand.RecentRepositories),
         new(Tabs, "Ctrl+W", "Close tab after confirmation", Surface.Menu, "_Close tab", ShortcutCommand.CloseTab),
         new(Tabs, "Ctrl+Tab", "Next tab", Surface.Menu, "_Next tab"),
         new(Tabs, "Ctrl+Shift+Tab", "Previous tab", Surface.Menu, "_Previous tab"),

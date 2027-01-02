@@ -806,6 +806,7 @@ public partial class MainWindowViewModel : ViewModelBase
         DiscardCopies = new DiscardCopyFlow(this, Operations, dialogs, platformShell);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         BranchCompare = new BranchCompareFlow(this, dialogs, LogCritical);
+        RecentFlow = new RecentRepositoriesFlow(this, dialogs);
         Submodule = new SubmoduleFlow(Operations);
         UpdateAll = new UpdateAllFlow(this, Operations, dialogs);
     }
@@ -839,6 +840,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public WorktreeFlow Worktree { get; }
 
     public BranchCompareFlow BranchCompare { get; }
+
+    public RecentRepositoriesFlow RecentFlow { get; }
 
     public SubmoduleFlow Submodule { get; }
 
@@ -2286,6 +2289,17 @@ public partial class MainWindowViewModel : ViewModelBase
         UpdateRecentState();
         SaveSettings();
     }
+
+    internal IReadOnlyList<RecentRepositoryRow> GetRecentRepositoryRows() =>
+        RecentRepositories
+            .Select(item => new RecentRepositoryRow(item.Path, item.Name, Tabs.Any(tab => PathText.Same(tab.RepoPath, item.Path))))
+            .ToList();
+
+    // A dead share can block the check for many seconds.
+    internal Task<bool> IsDeletedFolderAsync(string path) =>
+        Tabs.Any(tab => PathText.Same(tab.RepoPath, path))
+            ? Task.FromResult(false)
+            : Task.Run(() => RestorePathRule.IsDeleted(path, ReadAttributes, OperatingSystem.IsWindows()));
 
     private void AddRecent(string path)
     {

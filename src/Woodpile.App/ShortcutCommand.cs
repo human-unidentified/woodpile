@@ -3,6 +3,7 @@ namespace Woodpile.App;
 internal enum ShortcutCommand
 {
     OpenRepository,
+    RecentRepositories,
     CloseTab,
     SwitchBranch,
     BrowseFiles,

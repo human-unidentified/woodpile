@@ -59,6 +59,9 @@ public interface IDialogs
     /// <returns>The SHA of the commit that the user chose, or null when the dialog is closed.</returns>
     Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request);
 
+    /// <returns>The path of the chosen repository, or null when the user cancels.</returns>
+    Task<string?> ShowRecentRepositoriesAsync(RecentRepositoriesDialogRequest request);
+
     Task<bool> ConfirmAsync(ConfirmRequest request);
 
     Task<ConfirmOptionResult> ConfirmOptionAsync(ConfirmOptionRequest request);

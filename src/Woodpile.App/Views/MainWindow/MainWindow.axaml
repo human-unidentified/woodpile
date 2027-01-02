@@ -104,6 +104,7 @@
         <Menu x:Name="MainMenu" Grid.Row="0" Background="{DynamicResource WpBgBrush}">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open repository…" InputGesture="Ctrl+T" Click="OnOpenRepositoryClick" />
+                <MenuItem Header="_Recent repositories…" InputGesture="Ctrl+Shift+O" Click="OnRecentRepositoriesClick" />
                 <MenuItem Header="_Close tab" InputGesture="Ctrl+W" IsEnabled="{Binding HasActiveTab}" Click="OnCloseTabMenuClick" />
                 <MenuItem Header="_Next tab" InputGesture="Ctrl+Tab" IsEnabled="{Binding HasActiveTab}" Click="OnNextTabMenuClick" />
                 <MenuItem Header="_Previous tab" InputGesture="Ctrl+Shift+Tab" IsEnabled="{Binding HasActiveTab}" Click="OnPreviousTabMenuClick" />

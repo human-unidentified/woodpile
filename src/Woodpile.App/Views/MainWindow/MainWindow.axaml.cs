@@ -534,6 +534,12 @@ public sealed partial class MainWindow : Window
     internal async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) =>
         await RunUiAsync(OpenRepositoryPickerAsync, "Open repository");
 
+    private async void OnRecentRepositoriesClick(object? sender, RoutedEventArgs e) =>
+        await RunUiAsync(ShowRecentRepositoriesAsync, "Recent repositories");
+
+    private Task ShowRecentRepositoriesAsync() =>
+        DataContext is MainWindowViewModel viewModel ? viewModel.RecentFlow.ShowAsync() : Task.CompletedTask;
+
     private async Task OpenRepositoryPickerAsync()
     {
         var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;

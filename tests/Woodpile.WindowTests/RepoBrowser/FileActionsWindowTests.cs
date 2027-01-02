@@ -639,6 +639,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request) => throw new NotSupportedException();
 
+        public Task<string?> ShowRecentRepositoriesAsync(RecentRepositoriesDialogRequest request) => throw new NotSupportedException();
+
         public Task<bool> ConfirmAsync(ConfirmRequest request)
         {
             Shown.Add(request);
