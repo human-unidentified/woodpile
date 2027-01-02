@@ -70,6 +70,9 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<DiscardCopiesDialogResult?> ShowDiscardCopiesAsync(DiscardCopiesDialogRequest request) =>
         (DiscardCopiesDialogResult?)await ShowAsync(request, answer => answer is null or DiscardCopiesDialogResult);
 
+    public async Task<RebasePlan?> ShowInteractiveRebaseAsync(InteractiveRebaseDialogRequest request) =>
+        (RebasePlan?)await ShowAsync(request, answer => answer is null or RebasePlan);
+
     public async Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         (string?)await ShowAsync(request, answer => answer is null or string);
 

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.ViewModels.Flows;
 using Woodpile.App.ViewModels.Syntax;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
@@ -144,6 +145,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanRunCommands => ActiveTab is { Progress.IsVisible: false };
 
+    public bool CanRebaseInteractively => CanRunCommands && ActiveTab?.HasOperationBanner == false;
+
     public bool CanStageAll => CanRunCommands && ActiveTab?.HasUnstagedChanges == true;
 
     public bool CanDiscard => ActiveTab is { Progress.IsVisible: false, HasChanges: true } tab && !IsDiscardAllBlocked(tab);
@@ -220,6 +223,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     internal CommitWindowViewModel CreateCommitWindowViewModel(RepoTabViewModel tab, HistoryRow commit) =>
         new(tab, commit, Diff, _syntax, _ui, _fileLog);
+
+    internal InteractiveRebaseViewModel CreateInteractiveRebaseViewModel(RepoTabViewModel tab, RebaseRange range) =>
+        new(tab, range, Diff, _syntax, _ui, _fileLog, () => new CommitMessageDialogRequest(
+            "Edit message", string.Empty, CommitGuideColumn, ShowCommitGuide, Diff.Font, RebaseTodoWriter.ValidateMessage));
 
     internal FileActionsFlow CreateFileActions(IDialogs dialogs, Action<string>? reportStatus) =>
         new(
@@ -833,6 +840,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public TagFlow Tags { get; }
 
     public StashFlow Stashes { get; }
+
+    public PushedRebases PushedRebases { get; } = new();
 
     public RewriteFlow Rewrite { get; }
 
@@ -1941,6 +1950,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(CanRunCommands));
+        OnPropertyChanged(nameof(CanRebaseInteractively));
         OnPropertyChanged(nameof(CanStageAll));
         OnPropertyChanged(nameof(CanDiscard));
         OnPropertyChanged(nameof(DiscardToolTip));
@@ -1998,6 +2008,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (e.PropertyName == nameof(TabProgress.IsVisible))
         {
             OnPropertyChanged(nameof(CanRunCommands));
+            OnPropertyChanged(nameof(CanRebaseInteractively));
             OnPropertyChanged(nameof(CanStageAll));
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(IsProgressVisible));
@@ -2012,6 +2023,11 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(DiscardToolTip));
+        }
+
+        if (e.PropertyName == nameof(RepoTabViewModel.HasOperationBanner))
+        {
+            OnPropertyChanged(nameof(CanRebaseInteractively));
         }
 
         if (e.PropertyName == nameof(RepoTabViewModel.HasUnstagedChanges))

@@ -299,6 +299,20 @@ public sealed partial class TabProgress : ObservableObject
         Append($"[{stepIndex}/{stepCount}] {stepText}\n");
     }
 
+    /// <summary>Shows a step that git reports in its own output.</summary>
+    public void ShowStep(int stepIndex, int stepCount, string stepText)
+    {
+        if (!_ui.CheckAccess())
+        {
+            _ui.Post(() => ShowStep(stepIndex, stepCount, stepText));
+            return;
+        }
+
+        StepIndex = stepIndex;
+        StepCount = stepCount;
+        StepText = stepText;
+    }
+
     public void Cancel() => Cancellation.Cancel();
 
     public void RequestStop()

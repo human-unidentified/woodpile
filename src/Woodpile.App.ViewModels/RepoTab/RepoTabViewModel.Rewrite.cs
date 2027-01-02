@@ -109,7 +109,7 @@ public partial class RepoTabViewModel
     public Task<RewriteEligibility> CheckRewriteEligibilityAsync(HistoryRow row, CancellationToken cancellationToken = default) =>
         new RewriteOps(Session.Runner).CheckEligibilityAsync(RepoPath, row.Sha, cancellationToken);
 
-    private async Task<string?> ExecuteRewriteOperationAsync(
+    internal async Task<string?> ExecuteRewriteOperationAsync(
         Func<CancellationToken, Task<RewriteOperationResult>> action,
         CancellationToken cancellationToken)
     {

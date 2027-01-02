@@ -1,0 +1,179 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Woodpile.App.ViewModels"
+             xmlns:controls="using:Woodpile.App.Controls"
+             xmlns:views="using:Woodpile.App.Views"
+             x:Class="Woodpile.App.Views.InteractiveRebaseView"
+             x:DataType="vm:InteractiveRebaseViewModel">
+    <Grid RowDefinitions="Auto,3*,6,4*">
+        <Border Classes="banner" IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
+                <Border Classes="warnDot">
+                    <TextBlock Text="!" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock x:Name="WarningText"
+                           Grid.Column="1"
+                           Text="{Binding Warnings}"
+                           Classes="text"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" RowDefinitions="*,Auto" RowSpacing="{StaticResource Space8}" Margin="{StaticResource WpSummaryGap}" MinHeight="120">
+            <ListBox x:Name="RowsList"
+                     Classes="flat"
+                     Padding="{DynamicResource WpScrollBarGutter}"
+                     Background="Transparent"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="Commits, the newest first"
+                     SelectionChanged="OnRowSelectionChanged"
+                     DoubleTapped="OnRowDoubleTapped">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RebaseListItem">
+                        <Grid Classes="commitRow"
+                              ColumnDefinitions="16,112,Auto,Auto,*,144,112"
+                              ToolTip.Tip="{Binding Tooltip}">
+                            <views:TreeChevron IsVisible="{Binding IsFolder}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Panel Classes="chevronSpace" IsVisible="{Binding IsMember}" />
+                                <TextBlock Text="{Binding CommitText}"
+                                           Classes="mono caption"
+                                           Classes.resolved="{Binding IsDeleted}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Panel Grid.Column="2" Classes="chevronSpace" IsVisible="{Binding IsPublished}">
+                                <controls:StrokeIcon Data="{StaticResource IconFetch}"
+                                                     Size="12"
+                                                     Foreground="{DynamicResource WpWarnBrush}"
+                                                     HorizontalAlignment="Left"
+                                                     VerticalAlignment="Center"
+                                                     AutomationProperties.Name="Already pushed" />
+                            </Panel>
+                            <Panel Grid.Column="3" Classes="chevronSpace" IsVisible="{Binding IsReworded}">
+                                <controls:StrokeIcon Data="{StaticResource IconPencil}"
+                                                     Size="12"
+                                                     Foreground="{DynamicResource WpAccentBrush}"
+                                                     HorizontalAlignment="Left"
+                                                     VerticalAlignment="Center"
+                                                     AutomationProperties.Name="New message" />
+                            </Panel>
+                            <TextBlock Grid.Column="4"
+                                       Text="{Binding Subject}"
+                                       Classes="body"
+                                       Classes.resolved="{Binding IsDeleted}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="5"
+                                       Text="{Binding Author}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="6"
+                                       Text="{Binding Date}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                <Button x:Name="ResetButton"
+                        Classes="outline"
+                        Content="Reset"
+                        IsEnabled="{Binding HasChanges}"
+                        ToolTip.Tip="Go back to the commits as they are now"
+                        Click="OnResetClick" />
+                <Button x:Name="MessageButton"
+                        Classes="outline"
+                        Content="Edit message…"
+                        IsEnabled="{Binding CanEditMessage}"
+                        ToolTip.Tip="Write a new message for the selected commit. Shortcut: F2"
+                        Click="OnEditMessageClick" />
+                <Button x:Name="SquashButton"
+                        Classes="outline"
+                        Content="Squash with previous"
+                        IsEnabled="{Binding CanSquash}"
+                        ToolTip.ShowOnDisabled="True"
+                        ToolTip.Tip="{Binding SquashTip}"
+                        Click="OnSquashClick" />
+                <Button x:Name="DeleteButton"
+                        Classes="outline"
+                        Content="{Binding DeleteText}"
+                        IsEnabled="{Binding CanDelete}"
+                        ToolTip.Tip="Mark the selected commit as deleted, or restore it. Shortcut: Delete"
+                        Click="OnDeleteClick" />
+                <Button x:Name="DownButton"
+                        Classes="outline"
+                        IsEnabled="{Binding CanMoveDown}"
+                        ToolTip.Tip="Move down, before the older commit. Shortcut: Alt+Down"
+                        AutomationProperties.Name="Move down"
+                        Click="OnMoveDownClick">
+                    <controls:StrokeIcon Data="{StaticResource IconArrowDown}" />
+                </Button>
+                <Button x:Name="UpButton"
+                        Classes="outline"
+                        IsEnabled="{Binding CanMoveUp}"
+                        ToolTip.Tip="Move up, after the newer commit. Shortcut: Alt+Up"
+                        AutomationProperties.Name="Move up"
+                        Click="OnMoveUpClick">
+                    <controls:StrokeIcon Data="{StaticResource IconArrowUp}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <GridSplitter Grid.Row="2"
+                      Focusable="False"
+                      ResizeDirection="Rows"
+                      Background="Transparent" />
+
+        <Grid Grid.Row="3" ColumnDefinitions="320,6,*" MinHeight="120">
+            <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space8}">
+                <ScrollViewer Classes="thinBar"
+                              MaxHeight="96"
+                              Padding="{DynamicResource WpScrollBarGutter}"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <SelectableTextBlock x:Name="MessageText"
+                                         Text="{Binding SelectedMessage}"
+                                         Classes="caption"
+                                         TextWrapping="Wrap" />
+                </ScrollViewer>
+                <ListBox x:Name="FilesList"
+                         Grid.Row="1"
+                         Classes="flat"
+                         Padding="{DynamicResource WpScrollBarGutter}"
+                         ItemsSource="{Binding Details.CommitFileRows}"
+                         IsVisible="{Binding ShowsFiles}"
+                         IsHitTestVisible="{Binding !Details.IsCommitFilesStale}"
+                         AutoScrollToSelectedItem="False"
+                         SelectionMode="Multiple"
+                         AutomationProperties.Name="Files of the commit"
+                         SelectionChanged="OnFilesSelectionChanged"
+                         DoubleTapped="OnFilesDoubleTapped"
+                         Background="Transparent">
+                    <ListBox.DataTemplates>
+                        <views:ReadOnlyFileRowTemplate />
+                    </ListBox.DataTemplates>
+                </ListBox>
+                <TextBlock Grid.Row="1"
+                           Text="Open the group and select a commit to see its files."
+                           Classes="caption muted"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding !ShowsFiles}" />
+            </Grid>
+            <GridSplitter Grid.Column="1"
+                          Focusable="False"
+                          ResizeDirection="Columns"
+                          Background="Transparent" />
+            <views:DiffPane x:Name="DiffHost"
+                            Grid.Column="2"
+                            Title="{Binding Details.DiffHeader}"
+                            Display="{Binding Diff}"
+                            Lines="{Binding Details.DiffLines}"
+                            HiddenNotice="{Binding Details.DiffHiddenNotice}"
+                            LargeDiff="{Binding Details.LargeDiff}"
+                            Images="{Binding Details.DiffImages}" />
+        </Grid>
+    </Grid>
+</UserControl>

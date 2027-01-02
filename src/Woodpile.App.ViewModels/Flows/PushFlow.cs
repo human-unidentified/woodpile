@@ -43,7 +43,8 @@ public sealed class PushFlow(MainWindowViewModel main, OperationRunner operation
             defaults.Remote,
             main.PushTrack,
             main.PushAllTags,
-            Ahead: localBranch == tab.BranchName && tab.HasAhead ? tab.Ahead : null));
+            Ahead: localBranch == tab.BranchName && tab.HasAhead ? tab.Ahead : null,
+            ForcePush: await main.PushedRebases.NeedsForcePushAsync(tab, localBranch)));
         if (result is null)
         {
             return;

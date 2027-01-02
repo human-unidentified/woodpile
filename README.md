@@ -34,7 +34,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **Files** | `Browse files` window at any branch, tag or commit: file tree, Contents with text selection, search, Blame and History |
 | **External tools** | External diff tool and merge tool (WinMerge, KDiff3, Beyond Compare and others), set in **Settings → External tools** |
 | **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |
-| **History editing** | Reword, fixup and drop local commits, with an automatic backup ref and undo |
+| **History editing** | Interactive rebase of several commits; reword, fixup and drop one commit, with an automatic backup ref and undo |
 | **Interface** | Repository tabs with custom names, confirmation before closing tabs and windows, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts in **Help → Keyboard shortcuts** |
 | **Diagnostics** | Command log table with copy, log files with masked credentials, repository health checks, Git version check, About |
 

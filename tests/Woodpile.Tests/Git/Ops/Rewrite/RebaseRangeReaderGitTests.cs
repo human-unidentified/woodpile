@@ -76,5 +76,20 @@ public sealed class RebaseRangeReaderGitTests
         Assert.Equal(["After two", "After one"], (await reader.ReadDefaultAsync(repo.RepoPath, Token)).Commits.Select(commit => commit.Subject));
     }
 
+    [Fact]
+    public async Task ShallowClone_NeverOffersTheCutOffCommit()
+    {
+        using var repo = new TempRepo();
+        CreateFourCommits(repo);
+        var reader = new RebaseRangeReader(repo.Runner);
+        File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "shallow"), Sha(repo, "HEAD~2") + "\n");
+
+        var range = await reader.ReadDefaultAsync(repo.RepoPath, Token);
+
+        Assert.Equal(["Fourth", "Third"], range.Commits.Select(commit => commit.Subject));
+        Assert.Equal(Sha(repo, "HEAD~2"), range.BaseSha);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadDownToAsync(repo.RepoPath, Sha(repo, "HEAD~2"), Token));
+    }
+
     private static string Sha(TempRepo repo, string revision) => repo.Run("rev-parse", revision).StandardOutput.Trim();
 }

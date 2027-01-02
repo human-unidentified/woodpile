@@ -47,6 +47,17 @@ public static class RebaseTodoWriter
         : message.Contains(DamagedCharacter) ? $"Replace every {DamagedCharacter} in the commit message."
         : null;
 
+    /// <param name="commits">The newest first.</param>
+    /// <returns>The number of the oldest commits that the plan leaves as they are. git keeps their ids.</returns>
+    public static int CountUntouched(RebasePlan plan, IReadOnlyList<RebaseCommit> commits)
+    {
+        var count = plan.Steps.Zip(commits.Reverse())
+            .TakeWhile(pair => pair.First is { Action: RebaseAction.Pick, Message: null } && pair.First.Sha == pair.Second.Sha)
+            .Count();
+        var next = plan.Steps.Skip(count).FirstOrDefault(step => step.Action != RebaseAction.Drop);
+        return next?.Action == RebaseAction.Fixup ? count - 1 : count;
+    }
+
     public static RebaseTodo Build(RebasePlan plan, string messageDirectory)
     {
         var directory = messageDirectory.Replace('\\', '/').TrimEnd('/');

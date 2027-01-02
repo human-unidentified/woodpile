@@ -40,6 +40,8 @@ public sealed class RebaseRangeReader
         List<RebaseCommit> commits = [.. newer, .. oldest];
         return commits.Any(commit => commit.Parents.Count > 1)
             ? throw new InvalidOperationException(MergeMessage)
+            : await IsCutOffAsync(repoPath, commits, cancellationToken).ConfigureAwait(false)
+            ? throw new InvalidOperationException(RebasePlanOps.ShallowMessage)
             : await CreateAsync(repoPath, commits, cancellationToken).ConfigureAwait(false);
     }
 
@@ -55,8 +57,19 @@ public sealed class RebaseRangeReader
         var count = int.Parse(local.StandardOutput.Trim(), CultureInfo.InvariantCulture);
         var commits = await ReadCommitsAsync(
             repoPath, [$"--max-count={(count < 2 ? DefaultCount : count)}", "HEAD"], cancellationToken).ConfigureAwait(false);
-        return await CreateAsync(repoPath, commits.TakeWhile(commit => commit.Parents.Count <= 1).ToList(), cancellationToken).ConfigureAwait(false);
+        var linear = commits.TakeWhile(commit => commit.Parents.Count <= 1).ToList();
+        if (await IsCutOffAsync(repoPath, linear, cancellationToken).ConfigureAwait(false))
+        {
+            linear.RemoveAt(linear.Count - 1);
+        }
+
+        return await CreateAsync(repoPath, linear, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <returns>True when the oldest commit has no parent only because the clone is shallow.</returns>
+    private async Task<bool> IsCutOffAsync(string repoPath, List<RebaseCommit> commits, CancellationToken cancellationToken) =>
+        commits is [.., { Parents.Count: 0 }]
+        && await new LastModifiedOps(_runner).IsShallowAsync(repoPath, cancellationToken).ConfigureAwait(false);
 
     private async Task<RebaseRange> CreateAsync(string repoPath, List<RebaseCommit> commits, CancellationToken cancellationToken)
     {

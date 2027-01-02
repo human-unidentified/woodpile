@@ -740,6 +740,12 @@ public sealed partial class MainWindow
             menu.ChildItem(editHistory, "Drop...", () => viewModel.Rewrite.DropAsync(tab, commit), rewriteAllowed, disabledTip: rewriteBlocked);
         }
 
+        var rebaseBlocked = DisabledActionRules.InteractiveRebaseBlockedReason(tab.HasOperationBanner, commit.IsHead, commit.Parents.Count);
+        menu.Item(
+            "Rebase interactively…",
+            () => viewModel.Rewrite.RebaseInteractivelyAsync(tab, commit),
+            isEnabled: rebaseBlocked is null,
+            disabledTip: rebaseBlocked);
         menu.Item("Backups...", () => viewModel.Rewrite.OpenBackupsAsync(tab));
         flyout.ShowAt(control, showAtPointer: showAtPointer);
     }
