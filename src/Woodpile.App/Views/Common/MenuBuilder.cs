@@ -22,6 +22,9 @@ internal sealed class MenuBuilder(MenuFlyout flyout, Func<Func<Task>, string, Ta
         return item;
     }
 
+    /// <summary>A menu header reads one underscore as the mark of an access key, so a Git name needs two.</summary>
+    internal static string Literal(string name) => name.Replace("_", "__", StringComparison.Ordinal);
+
     internal static void SetDefault(MenuItem item, bool isDefault) =>
         item.Classes.Set("defaultAction", isDefault && item.IsEnabled);
 
@@ -31,9 +34,10 @@ internal sealed class MenuBuilder(MenuFlyout flyout, Func<Func<Task>, string, Ta
         Func<Task> action,
         bool isEnabled = true,
         string? title = null,
-        string? disabledTip = null)
+        string? disabledTip = null,
+        IBrush? foreground = null)
     {
-        var item = CreateItem(header, action, isEnabled, disabledTip, title, gesture: null, foreground: null);
+        var item = CreateItem(header, action, isEnabled, disabledTip, title, gesture: null, foreground);
         parent.Items.Add(item);
         return item;
     }
@@ -90,7 +94,7 @@ internal sealed class MenuBuilder(MenuFlyout flyout, Func<Func<Task>, string, Ta
             ToolTip.SetShowOnDisabled(item, true);
         }
 
-        item.Click += async (_, _) => await run(action, title ?? header);
+        item.Click += async (_, _) => await run(action, title ?? header.TrimEnd('…'));
         return item;
     }
 }

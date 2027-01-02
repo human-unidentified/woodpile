@@ -125,6 +125,14 @@ Do not add a line to hide a new violation. Fix the view.
 - A check that needs git or the network can run after the click. Then a message window is fine.
 - Put the rule in a small static class in `Woodpile.App.ViewModels`, such as `DisabledActionRules` or `PullRequestBranchRule`, and test it. Keep the old check in the handler as a safety net, but without a window when the item is off.
 
+### Context menus
+
+- All items of a menu are always there. An item that cannot run now is off and has a tooltip with the reason. Do not hide it.
+- Put a separator between groups. The frequent actions are on the first level, and rare variants are in a submenu.
+- A dangerous item is the last item of its group and uses `WpDangerBrush`.
+- `…` means that a window or a question opens first. Use the one character, not three dots.
+- When HEAD is detached, write `HEAD` where the branch name goes.
+
 ### Resizable windows and forms
 
 - A splitter in a pane saves its size only after a drag. A small window clamps the saved size on screen and does not overwrite it. A list title below a splitter has the class `belowSplitter`.

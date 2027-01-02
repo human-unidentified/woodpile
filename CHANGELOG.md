@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- The menu of a commit and of a branch is shorter and grouped. `Reset … to here`, `Edit history` and `Remote` are submenus. The name of the branch or tag is no longer the first row, and `Backups…` stays only in `Actions`.
+- All context menus use the same group order. An action that cannot run is grey and its tooltip says why, and destructive actions are red.
+
 ### Added
 - `Confirm Merge` and `Compare branches` warn about the files that a merge would leave with a conflict. This needs git 2.38 or later.
 - `Rebase interactively…` in the menu of a commit, and `Actions`, `Interactive rebase…`, open a window that moves, squashes, rewords and deletes several commits at once. A backup keeps the old commits. The window says when some commits are already pushed, and then the next `Push` starts with `Force push` turned on.

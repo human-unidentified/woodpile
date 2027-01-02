@@ -463,7 +463,7 @@ public sealed partial class MainWindow
     {
         var refs = await tab.Session.ReadRefsAsync();
         var remotes = await tab.GetRemotesAsync();
-        var currentBranch = tab.BranchName;
+        var currentBranch = MenuBuilder.Literal(tab.Head.Branch ?? "HEAD");
         var hasUpstream = !string.IsNullOrWhiteSpace(branch.Upstream);
         var upstream = branch.Upstream ?? string.Empty;
         var upstreamDeleted = DeletedUpstream.Is(refs, branch.Name, upstream);
@@ -473,74 +473,83 @@ public sealed partial class MainWindow
         var (remote, remoteBranch) = remoteParts ?? (string.Empty, string.Empty);
         var flyout = new MenuFlyout();
         var menu = new MenuBuilder(flyout, RunUiAsync);
-
-        menu.Header(new TextBlock
-        {
-            Text = branch.Name,
-            FontFamily = UiTokens.MonoFontFamily,
-        });
-        menu.Separator();
+        var currentBlocked = branch.IsCurrent ? DisabledActionRules.CurrentBranchTargetReason : null;
 
         menu.Item(
             "Checkout",
             () => RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token)),
             isEnabled: !branch.IsCurrent,
+            disabledTip: DisabledActionRules.CurrentBranchCheckoutReason,
             isDefault: true);
-        menu.Item(
-            $"Merge into {currentBranch}...",
-            () => viewModel.Merge.ConfirmAndMergeAsync(tab, branch.Name),
-            isEnabled: !branch.IsCurrent);
-        menu.Item(
-            $"Rebase {currentBranch} onto this branch...",
-            () => ConfirmAndRebaseBranchAsync(tab, branch.Name, branch.Name),
-            isEnabled: !branch.IsCurrent);
         menu.Separator();
 
         menu.Item(
-            hasUpstream ? $"Pull {upstream}" : "Pull",
-            () => viewModel.Pull.RunUpstreamAsync(tab),
-            isEnabled: branch.IsCurrent && hasUpstream && !upstreamDeleted,
-            disabledTip: branch.IsCurrent && upstreamDeleted ? DisabledActionRules.DeletedUpstreamReason(upstream) : null,
-            title: "Pull");
+            $"Merge into {currentBranch}…",
+            () => viewModel.Merge.ConfirmAndMergeAsync(tab, branch.Name),
+            isEnabled: !branch.IsCurrent,
+            disabledTip: currentBlocked);
         menu.Item(
-            hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",
+            $"Rebase {currentBranch} onto this branch…",
+            () => ConfirmAndRebaseBranchAsync(tab, branch.Name, branch.Name),
+            isEnabled: !branch.IsCurrent,
+            disabledTip: currentBlocked);
+        menu.Item(
+            "Compare with HEAD",
+            () => viewModel.BranchCompare.CompareLocalBranchAsync(tab, branch.Name));
+        menu.Separator();
+
+        var pullBlocked = DisabledActionRules.PullBlockedReason(branch.IsCurrent, upstream, upstreamDeleted);
+        menu.Item(
+            hasUpstream ? $"Pull {MenuBuilder.Literal(upstream)}" : "Pull",
+            () => viewModel.Pull.RunUpstreamAsync(tab),
+            isEnabled: pullBlocked is null,
+            disabledTip: pullBlocked,
+            title: "Pull");
+        var fastForwardBlocked = DisabledActionRules.FastForwardBlockedReason(
+            branch.IsCurrent, upstream, hasRemoteParts, upstreamDeleted, branch.Ahead, branch.Behind);
+        menu.Item(
+            hasUpstream ? $"Fast-forward to {MenuBuilder.Literal(upstream)}" : "Fast-forward",
             () => RunProgressCommandAsync(
                 tab,
                 ProgressTitle.For("Fast-forward"),
-                (output, token) => hasRemoteParts
-                    ? tab.FastForwardBranchAsync(remote, remoteBranch, branch.Name, output, token)
-                    : Task.FromResult<string?>(null),
+                (output, token) => tab.FastForwardBranchAsync(remote, remoteBranch, branch.Name, output, token),
                 kind: ProgressKind.Network),
-            isEnabled: !branch.IsCurrent && hasRemoteParts && branch.Behind > 0 && branch.Ahead == 0,
+            isEnabled: fastForwardBlocked is null,
+            disabledTip: fastForwardBlocked,
             title: "Fast-forward");
+        var pushBlocked = DisabledActionRules.PushBlockedReason(upstream, hasRemoteParts);
         menu.Item(
-            hasUpstream ? $"Push to {upstream}" : "Push",
+            hasUpstream ? $"Push to {MenuBuilder.Literal(upstream)}" : "Push",
             () => RunProgressCommandAsync(
                 tab,
                 ProgressTitle.For("Push"),
-                (output, token) => hasRemoteParts
-                    ? tab.PushAsync(new PushOptions(remote, branch.Name, remoteBranch, Track: true), output, token)
-                    : Task.FromResult<string?>(null),
+                (output, token) => tab.PushAsync(new PushOptions(remote, branch.Name, remoteBranch, Track: true), output, token),
                 kind: ProgressKind.Network),
-            isEnabled: hasRemoteParts,
+            isEnabled: pushBlocked is null,
+            disabledTip: pushBlocked,
             title: "Push");
 
-        var pushToItem = menu.Submenu("Push to...", isEnabled: remotes.Count > 0);
+        var remoteMenu = menu.Submenu("Remote");
         foreach (var remoteItem in remotes)
         {
             var selectedRemote = remoteItem.Name;
             menu.ChildItem(
-                pushToItem,
-                selectedRemote,
+                remoteMenu,
+                $"Push to {MenuBuilder.Literal(selectedRemote)}…",
                 () => RunUiAsync(() => viewModel.Push.RunAsync(tab, branch.Name, selectedRemote), "Push"));
         }
 
         if (remotes.Count == 0)
         {
-            pushToItem.Items.Add(new MenuItem { Header = "No remotes", IsEnabled = false });
+            menu.ChildItem(
+                remoteMenu,
+                "Push…",
+                () => Task.CompletedTask,
+                isEnabled: false,
+                disabledTip: DisabledActionRules.NoRemoteReason);
         }
 
-        var trackItem = menu.Submenu("Track remote branch");
+        menu.ChildSeparator(remoteMenu);
         foreach (var reference in refs
                      .Where(reference => reference.Kind == RefKind.RemoteBranch
                          && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal)
@@ -549,58 +558,52 @@ public sealed partial class MainWindow
         {
             var upstreamName = reference.Name;
             menu.ChildItem(
-                trackItem,
-                upstreamName,
+                remoteMenu,
+                $"Track {MenuBuilder.Literal(upstreamName)}",
                 () => RunProgressCommandAsync(
                     tab,
                     ProgressTitle.For(upstreamName),
                     (output, token) => tab.TrackBranchAsync(branch.Name, upstreamName, output, token)));
         }
 
-        menu.ChildItem(trackItem, "Other...", () => TrackBranchFromPromptAsync(tab, branch, remotes));
-        if (hasUpstream)
-        {
-            menu.ChildSeparator(trackItem);
-            menu.ChildItem(
-                trackItem,
-                "Stop tracking",
-                () => RunProgressCommandAsync(
-                    tab,
-                    ProgressTitle.For("Stop tracking"),
-                    (output, token) => tab.UntrackBranchAsync(branch.Name, output, token)));
-        }
-
-        menu.Separator();
-
-        menu.Item(
-            "Compare with HEAD",
-            () => viewModel.BranchCompare.CompareLocalBranchAsync(tab, branch.Name));
-        menu.Item(
-            "New branch from here...",
-            () => viewModel.Branches.CreateAsync(tab, branch.Name));
-        menu.Item(
-            "New worktree...",
-            () => viewModel.Worktree.CreateAsync(tab, preselectedBranch: branch.Name));
-        menu.Separator();
+        menu.ChildItem(remoteMenu, "Track other…", () => TrackBranchFromPromptAsync(tab, branch, remotes));
+        menu.ChildItem(
+            remoteMenu,
+            "Stop tracking",
+            () => RunProgressCommandAsync(
+                tab,
+                ProgressTitle.For("Stop tracking"),
+                (output, token) => tab.UntrackBranchAsync(branch.Name, output, token)),
+            isEnabled: hasUpstream,
+            disabledTip: DisabledActionRules.NoUpstreamReason);
 
         var prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
             branch.Name,
             ResolveBaseBranchName(viewModel, tab));
         menu.Item(
-            "Create pull request...",
+            "Create pull request…",
             () => CreatePullRequestAsync(viewModel, tab, remote, branch.Name),
             isEnabled: hasRemoteParts && !prIsBaseBranch,
-            disabledTip: prIsBaseBranch ? PullRequestBranchRule.BaseBranchHint(branch.Name) : null);
-
-        menu.Item("Copy branch name", () => CopyTextAsync(branch.Name));
+            disabledTip: prIsBaseBranch
+                ? PullRequestBranchRule.BaseBranchHint(branch.Name)
+                : DisabledActionRules.PushBlockedReason(upstream, hasRemoteParts));
         menu.Separator();
 
         menu.Item(
-            "Rename...",
+            "New branch from here…",
+            () => viewModel.Branches.CreateAsync(tab, branch.Name));
+        menu.Item(
+            "New worktree…",
+            () => viewModel.Worktree.CreateAsync(tab, preselectedBranch: branch.Name));
+        menu.Separator();
+
+        menu.Item("Copy branch name", () => CopyTextAsync(branch.Name));
+        menu.Item(
+            "Rename…",
             () => RenameBranchWithPromptAsync(tab, branch),
             gesture: new KeyGesture(Key.F2));
         menu.Item(
-            "Delete...",
+            "Delete…",
             () => viewModel.Branches.DeleteAsync(tab, branch),
             isEnabled: !branch.IsCurrent,
             disabledTip: DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent),
@@ -654,22 +657,60 @@ public sealed partial class MainWindow
         bool showAtPointer)
     {
         var eligibility = tab.GetCachedRewriteEligibility(commit);
+        var currentBranch = MenuBuilder.Literal(tab.Head.Branch ?? "HEAD");
         var flyout = new MenuFlyout();
         var menu = new MenuBuilder(flyout, RunUiAsync);
+        var danger = LookupBrush("WpDangerBrush");
 
         menu.Item("Open in new window", () =>
         {
             CommitWindows(viewModel).Open(tab, commit);
             return Task.CompletedTask;
         }, isDefault: true);
-        menu.Separator();
-        menu.Item("Copy SHA", () => CopyTextAsync(commit.Sha));
         menu.Item("Browse files at this commit", () => BrowserFlow.OpenAtCommitAsync(tab, commit.Sha));
-        menu.Item("Create branch...",
+        menu.Separator();
+
+        menu.Item("Create branch…",
             () => viewModel.Branches.CreateAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
-        menu.Item("Create tag...", () => viewModel.Tags.CreateAsync(tab, commit.Sha, commit.ShortSha, commit.Subject));
-        menu.Item("Create worktree...", () => viewModel.Worktree.CreateAsync(tab, commit.Sha));
-        menu.Item("Checkout detached", async () =>
+        menu.Item("Create tag…", () => viewModel.Tags.CreateAsync(tab, commit.Sha, commit.ShortSha, commit.Subject));
+        menu.Item("Create worktree…", () => viewModel.Worktree.CreateAsync(tab, commit.Sha));
+        menu.Separator();
+
+        menu.Item("Cherry-pick…", async () =>
+        {
+            var ok = await new ConfirmDialog(
+                "Cherry-pick",
+                $"Cherry-pick {commit.ShortSha} ({commit.Subject}) onto {tab.BranchName}?",
+                null,
+                "Cherry-pick",
+                dangerous: false).ShowDialog<bool>(this);
+            if (!ok)
+            {
+                return;
+            }
+
+            await RunProgressCommandAsync(tab, ProgressTitle.For("Cherry-pick"), (output, token) => tab.CherryPickAsync(commit.Sha, output, token));
+        }, isEnabled: !commit.IsHead, disabledTip: DisabledActionRules.HeadCommitReason, title: "Cherry-pick");
+        menu.Item("Revert…", async () =>
+        {
+            var ok = await new ConfirmDialog(
+                "Revert",
+                $"Revert commit {commit.ShortSha} ({commit.Subject})?",
+                null,
+                "Revert",
+                dangerous: false).ShowDialog<bool>(this);
+            if (!ok)
+            {
+                return;
+            }
+
+            await RunProgressCommandAsync(tab, ProgressTitle.For("Revert"), (output, token) => tab.RevertAsync(commit.Sha, output, token));
+        }, title: "Revert");
+        menu.Item($"Merge into {currentBranch}…",
+            () => viewModel.Merge.ConfirmAndMergeAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"),
+            isEnabled: !commit.IsHead, disabledTip: DisabledActionRules.HeadCommitReason,
+            title: "Merge");
+        menu.Item("Checkout detached…", async () =>
         {
             var ok = await new ConfirmDialog(
                 "Checkout detached",
@@ -686,67 +727,46 @@ public sealed partial class MainWindow
                 tab,
                 ProgressTitle.For("Checkout detached"),
                 (_, token) => tab.CheckoutDetachedAsync(commit.Sha, token));
-        }, isEnabled: !commit.IsHead);
-        menu.Item("Merge into current…",
-            () => viewModel.Merge.ConfirmAndMergeAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"),
-            isEnabled: !commit.IsHead);
-        menu.Item("Cherry-pick", async () =>
-        {
-            var ok = await new ConfirmDialog(
-                "Cherry-pick",
-                $"Cherry-pick {commit.ShortSha} ({commit.Subject}) onto {tab.BranchName}?",
-                null,
-                "Cherry-pick",
-                dangerous: false).ShowDialog<bool>(this);
-            if (!ok)
-            {
-                return;
-            }
+        }, isEnabled: !commit.IsHead, disabledTip: DisabledActionRules.HeadCommitReason, title: "Checkout detached");
+        menu.Separator();
 
-            await RunProgressCommandAsync(tab, ProgressTitle.For("Cherry-pick"), (output, token) => tab.CherryPickAsync(commit.Sha, output, token));
-        }, isEnabled: !commit.IsHead);
-        menu.Item("Revert", async () =>
-        {
-            var ok = await new ConfirmDialog(
-                "Revert",
-                $"Revert commit {commit.ShortSha} ({commit.Subject})?",
-                null,
-                "Revert",
-                dangerous: false).ShowDialog<bool>(this);
-            if (!ok)
-            {
-                return;
-            }
-
-            await RunProgressCommandAsync(tab, ProgressTitle.For("Revert"), (output, token) => tab.RevertAsync(commit.Sha, output, token));
-        });
         var commitLabel = $"{commit.ShortSha} ({commit.Subject})";
-        menu.Item("Reset soft", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."));
-        menu.Item("Reset mixed", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Mixed, "Changes stay in the working tree."));
-        menu.Item("Reset hard...", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Hard, "Changes are discarded."));
-        if (eligibility is null or { CanRewrite: true })
-        {
-            var rewriteBlocked = DisabledActionRules.RewriteBlockedReason(tab.HasOperationBanner);
-            var rewriteAllowed = rewriteBlocked is null;
-            var editHistory = menu.Submenu("Edit history");
-            menu.ChildItem(editHistory, "Reword...", () => viewModel.Rewrite.RewordAsync(tab, commit), rewriteAllowed, disabledTip: rewriteBlocked);
-            menu.ChildItem(
-                editHistory,
-                "Fixup into previous",
-                () => viewModel.Rewrite.FixupAsync(tab, commit),
-                isEnabled: rewriteAllowed && eligibility is not { IsRoot: true },
-                disabledTip: rewriteBlocked
-                    ?? (rewriteAllowed && eligibility is { IsRoot: true } ? DisabledActionRules.FixupRootCommitHint : null));
-            menu.ChildItem(editHistory, "Drop...", () => viewModel.Rewrite.DropAsync(tab, commit), rewriteAllowed, disabledTip: rewriteBlocked);
-        }
+        var reset = menu.Submenu($"Reset {currentBranch} to here");
+        menu.ChildItem(reset, "Soft, keep staged…",
+            () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."),
+            title: "Reset soft");
+        menu.ChildItem(reset, "Mixed, keep in working tree…",
+            () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Mixed, "Changes stay in the working tree."),
+            title: "Reset mixed");
+        menu.ChildSeparator(reset);
+        menu.ChildItem(reset, "Hard, discard changes…",
+            () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Hard, "Changes are discarded."),
+            title: "Reset hard",
+            foreground: danger);
 
+        var rewriteBlocked = eligibility is { CanRewrite: false }
+            ? eligibility.Reason
+            : DisabledActionRules.RewriteBlockedReason(tab.HasOperationBanner);
+        var fixupBlocked = rewriteBlocked
+            ?? (eligibility is { IsRoot: true } ? DisabledActionRules.FixupRootCommitHint : null);
+        var editHistory = menu.Submenu("Edit history");
+        menu.ChildItem(editHistory, "Reword…", () => viewModel.Rewrite.RewordAsync(tab, commit),
+            isEnabled: rewriteBlocked is null, disabledTip: rewriteBlocked);
+        menu.ChildItem(editHistory, "Fixup into previous", () => viewModel.Rewrite.FixupAsync(tab, commit),
+            isEnabled: fixupBlocked is null, disabledTip: fixupBlocked);
+        menu.ChildItem(editHistory, "Drop…", () => viewModel.Rewrite.DropAsync(tab, commit),
+            isEnabled: rewriteBlocked is null, disabledTip: rewriteBlocked, foreground: danger);
+        menu.ChildSeparator(editHistory);
         var rebaseBlocked = DisabledActionRules.InteractiveRebaseBlockedReason(tab.HasOperationBanner, commit.IsHead, commit.Parents.Count);
-        menu.Item(
+        menu.ChildItem(
+            editHistory,
             "Rebase interactively…",
             () => viewModel.Rewrite.RebaseInteractivelyAsync(tab, commit),
             isEnabled: rebaseBlocked is null,
             disabledTip: rebaseBlocked);
-        menu.Item("Backups...", () => viewModel.Rewrite.OpenBackupsAsync(tab));
+        menu.Separator();
+
+        menu.Item("Copy SHA", () => CopyTextAsync(commit.Sha));
         flyout.ShowAt(control, showAtPointer: showAtPointer);
     }
 
