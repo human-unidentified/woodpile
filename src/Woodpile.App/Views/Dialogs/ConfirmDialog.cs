@@ -18,7 +18,9 @@ public sealed class ConfirmDialog : DialogBase
         ConfirmOption? option = null,
         string? blockedReason = null,
         Func<bool, Task<string?>>? readBlockedReason = null,
-        string? notice = null)
+        string? notice = null,
+        string cancelText = "Cancel",
+        bool cancelIsDefault = false)
         : base(title, DialogSizing.WidthOnly(420))
     {
         var mark = new TextBlock
@@ -159,8 +161,9 @@ public sealed class ConfirmDialog : DialogBase
         }
 
         // A disabled button cannot take the focus, so Cancel gets it.
-        AddCancelButton("Cancel", () => Close(false), isDefault: dangerous || blockedReason is not null);
-        confirmButton = dangerous ? AddDangerButton(confirmText, Confirm) : AddPrimaryButton(confirmText, Confirm);
+        AddCancelButton(cancelText, () => Close(false), isDefault: cancelIsDefault || dangerous || blockedReason is not null);
+        var kind = dangerous ? DialogButtonKind.Danger : cancelIsDefault ? DialogButtonKind.Outline : DialogButtonKind.Primary;
+        confirmButton = AddButton(confirmText, Confirm, kind, isDefault: !dangerous && !cancelIsDefault);
         ToolTip.SetShowOnDisabled(confirmButton, true);
         Block(blockedReason);
 

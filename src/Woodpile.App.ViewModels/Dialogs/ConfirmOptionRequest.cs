@@ -9,4 +9,6 @@ public sealed record ConfirmOptionRequest(
     IReadOnlyList<string>? Items = null,
     ConfirmOption? Option = null,
     string? BlockedReason = null,
-    Func<bool, Task<string?>>? ReadBlockedReason = null);
+    Func<bool, Task<string?>>? ReadBlockedReason = null,
+    string CancelText = "Cancel",
+    bool CancelIsDefault = false);

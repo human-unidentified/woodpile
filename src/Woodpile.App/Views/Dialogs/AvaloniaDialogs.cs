@@ -141,7 +141,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
             request.Items,
             request.Option,
             request.BlockedReason,
-            request.ReadBlockedReason);
+            request.ReadBlockedReason,
+            cancelText: request.CancelText,
+            cancelIsDefault: request.CancelIsDefault);
         var confirmed = await dialog.ShowDialog<bool>(Owner);
         return new ConfirmOptionResult(confirmed, !dialog.HasOption || dialog.IsOptionChecked);
     }

@@ -61,7 +61,7 @@ public sealed class RewriteFlowGitTests : IDisposable
         var undoRequest = Assert.IsType<ConfirmOptionRequest>(_dialogs.Shown[1]);
         Assert.Equal("Reword commit", undoRequest.Title);
         Assert.Equal($"Reword commit completed. Undo the rewrite and return to {backup.ShortSha}?", undoRequest.Question);
-        Assert.Equal(("Undo", true), (undoRequest.ConfirmText, undoRequest.Dangerous));
+        Assert.Equal(("Undo", "Keep", false, true), (undoRequest.ConfirmText, undoRequest.CancelText, undoRequest.Dangerous, undoRequest.CancelIsDefault));
         Assert.Null(undoRequest.Option);
         Assert.Null(undoRequest.BlockedReason);
         Assert.NotNull(undoRequest.ReadBlockedReason);
@@ -149,7 +149,7 @@ public sealed class RewriteFlowGitTests : IDisposable
 
         var undoRequest = Assert.IsType<ConfirmOptionRequest>(_dialogs.Shown[1]);
         Assert.Equal("Reword commit", undoRequest.Title);
-        Assert.True(undoRequest.Dangerous);
+        Assert.False(undoRequest.Dangerous);
         var resetRequest = Assert.IsType<ConfirmOptionRequest>(_dialogs.Shown[2]);
         Assert.Equal("Undo history edit", resetRequest.Title);
         Assert.Equal("There are new commits or changes since the rewrite.", resetRequest.Question);
