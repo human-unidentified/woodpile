@@ -144,6 +144,32 @@ public sealed class RebaseEditorTests
     }
 
     [Fact]
+    public void TakeOut_FromTwo_KeepsTheTextOfTheUserOnTheRestOfTheGroup()
+    {
+        var editor = Create(3);
+        editor.Squash(0);
+        editor.SetMessage(0, "My group text");
+
+        editor.TakeOut(0, "c3");
+
+        Assert.Equal("My group text", editor.Rows[1].Message);
+        Assert.Equal("Commit 3", editor.Rows[0].Message);
+        editor.Undo();
+        Assert.Equal("My group text", editor.Rows[0].Message);
+    }
+
+    [Fact]
+    public void TakeOut_FromTwoWithoutOwnText_RestoresTheMessage()
+    {
+        var editor = Create(3);
+        editor.Squash(0);
+
+        editor.TakeOut(0, "c3");
+
+        Assert.False(editor.HasChanges);
+    }
+
+    [Fact]
     public void TakeOut_KeepsTheTextOfTheUser()
     {
         var editor = Create(3);
