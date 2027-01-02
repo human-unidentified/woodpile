@@ -25,6 +25,13 @@ public sealed class ResetCollisionReader
     public Task<ResetScan> ReadAsync(string repoPath, string commit, CancellationToken cancellationToken = default) =>
         Task.Run(() => ScanAsync(repoPath, commit, cancellationToken), cancellationToken);
 
+    /// <summary>For a move that git itself protects: a clean submodule is no loss.</summary>
+    internal async Task<ResetScan> ReadExceptCleanSubmodulesAsync(string repoPath, string commit, CancellationToken cancellationToken)
+    {
+        var scan = await ReadAsync(repoPath, commit, cancellationToken).ConfigureAwait(false);
+        return scan with { Files = await RemoveCleanSubmodulesAsync(repoPath, scan.Files, cancellationToken).ConfigureAwait(false) };
+    }
+
     /// <summary>
     /// The same for an operation that writes these paths. Tracked paths are skipped: git protects their changes. But
     /// it deletes the folder of a submodule to write a file there.

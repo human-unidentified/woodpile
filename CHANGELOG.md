@@ -35,6 +35,7 @@ Woodpile 0.8.0 opens a commit in its own window and finds your recent repositori
 - On Windows, discard no longer deletes a neighbor file when a new file has a dot or a space at the end of its name, for example `a.txt.` next to `a.txt`. It refuses and changes nothing.
 - On Windows, `Reset hard` no longer moves a neighbor file to the Recycle Bin when a file that it would overwrite has a dot or a space at the end of its name. It refuses and changes nothing.
 - On Windows, git operations no longer delete local work in a submodule folder when `core.ignorecase` is `false` and the incoming file differs only in letter case.
+- `Update all` can fast-forward a branch that puts a file in the place of a submodule with no local work. It skipped such a branch before.
 
 ## [0.7.0] - 2026-12-31
 
