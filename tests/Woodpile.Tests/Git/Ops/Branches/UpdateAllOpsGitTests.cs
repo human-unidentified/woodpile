@@ -420,6 +420,54 @@ public sealed class UpdateAllOpsGitTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task FastForward_FileInPlaceOfASubmodule_UpdatesOnlyACleanOne(bool edited)
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        using var child = SubmoduleTestHelpers.CreateChild();
+        AddSubmodule(child);
+        ReplaceSubmoduleWithAFile();
+        if (edited)
+        {
+            _repo.WriteFile($"{path}/mine.txt", "only here");
+        }
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal(edited ? BranchUpdateOutcome.Skipped : BranchUpdateOutcome.Updated, result.Outcome);
+        Assert.Equal(edited, File.Exists(PathOf($"{path}/mine.txt")));
+        Assert.Equal(!edited, File.Exists(PathOf(path)));
+        Assert.True(Directory.Exists(PathOf($".git/modules/{path}")));
+    }
+
+    [Fact]
+    public async Task UpstreamRebased_FileInPlaceOfACleanSubmodule_Skips()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        AddSubmodule(child);
+        RebaseUpstream("main", "new.txt");
+        _repo.Run("submodule", "--quiet", "update", "--init");
+        ReplaceSubmoduleWithAFile();
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal((BranchUpdateKind.UpstreamRebased, BranchUpdateOutcome.Skipped), (result.Step.Kind, result.Outcome));
+        Assert.True(Directory.Exists(PathOf(SubmoduleTestHelpers.SubmodulePath)));
+    }
+
+    private void ReplaceSubmoduleWithAFile()
+    {
+        _other.Run("fetch", "--quiet", "origin");
+        _other.Run("checkout", "--quiet", "main");
+        _other.Run("reset", "--quiet", "--hard", "origin/main");
+        _other.Run("rm", "--quiet", "-r", SubmoduleTestHelpers.SubmodulePath);
+        _other.WriteFile(SubmoduleTestHelpers.SubmodulePath, "now a file");
+        _other.Commit("Replace the submodule with a file");
+        _other.Run("push", "--quiet", "origin", "main");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Submodule_MovesUnlessACommitWouldBeLost(bool hasLocalCommit)
     {
         const string path = SubmoduleTestHelpers.SubmodulePath;

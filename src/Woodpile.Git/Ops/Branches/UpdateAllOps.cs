@@ -283,7 +283,8 @@ public sealed class UpdateAllOps
             return new BranchUpdateSkip(marked, NeedsAttention: true);
         }
 
-        return await ReadCollisionAsync(_runner, repoPath, step.NewSha, "", cancellationToken).ConfigureAwait(false) is { } collision
+        var allowCleanSubmodules = step.Kind != BranchUpdateKind.UpstreamRebased;
+        return await ReadCollisionAsync(_runner, repoPath, step.NewSha, "", allowCleanSubmodules, cancellationToken).ConfigureAwait(false) is { } collision
             ? new BranchUpdateSkip(collision, NeedsAttention: true)
             : null;
     }
@@ -295,9 +296,13 @@ public sealed class UpdateAllOps
         string folder,
         string commit,
         string prefix,
+        bool allowCleanSubmodules,
         CancellationToken cancellationToken)
     {
-        var scan = await new ResetCollisionReader(runner).ReadAsync(folder, commit, cancellationToken).ConfigureAwait(false);
+        var reader = new ResetCollisionReader(runner);
+        var scan = await (allowCleanSubmodules
+            ? reader.ReadExceptCleanSubmodulesAsync(folder, commit, cancellationToken)
+            : reader.ReadAsync(folder, commit, cancellationToken)).ConfigureAwait(false);
         if (scan.Refusal is not null)
         {
             return prefix + scan.Refusal;

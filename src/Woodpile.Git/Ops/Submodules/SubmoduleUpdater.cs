@@ -138,7 +138,7 @@ internal sealed class SubmoduleUpdater
                 await overwriteCheck.ForMergeAsync(folder, target, cancellationToken).ConfigureAwait(false);
                 await new HiddenEditCheck(_runner).ForMergeAsync(folder, target, cancellationToken).ConfigureAwait(false);
             }
-            else if (await UpdateAllOps.ReadCollisionAsync(_runner, folder, target, shownPath + "/", cancellationToken).ConfigureAwait(false) is { } collision)
+            else if (await UpdateAllOps.ReadCollisionAsync(_runner, folder, target, shownPath + "/", allowCleanSubmodules: false, cancellationToken).ConfigureAwait(false) is { } collision)
             {
                 return collision;
             }
