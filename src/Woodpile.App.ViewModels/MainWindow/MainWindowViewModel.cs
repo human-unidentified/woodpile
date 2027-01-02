@@ -22,6 +22,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private const string DefaultStatusMessage = "";
 
     private const int MaxCommandLogItems = 200;
+    internal const int MaxRecentRepositories = 50;
 
     private readonly SettingsStore _settingsStore;
     private readonly FileLog? _fileLog;
@@ -1181,6 +1182,11 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             foreach (var path in settings.RecentRepositories)
             {
+                if (RecentRepositories.Count == MaxRecentRepositories)
+                {
+                    break;
+                }
+
                 if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathText.Same(existing.Path, path)))
                 {
                     RecentRepositories.Add(new RecentRepoItem(path, GetRecentName(path)));
@@ -1758,6 +1764,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _transientStatuses.Remove(tab);
         _keptStatusMessages.Remove(tab);
+        // Worktrees and submodules open from their repository and do not belong to the list.
+        if (PathText.Same(tab.Session.CommonDir, Path.Combine(tab.RepoPath, ".git")))
+        {
+            AddRecent(tab.RepoPath);
+        }
+
         UpdateState();
         SaveSettings();
     }
@@ -2262,6 +2274,19 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusMessage = DefaultStatusMessage;
         }, cancellationToken);
 
+    public void RemoveRecentRepository(string path)
+    {
+        var existing = RecentRepositories.FirstOrDefault(item => PathText.Same(item.Path, path));
+        if (existing is null)
+        {
+            return;
+        }
+
+        RecentRepositories.Remove(existing);
+        UpdateRecentState();
+        SaveSettings();
+    }
+
     private void AddRecent(string path)
     {
         var existing = RecentRepositories.FirstOrDefault(item => PathText.Same(item.Path, path));
@@ -2271,7 +2296,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         RecentRepositories.Insert(0, new RecentRepoItem(path, GetRecentName(path)));
-        while (RecentRepositories.Count > 10)
+        while (RecentRepositories.Count > MaxRecentRepositories)
         {
             RecentRepositories.RemoveAt(RecentRepositories.Count - 1);
         }
