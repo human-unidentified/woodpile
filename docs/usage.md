@@ -8,7 +8,7 @@ One settings folder has one Woodpile window. Start Woodpile again and the open w
 
 ## Repository tabs
 
-Each open repository has a tab. To change the order, use **Move left** and **Move right** in the menu of a tab. `Shift+F10` opens the menu of the focused tab. Woodpile keeps the order after a restart.
+Each open repository has a tab. To change the order, use **Move left** and **Move right** in the menu of a tab. `Shift+F10` opens the menu of the focused tab. Woodpile keeps the order after a restart. When the tabs do not fit, use the mouse wheel or the arrow buttons at the ends of the row.
 
 ## Commit window
 
