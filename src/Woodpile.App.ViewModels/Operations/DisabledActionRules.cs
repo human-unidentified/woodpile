@@ -62,6 +62,54 @@ public static class DisabledActionRules
     public static string DeletedUpstreamReason(string upstream) =>
         $"The upstream branch {upstream} does not exist on the remote. Push the branch to create it, or track another branch.";
 
+    public const string CurrentBranchCheckoutReason = "This branch is already checked out.";
+
+    public const string CurrentBranchTargetReason = "This is the current branch.";
+
+    public const string HeadCommitReason = "This commit is HEAD. It is checked out already.";
+
+    public const string DetachedHeadReason = "HEAD is detached. Check out a branch first.";
+
+    public const string NoRemoteReason = "This repository has no remote.";
+
+    public const string NoUpstreamReason = "The branch has no upstream branch. Use Remote to push it or to track one.";
+
+    public static string? PullBlockedReason(bool isCurrent, string? upstream, bool upstreamDeleted) =>
+        !isCurrent ? "Pull works on the current branch. Check out this branch first."
+        : string.IsNullOrEmpty(upstream) ? NoUpstreamReason
+        : upstreamDeleted ? DeletedUpstreamReason(upstream)
+        : null;
+
+    public static string? FastForwardBlockedReason(
+        bool isCurrent, string? upstream, bool onRemote, bool upstreamDeleted, int ahead, int behind) =>
+        isCurrent ? "This is the current branch. Use Pull."
+        : string.IsNullOrEmpty(upstream) ? NoUpstreamReason
+        : upstreamDeleted ? DeletedUpstreamReason(upstream)
+        : !onRemote ? "The upstream is not a branch on a remote."
+        : ahead > 0 && behind > 0 ? "The branches diverged. Check out this branch, then merge or rebase."
+        : behind == 0 ? $"The branch already has all commits of {upstream}."
+        : null;
+
+    public static string? PushBlockedReason(string? upstream, bool onRemote) =>
+        string.IsNullOrEmpty(upstream) ? NoUpstreamReason
+        : !onRemote ? "The upstream is not a branch on a remote."
+        : null;
+
+    public static string? MergeWorktreeBranchBlockedReason(string? branch, string? currentBranch) =>
+        string.IsNullOrEmpty(branch) ? "The worktree is on a detached HEAD."
+        : string.Equals(branch, currentBranch, StringComparison.Ordinal) ? "This is the current branch."
+        : null;
+
+    public static string? WorktreeDiffBlockedReason(bool isMain, string? branch) =>
+        isMain ? "This is the main worktree."
+        : string.IsNullOrEmpty(branch) ? "The worktree is on a detached HEAD."
+        : null;
+
+    public static string? WorktreeChangeBlockedReason(bool isMain, bool isMissing) =>
+        isMain ? "This is the main worktree."
+        : isMissing ? "The folder of this worktree is missing. Use Prune missing worktrees."
+        : null;
+
     public static string? RewriteBlockedReason(bool repositoryHasOperation) =>
         repositoryHasOperation ? "Finish or abort the current merge/rebase before rewriting history." : null;
 

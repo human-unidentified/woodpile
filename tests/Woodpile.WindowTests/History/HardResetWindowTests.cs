@@ -92,6 +92,11 @@ public sealed class HardResetWindowTests(HeadlessApp app)
         WindowDriver.Click(list.GetRealizedContainers().Single(IsTarget));
         await driver.WaitForAsync(() => driver.Tab.CommitDetails.SelectedCommit?.Subject == "Add notes");
         list.RaiseEvent(new ContextRequestedEventArgs());
+        MenuItem? Submenu() => driver.Window.GetVisualDescendants().OfType<MenuItem>()
+            .SingleOrDefault(item => Equals(item.Header, "Reset main to here"));
+        await driver.WaitForAsync(() => Submenu() is not null);
+        var reset = Submenu()!;
+        reset.IsSubMenuOpen = true;
         await driver.WaitForAsync(() => FindResetItem(driver) is not null);
         FindResetItem(driver)!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         return await driver.WaitForDialogAsync<ConfirmDialog>();
@@ -100,7 +105,8 @@ public sealed class HardResetWindowTests(HeadlessApp app)
     private static bool IsTarget(Control container) => container.DataContext is HistoryRow { Subject: "Add notes" };
 
     private static MenuItem? FindResetItem(WindowDriver driver) =>
-        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Reset hard..."));
+        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Reset main to here"))
+            ?.Items.OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Hard, discard changes…"));
 
     private static Button ButtonOf(Window dialog, string text) =>
         dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, text));

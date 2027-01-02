@@ -153,4 +153,17 @@ public sealed class DisabledActionRulesTests
     {
         Assert.Equal(expected, DisabledActionRules.CommitBlockedReason(hasStaged, amend, message, rule));
     }
+
+    [Theory]
+    [InlineData(true, "origin/x", true, 0, 1, "This is the current branch. Use Pull.")]
+    [InlineData(false, "", false, 0, 0, DisabledActionRules.NoUpstreamReason)]
+    [InlineData(false, "side", false, 0, 1, "The upstream is not a branch on a remote.")]
+    [InlineData(false, "origin/x", true, 1, 1, "The branches diverged. Check out this branch, then merge or rebase.")]
+    [InlineData(false, "origin/x", true, 1, 0, "The branch already has all commits of origin/x.")]
+    [InlineData(false, "origin/x", true, 0, 1, null)]
+    public void FastForwardBlockedReason_NamesWhatIsInTheWay(
+        bool isCurrent, string upstream, bool onRemote, int ahead, int behind, string? expected) =>
+        Assert.Equal(
+            expected,
+            DisabledActionRules.FastForwardBlockedReason(isCurrent, upstream, onRemote, upstreamDeleted: false, ahead, behind));
 }
