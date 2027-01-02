@@ -231,7 +231,7 @@ public sealed class RebaseEditor
     private int Merge(int index, int into)
     {
         var (newer, older) = index < into ? (_rows[index], _rows[into]) : (_rows[into], _rows[index]);
-        _rows[into] = new RebaseRow([.. older.Commits, .. newer.Commits], JoinMessages([older.Message, newer.Message]));
+        _rows[into] = new RebaseRow([.. older.Commits, .. newer.Commits], RebaseRow.Join([older.Message, newer.Message]));
         _rows.RemoveAt(index);
         return index < into ? into - 1 : into;
     }
@@ -259,13 +259,10 @@ public sealed class RebaseEditor
         new([commit], _messages.GetValueOrDefault(commit.Sha), isDeleted);
 
     private bool HasOwnText(RebaseRow group) =>
-        group.Message.ReplaceLineEndings("\n").TrimEnd() != JoinMessages(group.Commits);
+        group.HasTextOtherThan(group.Commits.Select(commit => _messages.GetValueOrDefault(commit.Sha, commit.Message)));
 
     private string JoinMessages(IEnumerable<RebaseCommit> commits) =>
-        JoinMessages(commits.Select(commit => _messages.GetValueOrDefault(commit.Sha, commit.Message)));
-
-    private static string JoinMessages(IEnumerable<string> messages) =>
-        string.Join("\n\n", messages.Select(message => message.ReplaceLineEndings("\n").TrimEnd()).Where(message => message.Length > 0));
+        RebaseRow.Join(commits.Select(commit => _messages.GetValueOrDefault(commit.Sha, commit.Message)));
 
     private List<RebaseRow> CreateRows() => _range.Commits.Select(commit => new RebaseRow([commit])).ToList();
 }

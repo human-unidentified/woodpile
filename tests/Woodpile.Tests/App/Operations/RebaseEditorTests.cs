@@ -47,6 +47,31 @@ public sealed class RebaseEditorTests
     }
 
     [Fact]
+    public void Group_HasTheNewMessageMarkOnlyWhenTheTextChanged()
+    {
+        var editor = Create(3);
+
+        editor.Squash(0);
+        Assert.False(Item(editor).IsReworded);
+
+        editor.SetMessage(0, "Both");
+        Assert.True(Item(editor).IsReworded);
+
+        static RebaseListItem Item(RebaseEditor editor) => new(0, editor.Rows[0], null, false, DateTimeOffset.UnixEpoch);
+    }
+
+    [Fact]
+    public void Group_WithARewordedCommit_HasTheNewMessageMark()
+    {
+        var editor = Create(3);
+
+        editor.SetMessage(0, "Reworded");
+        editor.Squash(0);
+
+        Assert.True(new RebaseListItem(0, editor.Rows[0], null, false, DateTimeOffset.UnixEpoch).IsReworded);
+    }
+
+    [Fact]
     public void Squash_CommitsThatWereNotTogether_HaveNoCommonDiff()
     {
         var editor = Create(3);

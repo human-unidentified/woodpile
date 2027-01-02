@@ -38,7 +38,7 @@ public sealed record RebaseListItem(int RowIndex, RebaseRow Row, RebaseCommit? M
 
     public bool IsDeleted => Row.IsDeleted;
 
-    public bool IsReworded => Row is { NewMessage: not null, IsDeleted: false } && !IsMember;
+    public bool IsReworded => Row is { HasNewMessage: true, IsDeleted: false } && !IsMember;
 
     public bool IsPublished => IsFolder ? Row.Commits.Any(commit => commit.IsPublished) : Shown.IsPublished;
 

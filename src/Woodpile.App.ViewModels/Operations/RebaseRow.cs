@@ -12,4 +12,12 @@ public sealed record RebaseRow(IReadOnlyList<RebaseCommit> Commits, string? NewM
     public string Message => NewMessage ?? Commits[0].Message;
 
     public string Subject => Message.Split('\n')[0].TrimEnd('\r');
+
+    // A group always has a message, so only a text that differs from the joined originals is new.
+    public bool HasNewMessage => NewMessage is not null && (!IsGroup || HasTextOtherThan(Commits.Select(commit => commit.Message)));
+
+    public bool HasTextOtherThan(IEnumerable<string> messages) => Message.ReplaceLineEndings("\n").TrimEnd() != Join(messages);
+
+    public static string Join(IEnumerable<string> messages) =>
+        string.Join("\n\n", messages.Select(message => message.ReplaceLineEndings("\n").TrimEnd()).Where(message => message.Length > 0));
 }
