@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         menu.Separator();
         menu.Item(
             "New branch from tag…",
-            () => viewModel.Branches.CreateAsync(tab, item.Sha, $"From tag: {tagName}"));
+            () => viewModel.Branches.CreateAsync(tab, item.Sha, $"tag {tagName}"));
         menu.Separator();
         menu.Item("Copy name", () => CopyTextAsync(tagName));
         menu.Item("Delete…", () => viewModel.Tags.DeleteAsync(tab, tagName, remote), foreground: LookupBrush("WpDangerBrush"));

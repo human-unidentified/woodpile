@@ -68,7 +68,7 @@
                                    Background="Transparent"
                                    HorizontalSpacing="{StaticResource Space4}"
                                    ToolTip.Tip="{Binding ActiveTab.CommitDetails.CommitParentsTooltip}"
-                                   IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
+                                   IsVisible="{Binding !!ActiveTab.CommitDetails.CommitParents.Count}">
                             <TextBlock DockPanel.Dock="Left"
                                        Text="{Binding ActiveTab.CommitDetails.CommitParentsLabel}"
                                        Classes="caption muted"
