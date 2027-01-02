@@ -594,6 +594,8 @@ public sealed partial class MainWindow : Window
         var flyout = new MenuFlyout();
         var menu = new MenuBuilder(flyout, RunUiAsync);
         menu.Item("Rename repository…", () => RenameTabAsync(viewModel, tab));
+        menu.Item("Move left", () => MoveTabBy(viewModel, tab, -1), isEnabled: viewModel.Tabs.IndexOf(tab) > 0);
+        menu.Item("Move right", () => MoveTabBy(viewModel, tab, 1), isEnabled: viewModel.Tabs.IndexOf(tab) < viewModel.Tabs.Count - 1);
         menu.Item("Copy path", () => CopyTextAsync(tab.RepoPath));
         menu.Item(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () => _platformShell.OpenFolder(tab.RepoPath)));
         menu.Item("Close", () => RequestCloseTabAsync(viewModel, tab));
@@ -624,6 +626,12 @@ public sealed partial class MainWindow : Window
         }
 
         viewModel.SetRepositoryDisplayName(tab.RepoPath, name);
+    }
+
+    private static Task MoveTabBy(MainWindowViewModel viewModel, RepoTabViewModel tab, int offset)
+    {
+        viewModel.MoveTab(tab, viewModel.Tabs.IndexOf(tab) + offset);
+        return Task.CompletedTask;
     }
 
     private static void SwitchTab(MainWindowViewModel viewModel, int direction)

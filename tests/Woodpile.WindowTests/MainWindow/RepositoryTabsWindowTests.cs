@@ -68,6 +68,80 @@ public sealed class RepositoryTabsWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task MoveRight_OfTheActiveTab_KeepsItActive()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var firstTab = await driver.OpenAsync(first, commits: 1);
+            var secondTab = await driver.OpenAsync(second, commits: 1);
+            driver.ViewModel.ActiveTab = firstTab;
+            var row = await WaitForRowAsync(driver, firstTab);
+            var changes = 0;
+            driver.ViewModel.PropertyChanged += (_, e) =>
+                changes += e.PropertyName == nameof(MainWindowViewModel.ActiveTab) ? 1 : 0;
+
+            var items = await OpenTabMenuAsync(driver, row);
+            WindowDriver.Click(items.Single(item => Equals(item.Header, "Move right")));
+
+            await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.Tabs[1], firstTab));
+            var movedRow = await WaitForRowAsync(driver, firstTab);
+            var otherRow = await WaitForRowAsync(driver, secondTab);
+            await driver.WaitForAsync(() => movedRow.Bounds.X > otherRow.Bounds.X);
+            Assert.Same(firstTab, driver.ViewModel.ActiveTab);
+            Assert.Equal(0, changes);
+        });
+    }
+
+    [Fact]
+    public async Task ContextMenu_FirstAndLastTab_DisableTheirMove()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var firstTab = await driver.OpenAsync(first, commits: 1);
+            var secondTab = await driver.OpenAsync(second, commits: 1);
+
+            var items = await OpenTabMenuAsync(driver, await WaitForRowAsync(driver, firstTab));
+            Assert.False(items.Single(item => Equals(item.Header, "Move left")).IsEnabled);
+            Assert.True(items.Single(item => Equals(item.Header, "Move right")).IsEnabled);
+            driver.Press(PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !driver.Window.GetVisualDescendants().OfType<MenuItem>().Any(item => Equals(item.Header, "Move left")));
+
+            items = await OpenTabMenuAsync(driver, await WaitForRowAsync(driver, secondTab));
+            Assert.True(items.Single(item => Equals(item.Header, "Move left")).IsEnabled);
+            Assert.False(items.Single(item => Equals(item.Header, "Move right")).IsEnabled);
+        });
+    }
+
+    [Fact]
+    public async Task ShiftF10_OnAFocusedTab_OpensItsMenu()
+    {
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var row = await WaitForRowAsync(driver, tab);
+            Assert.True(row.Focus(NavigationMethod.Tab));
+
+            driver.Press(PhysicalKey.F10, RawInputModifiers.Shift);
+
+            await driver.WaitForAsync(() => driver.Window.GetVisualDescendants().OfType<MenuItem>().Any(item => Equals(item.Header, "Move left")));
+        });
+    }
+
+    private static async Task<MenuItem[]> OpenTabMenuAsync(WindowDriver driver, ListBoxItem row)
+    {
+        row.RaiseEvent(new ContextRequestedEventArgs());
+        MenuItem[] items = [];
+        await driver.WaitForAsync(() => (items = driver.Window.GetVisualDescendants().OfType<MenuItem>()
+            .Where(item => item.Header is "Move left" or "Move right" && item.Bounds.Width > 0).ToArray()).Length == 2);
+        return items;
+    }
+
     private static async Task<ListBoxItem> WaitForRowAsync(WindowDriver driver, RepoTabViewModel tab)
     {
         ListBoxItem? row = null;

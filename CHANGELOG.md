@@ -5,6 +5,7 @@
 ### Added
 - `Rebase interactively…` in the menu of a commit, and `Actions`, `Interactive rebase…`, open a window that moves, squashes, rewords and deletes several commits at once. A backup keeps the old commits. The window says when some commits are already pushed, and then the next `Push` starts with `Force push` turned on.
 - Woodpile saves your unsaved work in a hidden snapshot every 5 minutes. `Actions`, `Snapshots…` lists the snapshots, saves one now and restores the files of one. A restore first saves the current files. `Settings`, `General` turns the automatic snapshots off and has the limits.
+- `Move left` and `Move right` in the menu of a repository tab change the order of the tabs. Woodpile keeps the order after a restart.
 
 ### Fixed
 - Search in Blame scrolls sideways to the found word on a long line.
