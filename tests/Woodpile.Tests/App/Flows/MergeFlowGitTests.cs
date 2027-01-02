@@ -1,6 +1,7 @@
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -99,6 +100,32 @@ public sealed class MergeFlowGitTests : IDisposable
         await Assert.ThrowsAsync<OperationCanceledException>(() => _main.Merge.ConfirmAndMergeAsync(_tab, "feature"));
 
         Assert.Empty(_dialogs.Shown);
+    });
+
+    [Theory]
+    [InlineData("feature", true)]
+    [InlineData("unrelated", false)]
+    [InlineData("missing", false)]
+    public Task Dialog_GetsTheFilesThatWouldConflict(string source, bool conflicts) => UiThread.Run(async () =>
+    {
+        _repo.Run("switch", "--quiet", "-c", "feature");
+        _repo.WriteFile("base.txt", "theirs");
+        _repo.Commit("Theirs");
+        _repo.Run("switch", "--quiet", "--orphan", "unrelated");
+        _repo.WriteFile("base.txt", "other");
+        _repo.Commit("Other root");
+        _repo.Run("switch", "--quiet", "main");
+        _repo.WriteFile("base.txt", "ours");
+        _repo.Commit("Ours");
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Merge.ConfirmAndMergeAsync(_tab, source);
+
+        var request = Assert.IsType<MergeDialogRequest>(Assert.Single(_dialogs.Shown));
+        // The git of the test computer can be older than the trial merge.
+        var known = conflicts && GitVersionRequirement.SupportsMergeTree(_tab.Session.Runner.Version);
+        Assert.Equal(known ? ["base.txt"] : null, request.ConflictFiles);
     });
 
     private async Task OpenAsync()

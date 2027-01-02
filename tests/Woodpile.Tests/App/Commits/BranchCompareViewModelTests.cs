@@ -16,6 +16,55 @@ public sealed class BranchCompareViewModelTests
     private static readonly DateTimeOffset CommitDate = new(2026, 1, 2, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public Task Load_ShowsTheFilesThatWouldConflictAndForgetsThemWhenTheNextReadFails() => UiThread.Run(async () =>
+    {
+        var fails = false;
+        (string, string)? asked = null;
+        var vm = Create(
+            new InlineUiDispatcher(),
+            conflicts: (current, selected, _) =>
+            {
+                asked = (current, selected);
+                return fails
+                    ? Task.FromException<ConflictPreview?>(new InvalidOperationException("no"))
+                    : Task.FromResult<ConflictPreview?>(new ConflictPreview(["a.txt", "b.txt"]));
+            });
+
+        await vm.LoadAsync();
+
+        Assert.Equal((CurrentSha, SelectedSha), asked);
+        Assert.True(vm.HasConflicts);
+        Assert.Equal("2 files would conflict on merge", vm.ConflictText);
+        Assert.Equal("a.txt\nb.txt", vm.ConflictList);
+
+        fails = true;
+        await vm.LoadAsync();
+
+        Assert.False(vm.HasConflicts);
+        Assert.Null(vm.ErrorMessage);
+        vm.Dispose();
+    });
+
+    [Fact]
+    public Task Load_WithUnrelatedHistories_ReadsNoConflicts() => UiThread.Run(async () =>
+    {
+        var asked = false;
+        var vm = Create(
+            new InlineUiDispatcher(),
+            mergeBase: (_, _, _) => Task.FromResult<string?>(null),
+            conflicts: (_, _, _) =>
+            {
+                asked = true;
+                return Task.FromResult<ConflictPreview?>(null);
+            });
+
+        await vm.LoadAsync();
+
+        Assert.False(asked);
+        vm.Dispose();
+    });
+
+    [Fact]
     public Task Load_ShowsBothSidesAndLoadsTheFirstFileDiff() => UiThread.Run(async () =>
     {
         var ui = new InlineUiDispatcher();
@@ -935,7 +984,8 @@ public sealed class BranchCompareViewModelTests
         DiffDisplayViewModel? diff = null,
         Func<string, Exception, string>? describeError = null,
         Func<string, CancellationToken, Task<IReadOnlyList<FileChange>>>? commitFileChanges = null,
-        Func<string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? commitFileDiff = null) =>
+        Func<string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? commitFileDiff = null,
+        Func<string, string, CancellationToken, Task<ConflictPreview?>>? conflicts = null) =>
         new(
             session: null,
             ui,
@@ -954,7 +1004,8 @@ public sealed class BranchCompareViewModelTests
             commitFileChanges ?? ((_, _) => Task.FromResult<IReadOnlyList<FileChange>>([])),
             commitFileDiff ?? ((_, _, _, _, _, _) => Task.FromResult(new BoundedDiffResult(BoundedDiffStatus.Complete, []))),
             describeError,
-            clock: () => Now);
+            clock: () => Now,
+            readConflicts: conflicts);
 
     private static BranchCompareCommit Commit(
         string sha,

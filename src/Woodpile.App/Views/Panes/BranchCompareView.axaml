@@ -53,6 +53,11 @@
                            Classes="mono meta muted"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding PinnedText}" />
+                <TextBlock Text="{Binding ConflictText}"
+                           Classes="caption warn"
+                           IsVisible="{Binding HasConflicts}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding ConflictList}" />
             </StackPanel>
             <TextBlock Grid.Column="1"
                        Text="Click to preview. Double-click to open in History."

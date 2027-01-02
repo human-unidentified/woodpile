@@ -27,6 +27,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
     private readonly Func<string, CancellationToken, Task<IReadOnlyList<FileChange>>> _readCommitFileChanges;
     private readonly Func<string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>> _readCommitFileDiff;
     private readonly Func<string, string, CommitFileItem, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? _readFileDiffForFile;
+    private readonly Func<string, string, CancellationToken, Task<ConflictPreview?>>? _readConflicts;
     private readonly Func<string, Exception, string> _describeError;
     private readonly Func<PatchReadBudget> _createBudget;
     private readonly Func<DateTimeOffset> _clock;
@@ -109,7 +110,9 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                         file.Status,
                         whitespace,
                         budget,
-                        token))
+                        token),
+            readConflicts: (current, selected, token) =>
+                new ConflictPreviewOps(session.Runner).TryReadAsync(session.RepoPath, current, selected, token))
     {
     }
 
@@ -133,7 +136,8 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         Func<string, Exception, string>? describeError = null,
         Func<PatchReadBudget>? createBudget = null,
         Func<DateTimeOffset>? clock = null,
-        Func<string, string, CommitFileItem, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? readFileDiffForFile = null)
+        Func<string, string, CommitFileItem, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? readFileDiffForFile = null,
+        Func<string, string, CancellationToken, Task<ConflictPreview?>>? readConflicts = null)
     {
         _session = session;
         _ui = ui;
@@ -146,6 +150,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         _readCommitFileChanges = readCommitFileChanges;
         _readCommitFileDiff = readCommitFileDiff;
         _readFileDiffForFile = readFileDiffForFile;
+        _readConflicts = readConflicts;
         _describeError = describeError ?? ((summary, exception) => UiErrors.Failed(fileLog, summary, exception));
         _createBudget = createBudget ?? (() => LargeDiffState.CreateBudget(showsAll: false));
         _clock = clock ?? (() => DateTimeOffset.Now);
@@ -332,6 +337,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         DiffHeader = "Select a file";
         SetPlaceholder("Loading comparison...", true);
         FilesEmptyText = "Loading files...";
+        ConflictFiles = [];
         ChangedFiles = [];
         FileRows = null;
         _suppressFileSelection = true;
@@ -383,6 +389,10 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
             }
 
             await _ui.InvokeAsync(() => PublishLoad(version, mergeBase, current, selected, changes, token));
+            if (mergeBase is not null)
+            {
+                await LoadConflictsAsync(version, token);
+            }
         }
         catch (OperationCanceledException exception)
         {

@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels.Flows;
@@ -33,7 +35,8 @@ public sealed class MergeFlow(MainWindowViewModel main, OperationRunner operatio
     public async Task ConfirmAndMergeAsync(RepoTabViewModel tab, string sourceRef, string? sourceLabel = null)
     {
         await tab.RefreshStatusAsync();
-        var request = new MergeDialogRequest(sourceLabel ?? sourceRef, tab.BranchName);
+        var conflicts = await ReadConflictsAsync(tab, sourceRef);
+        var request = new MergeDialogRequest(sourceLabel ?? sourceRef, tab.BranchName, conflicts);
         main.BeginDialog(tab);
         var result = await dialogs.ShowMergeAsync(request);
         if (result is null)
@@ -45,6 +48,28 @@ public sealed class MergeFlow(MainWindowViewModel main, OperationRunner operatio
             tab,
             ProgressTitle.For("Merging"),
             (output, token) => tab.MergeBranchAsync(sourceRef, result.Mode, output, token));
+    }
+
+    private static async Task<IReadOnlyList<string>?> ReadConflictsAsync(RepoTabViewModel tab, string sourceRef)
+    {
+        if (tab.HasOperationBanner)
+        {
+            return null;
+        }
+
+        // A slow trial merge must not keep the dialog away.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            var preview = await new ConflictPreviewOps(tab.Session.Runner)
+                .TryReadAsync(tab.RepoPath, "HEAD", sourceRef, timeout.Token);
+            return preview is { HasConflicts: true } ? preview.Files : null;
+        }
+        catch (Exception exception) when (exception is GitException or OperationCanceledException or IOException or Win32Exception)
+        {
+            // The preview is only a hint, and the command log has the failure.
+            return null;
+        }
     }
 
     private Task ShowErrorAsync(RepoTabViewModel tab, string message)
