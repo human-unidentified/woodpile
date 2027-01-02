@@ -23,6 +23,12 @@ public static class CliMode
             return true;
         }
 
+        if (string.Equals(args[0], RebasePlanOps.EditorMode, StringComparison.Ordinal))
+        {
+            exitCode = RunSequenceReplace(args);
+            return true;
+        }
+
         if (string.Equals(args[0], "--msg-edit", StringComparison.Ordinal))
         {
             exitCode = RunMessageEdit(args);
@@ -73,6 +79,32 @@ public static class CliMode
             return 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    private static int RunSequenceReplace(string[] args)
+    {
+        try
+        {
+            var planned = Environment.GetEnvironmentVariable(RebasePlanOps.TodoVariable);
+            if (args.Length < 2 || string.IsNullOrWhiteSpace(planned))
+            {
+                Console.Error.WriteLine($"Usage: Woodpile {RebasePlanOps.EditorMode} <todo-file>, with {RebasePlanOps.TodoVariable}");
+                return 1;
+            }
+
+            if (!RebaseTodoWriter.Replace(args[1], planned))
+            {
+                Console.Error.WriteLine("The commits of the branch changed. Open the window again.");
+                return 1;
+            }
+
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             Console.Error.WriteLine(exception.Message);
             return 1;

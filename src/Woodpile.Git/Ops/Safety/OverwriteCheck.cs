@@ -865,6 +865,8 @@ internal sealed class OverwriteCheck
                         }
 
                         break;
+                    case "exec" or "x" when RebaseTodoWriter.IsMessageCommand(trimmed[parts[0].Length..].TrimStart()):
+                        break;
                     case "label" or "l" or "drop" or "d" or "break" or "b":
                         break;
                     default:

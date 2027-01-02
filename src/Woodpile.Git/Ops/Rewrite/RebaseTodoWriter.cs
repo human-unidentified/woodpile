@@ -9,6 +9,8 @@ public static class RebaseTodoWriter
 {
     private const int MinShaLength = 4;
     private const char DamagedCharacter = (char)0xFFFD;
+    private const string SkipTestStart = "test \"$(git rev-parse ";
+    private const string AmendCommand = " || git -c i18n.commitEncoding=UTF-8 commit --amend --only --allow-empty --cleanup=whitespace -F ";
 
     /// <param name="shownShas">The commits that the user saw, in any order.</param>
     /// <returns>Why the plan cannot run, or null.</returns>
@@ -79,13 +81,23 @@ public static class RebaseTodoWriter
             // If the user skips the commit on a conflict, HEAD is an older commit that must keep its own message.
             var before = $"\"$(git rev-parse refs/rewritten/{label})\"";
             var skipped = isRoot && picks == 1
-                ? $"test \"$(git rev-parse HEAD)\" = {before}"
-                : $"test \"$(git rev-parse -q --verify HEAD^)\" != {before}";
-            lines.Add($"exec {skipped} || git -c i18n.commitEncoding=UTF-8 commit --amend --only --allow-empty"
-                + $" --cleanup=whitespace -F {ShellQuote(path)}");
+                ? $"{SkipTestStart}HEAD)\" = {before}"
+                : $"{SkipTestStart}-q --verify HEAD^)\" != {before}";
+            lines.Add($"exec {skipped}{AmendCommand}{ShellQuote(path)}");
         }
 
         return new RebaseTodo(string.Concat(lines.Select(line => line + "\n")), files);
+    }
+
+    /// <summary>True for an "exec" command of <see cref="Build"/>. It changes only a message and no files.</summary>
+    internal static bool IsMessageCommand(string command)
+    {
+        var amend = command.IndexOf(AmendCommand, StringComparison.Ordinal);
+        return amend > 0
+            && command.StartsWith(SkipTestStart, StringComparison.Ordinal)
+            && command.IndexOfAny([';', '&', '|'], 0, amend) < 0
+            && command[(amend + AmendCommand.Length)..] is ['\'', .. var path, '\'']
+            && !path.Replace("'\\''", string.Empty, StringComparison.Ordinal).Contains('\'');
     }
 
     /// <summary>

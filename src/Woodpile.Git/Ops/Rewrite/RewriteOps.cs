@@ -392,7 +392,7 @@ public sealed class RewriteOps
         return RewrittenMessages.Read(log.ToArray(), ownEncoding);
     }
 
-    private static string? ReadAutostashConflictMessage(GitResult result)
+    internal static string? ReadAutostashConflictMessage(GitResult result)
     {
         // Git exits 0 in this case, so the warning in stderr is the only signal.
         return result.StandardError.Contains("resulted in conflicts", StringComparison.Ordinal)
