@@ -221,6 +221,9 @@ public sealed class RemoteOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    public Task<PullStrategy?> ReadConfiguredPullStrategyAsync(string repoPath, CancellationToken cancellationToken = default) =>
+        new PullIntegration(_runner, repoPath, new PullOptions()).ReadConfiguredStrategyAsync(cancellationToken);
+
     /// <summary>
     /// Does what "git pull" does in two steps. The user can stop the fetch. The merge or the rebase after it runs to its
     /// end.

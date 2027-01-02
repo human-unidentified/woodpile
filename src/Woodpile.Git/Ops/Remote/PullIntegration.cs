@@ -35,11 +35,8 @@ internal sealed class PullIntegration
     /// <summary>Reads the settings and refuses what "git pull" refuses before its fetch.</summary>
     public async Task PrepareAsync(CancellationToken cancellationToken)
     {
-        var branch = await ReadAsync(["symbolic-ref", "--quiet", "--short", "HEAD"], cancellationToken).ConfigureAwait(false);
-        var rebase = (branch is null ? null : await ReadAsync(["config", "--get", $"branch.{branch}.rebase"], cancellationToken).ConfigureAwait(false))
-            ?? await ReadAsync(["config", "--get", "pull.rebase"], cancellationToken).ConfigureAwait(false);
-        Rebasing = _options.Rebase
-            || (_options.FastForwardOnly && rebase?.ToLowerInvariant() is not (null or "false" or "no" or "off" or "0"));
+        var rebase = await ReadRebaseSettingAsync(cancellationToken).ConfigureAwait(false);
+        Rebasing = _options.Rebase || (_options.FastForwardOnly && rebase == true);
         Autostash = await ReadBoolAsync("pull.autostash", cancellationToken).ConfigureAwait(false);
 
         if ((await ReadAsync(["ls-files", "--unmerged"], cancellationToken).ConfigureAwait(false)) is not null)
@@ -68,6 +65,32 @@ internal sealed class PullIntegration
         {
             await RequireCleanAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <returns>The mode that "git pull" with no option takes, or null when no setting names one.</returns>
+    public async Task<PullStrategy?> ReadConfiguredStrategyAsync(CancellationToken cancellationToken)
+    {
+        var ff = (await ReadAsync(["config", "--get", "pull.ff"], cancellationToken).ConfigureAwait(false))?.ToLowerInvariant();
+        // As in git, "only" wins over a rebase setting.
+        if (ff == "only")
+        {
+            return PullStrategy.FastForwardOnly;
+        }
+
+        return await ReadRebaseSettingAsync(cancellationToken).ConfigureAwait(false) switch
+        {
+            true => PullStrategy.Rebase,
+            false => PullStrategy.Merge,
+            null => ff is null ? null : PullStrategy.Merge,
+        };
+    }
+
+    private async Task<bool?> ReadRebaseSettingAsync(CancellationToken cancellationToken)
+    {
+        var branch = await ReadAsync(["symbolic-ref", "--quiet", "--short", "HEAD"], cancellationToken).ConfigureAwait(false);
+        var value = (branch is null ? null : await ReadAsync(["config", "--get", $"branch.{branch}.rebase"], cancellationToken).ConfigureAwait(false))
+            ?? await ReadAsync(["config", "--get", "pull.rebase"], cancellationToken).ConfigureAwait(false);
+        return value is null ? null : value.ToLowerInvariant() is not ("false" or "no" or "off" or "0");
     }
 
     /// <summary>Merges or rebases the fetched commits. The result of a conflict has exit code 1.</summary>

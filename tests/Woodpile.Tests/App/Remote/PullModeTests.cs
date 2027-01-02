@@ -14,4 +14,11 @@ public sealed class PullModeTests
     [InlineData(PullBehavior.Default, true, PullStrategy.Rebase)]
     public void For_UsesTheRepositorySettingBeforeTheLastChoice(PullBehavior setting, bool lastWasRebase, PullStrategy expected) =>
         Assert.Equal(expected, PullMode.For(setting, lastWasRebase));
+
+    [Theory]
+    [InlineData(PullBehavior.Default, false, PullStrategy.Merge, PullStrategy.Merge)]
+    [InlineData(PullBehavior.Default, true, PullStrategy.Merge, PullStrategy.Rebase)]
+    [InlineData(PullBehavior.Merge, false, PullStrategy.Rebase, PullStrategy.Merge)]
+    public void For_UsesTheGitSettingsAfterTheChoicesOfTheUser(PullBehavior setting, bool lastWasRebase, PullStrategy configured, PullStrategy expected) =>
+        Assert.Equal(expected, PullMode.For(setting, lastWasRebase, configured));
 }

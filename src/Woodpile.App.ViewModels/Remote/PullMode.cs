@@ -6,7 +6,8 @@ public static class PullMode
 {
     /// <param name="repositoryBehavior">The setting of the repository. Fast-forward only is its default, so it counts as not set.</param>
     /// <param name="lastWasRebase">The last choice in the Pull dialog, in any repository.</param>
-    public static PullStrategy For(PullBehavior repositoryBehavior, bool lastWasRebase)
+    /// <param name="configured">The mode of the git settings of the repository, or null.</param>
+    public static PullStrategy For(PullBehavior repositoryBehavior, bool lastWasRebase, PullStrategy? configured = null)
     {
         if (repositoryBehavior == PullBehavior.Merge)
         {
@@ -15,6 +16,6 @@ public static class PullMode
 
         return lastWasRebase || repositoryBehavior == PullBehavior.Rebase
             ? PullStrategy.Rebase
-            : PullStrategy.FastForwardOnly;
+            : configured ?? PullStrategy.FastForwardOnly;
     }
 }
