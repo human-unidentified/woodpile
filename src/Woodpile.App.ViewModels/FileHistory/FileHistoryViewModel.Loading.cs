@@ -75,9 +75,9 @@ public sealed partial class FileHistoryViewModel
         _createBudget = createBudget ?? (() => LargeDiffState.CreateBudget(showsAll: false));
     }
 
-    public Task OpenAsync(string path) =>
+    public Task OpenAsync(string path, bool isSubmodule = false) =>
         StartLoad(
-            new PathHistoryQuery("HEAD", path, IsFolder: false, Follow: true, FirstParent: false),
+            new PathHistoryQuery("HEAD", path, IsFolder: false, Follow: true, FirstParent: false, IsSubmodule: isSubmodule),
             path,
             restoreState: null);
 

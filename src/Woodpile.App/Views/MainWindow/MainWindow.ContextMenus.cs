@@ -378,7 +378,8 @@ public sealed partial class MainWindow
         }
 
         flyout.Items.Add(new Separator());
-        AddAction("File history", () => tab.FileHistory.OpenAsync(path));
+        var isSubmodule = change?.IsSubmodule == true || commitFile?.Kind == TreeEntryKind.Submodule;
+        AddAction("File history", () => tab.FileHistory.OpenAsync(path, isSubmodule));
         if (commitFile is not null)
         {
             var snapshotSha = comparison ? null : tab.CommitDetails.SelectedCommit?.Sha;
@@ -393,7 +394,8 @@ public sealed partial class MainWindow
         {
             AddAction(
                 "File history at HEAD in Browse files",
-                () => BrowserFlow.OpenFileHistoryFromWorkingCopyAsync(tab, path));
+                () => BrowserFlow.OpenFileHistoryFromWorkingCopyAsync(
+                    tab, path, isSubmodule ? TreeEntryKind.Submodule : TreeEntryKind.Blob));
         }
 
         AddBlameMenuItem(flyout, tab, change, commitFile, comparison);

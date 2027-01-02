@@ -4,6 +4,7 @@
 
 ### Fixed
 - Search in Blame scrolls sideways to the found word on a long line.
+- History of a submodule names it as a submodule, and `Browse files` opens it as a submodule.
 
 ## [0.8.0] - 2027-01-02
 

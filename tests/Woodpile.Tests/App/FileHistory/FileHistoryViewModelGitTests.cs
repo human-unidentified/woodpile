@@ -59,6 +59,18 @@ public sealed class FileHistoryViewModelGitTests : IDisposable
     });
 
     [Fact]
+    public Task Open_Submodule_KeepsItsKind() => UiThread.Run(async () =>
+    {
+        _repo.WriteFile("a.txt", "one\n");
+        _repo.Commit("First");
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+
+        await tab.FileHistory.OpenAsync("a.txt", isSubmodule: true);
+
+        Assert.Equal(TreeEntryKind.Submodule, tab.FileHistory.CurrentKind);
+    });
+
+    [Fact]
     public async Task RenameHistory_UsesBoundedDiffWithOldAndNewPaths()
     {
         _repo.WriteFile("old.txt", "one\ntwo\nthree\nfour\nfive\nsix\nseven\n");

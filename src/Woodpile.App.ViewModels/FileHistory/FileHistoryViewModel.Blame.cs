@@ -403,8 +403,8 @@ public sealed partial class FileHistoryViewModel
         OnPropertyChanged(nameof(CanSelectFirst));
     }
 
-    private static string BuildPinnedHeader(BlameCommit commit) =>
-        $"Changes in {DisplayText.EscapeForDisplay(commit.Path)} (file): {commit.ShortSha} {commit.Summary}";
+    private string BuildPinnedHeader(BlameCommit commit) =>
+        $"Changes in {DisplayText.EscapeForDisplay(commit.Path)} ({(_currentQuery is { } query ? NodeNoun(query) : "file")}): {commit.ShortSha} {commit.Summary}";
 
     private static string LocatingMessage(BlameCommit commit) =>
         $"Locating {commit.ShortSha} in this history\u2026";
