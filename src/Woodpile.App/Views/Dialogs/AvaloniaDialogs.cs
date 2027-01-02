@@ -102,6 +102,12 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<SnapshotsDialogResult?> ShowSnapshotsAsync(SnapshotsDialogRequest request) =>
         new SnapshotsDialog(request).ShowDialog<SnapshotsDialogResult?>(Owner);
 
+    public Task<LostFoundDialogResult?> ShowLostFoundAsync(LostFoundDialogRequest request) =>
+        new LostFoundDialog(request).ShowDialog<LostFoundDialogResult?>(Owner);
+
+    public Task<string?> ShowRestoreBranchAsync(RestoreBranchDialogRequest request) =>
+        new RestoreBranchDialog(request).ShowDialog<string?>(Owner);
+
     public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         new CommitMessageDialog(request).ShowDialog<string?>(Owner);
 

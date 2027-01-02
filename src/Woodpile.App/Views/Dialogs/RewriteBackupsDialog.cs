@@ -122,7 +122,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         };
     }
 
-    private static Control CreateRow(RewriteBackup backup)
+    internal static Control CreateRow(RewriteBackup backup)
     {
         var grid = new Grid
         {

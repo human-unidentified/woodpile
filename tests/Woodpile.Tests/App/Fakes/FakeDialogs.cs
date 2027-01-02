@@ -76,6 +76,12 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<SnapshotsDialogResult?> ShowSnapshotsAsync(SnapshotsDialogRequest request) =>
         (SnapshotsDialogResult?)await ShowAsync(request, answer => answer is null or SnapshotsDialogResult);
 
+    public async Task<LostFoundDialogResult?> ShowLostFoundAsync(LostFoundDialogRequest request) =>
+        (LostFoundDialogResult?)await ShowAsync(request, answer => answer is null or LostFoundDialogResult);
+
+    public async Task<string?> ShowRestoreBranchAsync(RestoreBranchDialogRequest request) =>
+        (string?)await ShowAsync(request, answer => answer is null or string);
+
     public async Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         (string?)await ShowAsync(request, answer => answer is null or string);
 
