@@ -111,6 +111,65 @@ public sealed class PartialChangeOpsTests
         Assert.Equal(Wrap(Block + Gap + Block), repo.Run("show", ":new.txt").StandardOutput);
     }
 
+    [Theory]
+    [InlineData("stage", false)]
+    [InlineData("stage", true)]
+    [InlineData("unstage", false)]
+    [InlineData("unstage", true)]
+    [InlineData("discard", false)]
+    [InlineData("discard", true)]
+    public async Task AutoCrlf_KeepsLineEndings(string action, bool lines)
+    {
+        const string name = "мой файл.txt";
+        using var repo = new TempRepo();
+        repo.Run("config", "core.autocrlf", "true");
+        var text = string.Concat(Enumerable.Range(1, 30).Select(number => $"line {number}\r\n"));
+        repo.WriteFile(name, text);
+        repo.Commit("Base");
+        repo.WriteFile(name, text
+            .Replace("line 3\r\n", "THREE\r\nextra\r\n", StringComparison.Ordinal)
+            .Replace("line 25\r\n", "TWENTYFIVE\r\n", StringComparison.Ordinal));
+        if (action == "unstage")
+        {
+            repo.Run("add", "-A");
+        }
+
+        var path = Path.Combine(repo.RepoPath, name);
+        var before = File.ReadAllBytes(path);
+        var shown = Assert.Single(await new DiffParser(repo.Runner).ReadWorkingDiffAsync(
+            repo.RepoPath, name, staged: action == "unstage", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(2, shown.Hunks.Count);
+        var group = lines
+            ? (0, shown.Hunks[0].Lines
+                .Select((line, index) => (line, index))
+                .Where(pair => pair.line.Text is "line 3" or "THREE")
+                .Select(pair => pair.index)
+                .ToHashSet())
+            : PatchBuilder.WholeHunk(shown, 0);
+
+        var ops = new PartialChangeOps(repo.Runner);
+        var done = action == "discard"
+            ? await ops.DiscardAsync(repo.RepoPath, shown, [group], cancellationToken: TestContext.Current.CancellationToken)
+            : await ops.ApplyToIndexAsync(repo.RepoPath, shown, [group], unstage: action == "unstage", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(done);
+        var index = repo.Run("show", $":{name}").StandardOutput;
+        var disk = File.ReadAllText(path);
+        Assert.DoesNotContain("\r", index, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", disk.Replace("\r\n", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("TWENTYFIVE\r\n", disk, StringComparison.Ordinal);
+        if (action != "discard")
+        {
+            Assert.Equal(before, File.ReadAllBytes(path));
+        }
+
+        var changed = action == "discard" ? disk : index;
+        var hasThree = action == "stage";
+        var hasExtra = action == "stage" ? !lines : lines;
+        Assert.Equal(hasThree, changed.Contains("THREE", StringComparison.Ordinal));
+        Assert.Equal(hasExtra, changed.Contains("extra", StringComparison.Ordinal));
+    }
+
     private static string Wrap(string content) => Gap + content + Gap;
 
     private static TempRepo CreateRepo(string content) =>
