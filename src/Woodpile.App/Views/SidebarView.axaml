@@ -1,0 +1,495 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:views="using:Woodpile.App.Views"
+        xmlns:conv="using:Woodpile.App.Converters"
+        x:Class="Woodpile.App.Views.SidebarView"
+        x:DataType="vm:MainWindowViewModel"
+        Background="{DynamicResource WpPaneBrush}"
+        BorderBrush="{DynamicResource WpBorderBrush}"
+        BorderThickness="0,0,1,0">
+    <Grid RowDefinitions="Auto,*">
+        <Border Padding="{DynamicResource WpScrollBarGutter}">
+            <Grid x:Name="SidebarPinnedGrid"
+                  Margin="0,8,0,2"
+                  RowDefinitions="Auto,Auto,Auto,Auto"
+                  RowSpacing="{StaticResource Space2}">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="8,0,8,2">
+                    <TextBlock Text="{Binding ActiveTab.Title}"
+                               Margin="4,0,0,0"
+                               Classes="title"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="SidebarPinButton"
+                            Grid.Column="1"
+                            Classes="flat"
+                            Click="OnSidebarPinClick"
+                            Padding="4,6"
+                            Foreground="{DynamicResource WpMutedBrush}"
+                            ToolTip.Tip="Keep the sidebar open or let it hide"
+                            AutomationProperties.Name="Pin sidebar">
+                        <controls:StrokeIcon Data="{StaticResource IconPin}" Size="16" />
+                    </Button>
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}" Margin="8,0,8,6">
+                    <TextBox x:Name="SidebarFilterBox"
+                             Classes="compact"
+                             PlaceholderText="Filter names..."
+                             AutomationProperties.Name="Filter branches and tags"
+                             Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}"
+                             KeyDown="OnSidebarFilterKeyDown" />
+                    <ToggleButton Grid.Column="1"
+                                  Classes="icon"
+                                  IsChecked="{Binding BranchesAsTree, Mode=TwoWay}"
+                                  ToolTip.Tip="{Binding BranchesAsTreeToggleTip}"
+                                  AutomationProperties.Name="Show local branches as folders">
+                        <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
+                    </ToggleButton>
+                </Grid>
+                <views:SidebarSectionHeader Grid.Row="2"
+                                            Title="WORKING COPY"
+                                            IsExpanded="{Binding SidebarWorkingCopyExpanded}"
+                                            Click="OnSidebarSectionClick"
+                                            Tag="WorkingCopy" />
+                <StackPanel Grid.Row="3"
+                            IsVisible="{Binding SidebarWorkingCopyExpanded}"
+                            Margin="{StaticResource WpListBlock}">
+                    <Button x:Name="SidebarChangesButton"
+                            Classes="it"
+                            Classes.selected="{Binding ActiveTab.IsChangesView}"
+                            Click="OnShowChangesClick"
+                            ToolTip.Tip="{Binding ActiveTab.ChangesTooltip}"
+                            AutomationProperties.Name="{Binding ActiveTab.ChangesAccessibleName}"
+                            HorizontalContentAlignment="Stretch">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <controls:StrokeIcon Data="{StaticResource IconFile}"
+                                                 Size="14"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="Changes"
+                                       Margin="8,0,0,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding ActiveTab.ChangesCount}"
+                                       Classes="meta muted"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="SidebarHistoryButton"
+                            Classes="it"
+                            Classes.selected="{Binding !ActiveTab.IsChangesView}"
+                            Click="OnShowHistoryClick"
+                            ToolTip.Tip="{Binding ActiveTab.HistoryTooltip}"
+                            AutomationProperties.Name="{Binding ActiveTab.HistoryAccessibleName}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                            <controls:StrokeIcon Data="{StaticResource IconClock}"
+                                                 Size="14"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Text="History" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <ScrollViewer x:Name="SidebarScrollViewer"
+                      Grid.Row="1"
+                      Padding="{DynamicResource WpScrollBarGutter}">
+            <ScrollViewer.DataTemplates>
+                <DataTemplate x:DataType="vm:BranchItem">
+                    <Button Classes="it treeRow"
+                            Focusable="False"
+                            ToolTip.Tip="{Binding Tooltip}"
+                            AutomationProperties.Name="{Binding AccessibleName}"
+                            Click="OnBranchClick"
+                            DoubleTapped="OnBranchDoubleTapped"
+                            ContextRequested="OnBranchContextRequested"
+                            HorizontalContentAlignment="Stretch">
+                        <Grid ColumnDefinitions="16,*,Auto"
+                              Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
+                            <controls:StrokeIcon Data="{StaticResource IconCheck}"
+                                                 Size="14"
+                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                 IsVisible="{Binding IsCurrent}"
+                                                 AutomationProperties.AccessibilityView="Raw"
+                                                 HorizontalAlignment="Left"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Label}"
+                                       Classes.strong="{Binding IsCurrent}"
+                                       Margin="4,0,0,0"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource Space8}"
+                                        VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="{StaticResource Space4}"
+                                            IsVisible="{Binding HasUpstreamDelta}"
+                                            ToolTip.Tip="{Binding UpstreamDeltaTooltip}"
+                                            AutomationProperties.AccessibilityView="Raw"
+                                            VerticalAlignment="Center">
+                                    <controls:StrokeIcon Data="{StaticResource IconPush}"
+                                                         Size="12"
+                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                         IsVisible="{Binding HasAhead}"
+                                                         VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Ahead}"
+                                               Classes="meta muted"
+                                               IsVisible="{Binding HasAhead}"
+                                               VerticalAlignment="Center" />
+                                    <controls:StrokeIcon Data="{StaticResource IconPull}"
+                                                         Size="12"
+                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                         IsVisible="{Binding HasBehind}"
+                                                         VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Behind}"
+                                               Classes="meta muted"
+                                               IsVisible="{Binding HasBehind}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Panel Classes="commitMark"
+                                       Background="Transparent"
+                                       IsVisible="{Binding CommitMark.IsAtSelectedCommit}"
+                                       ToolTip.Tip="At the selected commit"
+                                       AutomationProperties.Name="At the selected commit">
+                                    <Ellipse Classes="commitMark" />
+                                </Panel>
+                                <StackPanel Orientation="Horizontal"
+                                            Background="Transparent"
+                                            IsVisible="{Binding IsInWorktree}"
+                                            ToolTip.Tip="{Binding WorktreeTooltip}"
+                                            VerticalAlignment="Center">
+                                    <controls:StrokeIcon Data="{StaticResource IconFolder}"
+                                                         Size="12"
+                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                         AutomationProperties.Name="{Binding WorktreeTooltip}"
+                                                         VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </DataTemplate>
+                <DataTemplate x:DataType="vm:SidebarRefItem">
+                    <Border Classes="treeRow"
+                            ToolTip.Tip="{Binding Tooltip}"
+                            AutomationProperties.Name="{Binding AccessibleName}"
+                            Tapped="OnSidebarRefTapped"
+                            DoubleTapped="OnRemoteBranchDoubleTapped"
+                            ContextRequested="OnSidebarRefContextRequested">
+                        <Grid ColumnDefinitions="16,*,Auto"
+                              Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
+                            <TextBlock Grid.Column="1"
+                                       Classes="caption"
+                                       Text="{Binding Label}"
+                                       Margin="4,0,0,0"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+                <DataTemplate x:DataType="vm:SidebarFolderRow">
+                    <Border Classes="treeRow folder"
+                            ToolTip.Tip="{Binding Tooltip}"
+                            AutomationProperties.Name="{Binding AccessibleName}"
+                            DoubleTapped="OnSidebarFolderDoubleTapped"
+                            ContextRequested="OnSidebarFolderContextRequested">
+                        <Grid ColumnDefinitions="16,*,Auto"
+                              Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
+                            <views:TreeChevron Click="OnSidebarChevronClick" />
+                            <TextBlock Grid.Column="1"
+                                       Classes="group"
+                                       Text="{Binding Label}"
+                                       Margin="4,0,0,0"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <controls:StrokeIcon Grid.Column="2"
+                                                 Data="{StaticResource IconCheck}"
+                                                 Size="14"
+                                                 Margin="4,0,0,0"
+                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                 IsVisible="{Binding ContainsCurrent}"
+                                                 AutomationProperties.AccessibilityView="Raw"
+                                                 VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ScrollViewer.DataTemplates>
+            <Grid x:Name="SidebarContentGrid"
+                  Margin="0,0,0,8"
+                  RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                  RowSpacing="{StaticResource Space2}">
+                <views:SidebarSectionHeader Grid.Row="0"
+                                            Title="LOCAL BRANCHES"
+                                            Count="{Binding ActiveTab.BranchesCount}"
+                                            IsExpanded="{Binding SidebarBranchesExpanded}"
+                                            Click="OnSidebarSectionClick"
+                                            Tag="Branches">
+                    <views:SidebarSectionHeader.ContextFlyout>
+                        <MenuFlyout>
+                            <MenuItem x:Name="UpdateAllFlyoutItem"
+                                      Header="Update all branches"
+                                      IsEnabled="{Binding CanRunCommands}"
+                                      Click="OnUpdateAllClick"
+                                      ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees. Overwrites local tags that differ from the remote." />
+                        </MenuFlyout>
+                    </views:SidebarSectionHeader.ContextFlyout>
+                </views:SidebarSectionHeader>
+                <ListBox x:Name="LocalBranchesList"
+                         AutoScrollToSelectedItem="False"
+                         SelectionChanged="OnSidebarListSelectionChanged"
+                         Grid.Row="1"
+                         Margin="{StaticResource WpListIndent}"
+                         Classes="plain"
+                         IsVisible="{Binding SidebarBranchesExpanded}"
+                         ItemsSource="{Binding ActiveTab.Branches}"
+                         SelectionMode="Single"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+
+                <views:SidebarSectionHeader Grid.Row="2"
+                                            Title="WORKTREES"
+                                            Count="{Binding ActiveTab.WorktreeList.WorktreesCount}"
+                                            IsExpanded="{Binding SidebarWorktreesExpanded}"
+                                            Click="OnSidebarSectionClick"
+                                            Tag="Worktrees" />
+                <StackPanel Grid.Row="3"
+                            IsVisible="{Binding SidebarWorktreesExpanded}"
+                            Margin="{StaticResource WpListBlock}"
+                            Spacing="{StaticResource Space2}">
+                <controls:VirtualRowsControl x:Name="WorktreesList" ItemsSource="{Binding ActiveTab.WorktreeList.Worktrees}">
+                    <controls:VirtualRowsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WorktreeItem">
+                            <Button Classes="it caption"
+                                    Click="OnWorktreeClick"
+                                    ContextRequested="OnWorktreeContextRequested"
+                                    HorizontalContentAlignment="Stretch"
+                                    Padding="10,6"
+                                    ToolTip.Tip="{Binding Tooltip}"
+                                    AutomationProperties.Name="{Binding AccessibleName}">
+                                <Grid ColumnDefinitions="14,*,Auto"
+                                      RowDefinitions="Auto,Auto,Auto">
+                                    <Panel Grid.Row="0"
+                                           Grid.Column="0"
+                                           Width="14"
+                                           Height="14"
+                                           VerticalAlignment="Center"
+                                           AutomationProperties.AccessibilityView="Raw">
+                                        <Ellipse Width="8"
+                                                 Height="8"
+                                                 Fill="{DynamicResource WpOkBrush}"
+                                                 IsVisible="{Binding IsActive}"
+                                                 AutomationProperties.AccessibilityView="Raw"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center" />
+                                        <Border Width="8"
+                                                Height="8"
+                                                CornerRadius="2"
+                                                Background="{DynamicResource WpWarnBrush}"
+                                                IsVisible="{Binding !IsActive}"
+                                                AutomationProperties.AccessibilityView="Raw"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center" />
+                                    </Panel>
+                                    <Grid Grid.Row="0"
+                                          Grid.Column="1"
+                                          ColumnDefinitions="*,Auto"
+                                          VerticalAlignment="Center">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding Name}"
+                                                   Classes="caption strong"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Border Grid.Column="1"
+                                                IsVisible="{Binding HasAgent}"
+                                                Margin="6,0,0,0"
+                                                Background="{DynamicResource WpWtBgBrush}"
+                                                CornerRadius="8"
+                                                Padding="6,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Agent}"
+                                                       Classes="meta" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Grid.Row="0"
+                                               Grid.Column="2"
+                                               Text="{Binding ChangesText}"
+                                               Classes="meta muted"
+                                               Margin="6,0,0,0"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="1"
+                                               Grid.Column="1"
+                                               Grid.ColumnSpan="2"
+                                               Text="{Binding Subtitle}"
+                                               Classes="caption muted"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Row="2"
+                                               Grid.Column="1"
+                                               Grid.ColumnSpan="2"
+                                               Text="{Binding ActivityText}"
+                                               Classes="meta activity"
+                                               Classes.active="{Binding IsActive}"
+                                               IsVisible="{Binding HasActivityText}"
+                                               Margin="0,1,0,0"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </controls:VirtualRowsControl.ItemTemplate>
+                </controls:VirtualRowsControl>
+                <Button x:Name="NewWorktreeButton"
+                        Classes="it caption"
+                        Click="OnCreateWorktreeClick"
+                        Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                        HorizontalContentAlignment="Left"
+                        ToolTip.Tip="{x:Static vm:SidebarHints.NewWorktreeTooltip}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                        <controls:StrokeIcon Data="{StaticResource IconPlus}"
+                                             Size="14"
+                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="New worktree..."
+                                   Classes="accent"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="it caption"
+                        Click="OnPruneWorktreesClick"
+                        Content="Prune missing"
+                        IsVisible="{Binding ActiveTab.WorktreeList.HasPrunableWorktrees}"
+                        HorizontalContentAlignment="Left"
+                        ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
+                </StackPanel>
+
+                <views:SidebarSectionHeader Grid.Row="4"
+                                            Title="REMOTES"
+                                            Count="{Binding ActiveTab.RemotesCount}"
+                                            IsExpanded="{Binding SidebarRemotesExpanded}"
+                                            Click="OnSidebarSectionClick"
+                                            Tag="Remotes" />
+                <ListBox x:Name="RemoteBranchesList"
+                         AutoScrollToSelectedItem="False"
+                         SelectionChanged="OnSidebarListSelectionChanged"
+                         Grid.Row="5"
+                         Classes="flat"
+                         IsVisible="{Binding SidebarRemotesExpanded}"
+                         ItemsSource="{Binding ActiveTab.RemoteBranches}"
+                         SelectionMode="Single"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+
+                <views:SidebarSectionHeader Grid.Row="6"
+                                            Title="TAGS"
+                                            Count="{Binding ActiveTab.TagsCount}"
+                                            IsExpanded="{Binding SidebarTagsExpanded}"
+                                            Click="OnSidebarSectionClick"
+                                            Tag="Tags" />
+                <ListBox x:Name="TagsList"
+                         AutoScrollToSelectedItem="False"
+                         SelectionChanged="OnSidebarListSelectionChanged"
+                         Grid.Row="7"
+                         Classes="flat"
+                         IsVisible="{Binding SidebarTagsExpanded}"
+                         ItemsSource="{Binding ActiveTab.Tags}"
+                         SelectionMode="Single"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+
+                <views:SidebarSectionHeader Grid.Row="8"
+                                            Title="STASH"
+                                            Count="{Binding ActiveTab.StashCount}"
+                                            IsExpanded="{Binding SidebarStashExpanded}"
+                                            Click="OnSidebarSectionClick"
+                                            Tag="Stash" />
+                <controls:VirtualRowsControl x:Name="StashList"
+                                             Grid.Row="9"
+                                             IsVisible="{Binding SidebarStashExpanded}"
+                                             ItemsSource="{Binding ActiveTab.Stashes}">
+                    <controls:VirtualRowsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:StashItem">
+                            <Button Classes="it caption nested"
+                                    Click="OnStashEntryClick"
+                                    ContextRequested="OnStashContextRequested"
+                                    HorizontalContentAlignment="Stretch"
+                                    ToolTip.Tip="{Binding Tooltip}"
+                                    AutomationProperties.Name="{Binding AccessibleName}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding Message}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding RefName}"
+                                               Classes="muted"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </controls:VirtualRowsControl.ItemTemplate>
+                </controls:VirtualRowsControl>
+
+                <views:SidebarSectionHeader Grid.Row="10"
+                                            Title="SUBMODULES"
+                                            Count="{Binding ActiveTab.WorktreeList.SubmodulesCount}"
+                                            IsExpanded="{Binding SidebarSubmodulesExpanded}"
+                                            Click="OnSidebarSectionClick"
+                                            Tag="Submodules" />
+                <controls:VirtualRowsControl x:Name="SubmodulesList"
+                                             Grid.Row="11"
+                                             IsVisible="{Binding SidebarSubmodulesExpanded}"
+                                             ItemsSource="{Binding ActiveTab.WorktreeList.Submodules}">
+                    <controls:VirtualRowsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SubmoduleItem">
+                            <Button Classes="it caption nested"
+                                    DoubleTapped="OnSubmoduleDoubleTapped"
+                                    ContextRequested="OnSubmoduleContextRequested"
+                                    HorizontalContentAlignment="Stretch"
+                                    ToolTip.Tip="{Binding Tooltip}"
+                                    AutomationProperties.Name="{Binding AccessibleName}">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding Path}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding ShortSha}"
+                                               Margin="8,0,0,0"
+                                               Classes="muted"
+                                               IsVisible="{Binding IsClean}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="pointer changed"
+                                               Margin="8,0,0,0"
+                                               Classes="warn"
+                                               IsVisible="{Binding !IsClean}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </controls:VirtualRowsControl.ItemTemplate>
+                </controls:VirtualRowsControl>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Border>

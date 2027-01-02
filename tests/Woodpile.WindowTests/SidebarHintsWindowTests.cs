@@ -173,6 +173,31 @@ public sealed class SidebarHintsWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task UpdateAllInTheHeaderMenu_HasTheGestureAndIsEnabled()
+    {
+        using var repo = HistoryRepo.Create(1);
+
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 1);
+            driver.ViewModel.SidebarBranchesExpanded = true;
+            var header = await WaitForAsync<SidebarSectionHeader>(
+                driver,
+                header => Equals(header.Tag, "Branches"),
+                "branches header");
+            var flyout = Assert.IsType<MenuFlyout>(header.ContextFlyout);
+            var item = Assert.IsType<MenuItem>(Assert.Single(flyout.Items));
+            var main = driver.Window.FindControl<MenuItem>("UpdateAllMenuItem")!;
+
+            flyout.ShowAt(header);
+            await driver.WaitForAsync(
+                () => main.InputGesture is not null && Equals(item.InputGesture, main.InputGesture) && item.IsEffectivelyEnabled,
+                () => $"gesture '{item.InputGesture}', enabled {item.IsEffectivelyEnabled}");
+            flyout.Hide();
+        });
+    }
+
     private static async Task<T> WaitForAsync<T>(WindowDriver driver, Func<T, bool> match, string description)
         where T : Control
     {

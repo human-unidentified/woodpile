@@ -35,27 +35,27 @@ src/Woodpile.App/Views/CommandLogPanel.axaml | spacing | Margin="8,0,8,2"> | old
 src/Woodpile.App/Views/CommandLogPanel.axaml | spacing | Margin="0,2"> | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="0,8,0,0"> | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="0,2,-2,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | shape | BorderThickness="0,0,1,0"> | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="0,8,0,2" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="8,0,8,2"> | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="4,6" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}" Margin="8,0,8,6"> | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="0,0,0,8" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="10,6" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | shape | CornerRadius="2" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="6,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | shape | CornerRadius="8" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="6,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="6,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="0,1,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | shape | BorderThickness="0,0,1,0"> | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="0,8,0,2" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="8,0,8,2"> | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Padding="4,6" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}" Margin="8,0,8,6"> | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="4,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="0,0,0,8" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Padding="10,6" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | shape | CornerRadius="2" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="6,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | shape | CornerRadius="8" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Padding="6,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="6,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="0,1,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
+src/Woodpile.App/Views/SidebarView.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
 src/Woodpile.App/Views/OperationBannerView.axaml | spacing | <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}" Margin="0,2"> | old number, replace with a token in a later task
 src/Woodpile.App/Views/ProgressSheetView.axaml | shape | BorderThickness="1" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | shape | CornerRadius="6" | old number, replace with a token in a later task

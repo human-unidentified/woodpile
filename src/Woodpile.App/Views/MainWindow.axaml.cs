@@ -54,23 +54,10 @@ public sealed partial class MainWindow : Window
     private PixelPoint? _pendingPosition;
     private PixelPoint _normalPosition;
     private Size _normalSize;
-    private double _pendingSidebarScrollOffset;
-    private bool _restoreSidebarScroll;
-    private bool _sidebarReady;
     private readonly IPlatformShell _platformShell = new PlatformShell();
-    private readonly DispatcherTimer _branchClickTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
-    private BranchItem? _pendingBranchClick;
-    private RepoTabViewModel? _pendingBranchTab;
     private RepoTabViewModel? _historySelectionTab;
     private RepoTabViewModel? _placedTab;
     private readonly ConditionalWeakTable<RepoTabViewModel, TabPlace> _tabPlaces = [];
-    private readonly ConditionalWeakTable<RepoTabViewModel, SidebarFilterPlace> _sidebarFilterPlaces = [];
-    private readonly ConditionalWeakTable<RepoTabViewModel, SidebarFilterPendingPlace> _sidebarFilterPending = [];
-    private readonly ConditionalWeakTable<RepoTabViewModel, object> _sidebarFilterTabs = [];
-    private bool _syncingSidebarSelection;
-    private bool _restoringSidebarSelection;
-    private Vector _sidebarRowsOffset;
-    private readonly List<(ListBox List, string? Selected, string? Focused)> _sidebarRowKeys = [];
     private bool _syncingHistorySelection;
     private bool _historyGraphDragMoved;
     private readonly ReusedRowTemplate _historyRowTemplate;
@@ -92,6 +79,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _commitFiles = new(CommitFilesList, () => _historySelectionTab?.CommitDetails);
         RepositoryTabsHost.Owner = this;
+        SidebarBorder.Owner = this;
         ToolbarHost.Owner = this;
         OperationBannerHost.Owner = this;
         ProgressOverlay.Owner = this;
@@ -104,11 +92,9 @@ public sealed partial class MainWindow : Window
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
         _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = _defaultMinHeight = MinHeight;
-        _branchClickTimer.OnTick(OnBranchClickTimerTick);
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(InputElement.PointerPressedEvent, (_, _) => UserInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
-        SidebarBorder.AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
         HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.SizeChanged += _commitFiles.OnSizeChanged;
@@ -117,10 +103,10 @@ public sealed partial class MainWindow : Window
             ApplyPlatformMenuGestures(MainMenu.Items);
         }
         ToolbarHost.SetMenuGestures(PullMenuItem.InputGesture, UpdateAllMenuItem.InputGesture, BrowseFilesMenuItem.InputGesture);
+        SidebarBorder.SetUpdateAllGesture(UpdateAllMenuItem.InputGesture);
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
         ToolTip.SetTip(CommitMenuItem, Shortcuts.Format("Show Changes. Ctrl+Enter commits from the commit message box."));
-        ToolTip.SetTip(SidebarPinButton, "Toggle sidebar pin. Shortcut: Ctrl+B");
         if (Shortcuts.IsMacOS)
         {
             ApplyPlatformTips();
@@ -152,7 +138,6 @@ public sealed partial class MainWindow : Window
         SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
         Opened += OnWindowOpened;
         Closing += OnWindowClosing;
-        SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
         PositionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             if (_placementInitialized
@@ -256,8 +241,8 @@ public sealed partial class MainWindow : Window
             var firstVisible = _tabPlaces.TryGetValue(_historySelectionTab, out var place) ? place.History : null;
             // A reload in the background keeps the old rows until this commit is loaded.
             _historySelectionTab.FirstVisibleRow = () => firstVisible;
-            _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
-            _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
+            _historySelectionTab.SidebarRowsChanging -= SidebarBorder.OnActiveTabSidebarRowsChanging;
+            _historySelectionTab.SidebarRowsChanged -= SidebarBorder.OnActiveTabSidebarRowsChanged;
             _historySelectionTab.CommitDetails.PropertyChanged -= OnCommitDetailsPropertyChanged;
             _historySelectionTab.CommitDetails.CommitSelectionChanged -= _commitFiles.ApplySelection;
             _historySelectionTab.CommitDetails.CommitRowsShown -= _commitFiles.ShowRows;
@@ -281,9 +266,9 @@ public sealed partial class MainWindow : Window
             tab.FirstVisibleRow = () => ReferenceEquals(_placedTab, tab)
                 ? FirstVisibleHistoryRow()
                 : _tabPlaces.TryGetValue(tab, out var saved) ? saved.History : null;
-            SubscribeSidebarFilterPlace(tab);
-            tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
-            tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
+            SidebarBorder.SubscribeSidebarFilterPlace(tab);
+            tab.SidebarRowsChanging += SidebarBorder.OnActiveTabSidebarRowsChanging;
+            tab.SidebarRowsChanged += SidebarBorder.OnActiveTabSidebarRowsChanged;
             tab.CommitDetails.PropertyChanged += OnCommitDetailsPropertyChanged;
             tab.CommitDetails.CommitSelectionChanged += _commitFiles.ApplySelection;
             tab.CommitDetails.CommitRowsShown += _commitFiles.ShowRows;
@@ -310,6 +295,8 @@ public sealed partial class MainWindow : Window
     // The tab that the lists of the window follow. It changes a moment after ActiveTab.
     internal RepoTabViewModel? SyncedTab => _historySelectionTab;
 
+    internal TabPlace? SavedPlaceOf(RepoTabViewModel tab) => _tabPlaces.TryGetValue(tab, out var place) ? place : null;
+
     private void SaveTabPlace()
     {
         // After two switches in a row the lists do not show the place of this tab yet.
@@ -320,8 +307,8 @@ public sealed partial class MainWindow : Window
                 new TabPlace(
                     FirstVisibleHistoryRow(),
                     tab.CommitDetails.SelectedCommit?.Sha,
-                    SidebarScrollViewer.Offset.Y,
-                    SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null));
+                    SidebarBorder.SidebarScrollViewer.Offset.Y,
+                    SidebarBorder.SidebarScrollViewer.Offset.Y > 0 ? SidebarBorder.FirstVisibleSidebarRow() : null));
         }
     }
 
@@ -340,11 +327,11 @@ public sealed partial class MainWindow : Window
                 RestoreHistoryPlace(place.History);
             }
 
-            RestoreSidebarPlace(new Vector(0, place.SidebarOffset), place.Sidebar);
+            SidebarBorder.RestoreSidebarPlace(new Vector(0, place.SidebarOffset), place.Sidebar);
         }
 
         _placedTab = tab;
-        ApplyPendingSidebarFilterPlace(tab);
+        SidebarBorder.ApplyPendingSidebarFilterPlace(tab);
     }
 
     private void OnActiveTabStatusApplied()
@@ -442,9 +429,7 @@ public sealed partial class MainWindow : Window
                     ApplyLoadedSettings(viewModel);
                 }
 
-                _sidebarReady = true;
-                TryRestoreSidebarScroll();
-                Dispatcher.UIThread.Post(TryRestoreSidebarScroll);
+                SidebarBorder.RestoreStartupScroll();
             }
         }, "Startup");
     }
@@ -528,8 +513,7 @@ public sealed partial class MainWindow : Window
         ApplyHistoryColumnWidths(viewModel);
         ApplyGraphColumnWidth(viewModel.ActiveTab);
         ApplyWindowPlacement(viewModel);
-        _pendingSidebarScrollOffset = Math.Max(0, viewModel.SidebarScrollOffset);
-        _restoreSidebarScroll = _pendingSidebarScrollOffset > 0;
+        SidebarBorder.SetStartupScrollOffset(viewModel.SidebarScrollOffset);
         _settingsApplied = true;
     }
 

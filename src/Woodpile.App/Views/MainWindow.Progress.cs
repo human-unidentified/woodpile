@@ -7,7 +7,7 @@ public sealed partial class MainWindow
 {
     private OperationRunner Operations => ((MainWindowViewModel)DataContext!).Operations;
 
-    private Task<string?> RunProgressCommandAsync(
+    internal Task<string?> RunProgressCommandAsync(
         RepoTabViewModel tab,
         ProgressTitle title,
         Func<Action<string>, CancellationToken, Task<string?>> action,

@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         ApplySidebarMode(viewModel.SidebarMode);
     }
 
-    private void OnSidebarPinClick(object? sender, RoutedEventArgs e)
+    internal void OnSidebarPinClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)
         {

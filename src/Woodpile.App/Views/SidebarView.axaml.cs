@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -7,11 +8,83 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public sealed partial class MainWindow
+/// <summary>The content of the sidebar: working copy, branches, worktrees, remotes, tags, stashes and submodules.</summary>
+public sealed partial class SidebarView : Border
 {
+    private readonly DispatcherTimer _branchClickTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private BranchItem? _pendingBranchClick;
+    private RepoTabViewModel? _pendingBranchTab;
+    private double _pendingSidebarScrollOffset;
+    private bool _restoreSidebarScroll;
+    private bool _sidebarReady;
+    private readonly ConditionalWeakTable<RepoTabViewModel, SidebarFilterPlace> _sidebarFilterPlaces = [];
+    private readonly ConditionalWeakTable<RepoTabViewModel, SidebarFilterPendingPlace> _sidebarFilterPending = [];
+    private readonly ConditionalWeakTable<RepoTabViewModel, object> _sidebarFilterTabs = [];
+    private bool _syncingSidebarSelection;
+    private bool _restoringSidebarSelection;
+    private Vector _sidebarRowsOffset;
+    private readonly List<(ListBox List, string? Selected, string? Focused)> _sidebarRowKeys = [];
+
+    public SidebarView()
+    {
+        InitializeComponent();
+        _branchClickTimer.OnTick(OnBranchClickTimerTick);
+        AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
+        ToolTip.SetTip(SidebarPinButton, "Toggle sidebar pin. Shortcut: Ctrl+B");
+        SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
+    }
+
+    protected override Type StyleKeyOverride => typeof(Border);
+
+    internal MainWindow Owner { get; set; } = null!;
+
+    internal void SetUpdateAllGesture(KeyGesture? updateAll) => UpdateAllFlyoutItem.InputGesture = updateAll;
+
+    internal void SetStartupScrollOffset(double offset)
+    {
+        _pendingSidebarScrollOffset = Math.Max(0, offset);
+        _restoreSidebarScroll = _pendingSidebarScrollOffset > 0;
+    }
+
+    // The scroll position can be restored only after the window is open.
+    internal void RestoreStartupScroll()
+    {
+        _sidebarReady = true;
+        TryRestoreSidebarScroll();
+        Dispatcher.UIThread.Post(TryRestoreSidebarScroll);
+    }
+
+    private void OnSidebarPinClick(object? sender, RoutedEventArgs e) => Owner.OnSidebarPinClick(sender, e);
+
+    private void OnShowChangesClick(object? sender, RoutedEventArgs e) => Owner.OnShowChangesClick(sender, e);
+
+    private void OnShowHistoryClick(object? sender, RoutedEventArgs e) => Owner.OnShowHistoryClick(sender, e);
+
+    private void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnBranchContextRequested(sender, e);
+
+    private void OnRemoteBranchDoubleTapped(object? sender, TappedEventArgs e) => Owner.OnRemoteBranchDoubleTapped(sender, e);
+
+    private void OnUpdateAllClick(object? sender, RoutedEventArgs e) => Owner.OnUpdateAllClick(sender, e);
+
+    private void OnWorktreeClick(object? sender, RoutedEventArgs e) => Owner.OnWorktreeClick(sender, e);
+
+    private void OnWorktreeContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnWorktreeContextRequested(sender, e);
+
+    private void OnCreateWorktreeClick(object? sender, RoutedEventArgs e) => Owner.OnCreateWorktreeClick(sender, e);
+
+    private void OnPruneWorktreesClick(object? sender, RoutedEventArgs e) => Owner.OnPruneWorktreesClick(sender, e);
+
+    private void OnStashEntryClick(object? sender, RoutedEventArgs e) => Owner.OnStashEntryClick(sender, e);
+
+    private void OnStashContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnStashContextRequested(sender, e);
+
+    private void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e) => Owner.OnSubmoduleDoubleTapped(sender, e);
+
+    private void OnSubmoduleContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnSubmoduleContextRequested(sender, e);
+
     private void TryRestoreSidebarScroll()
     {
-        if (!_sidebarReady || !_restoreSidebarScroll || !SidebarBorder.IsVisible)
+        if (!_sidebarReady || !_restoreSidebarScroll || !IsVisible)
         {
             return;
         }
@@ -89,7 +162,7 @@ public sealed partial class MainWindow
     {
         if (sender is Control { DataContext: SidebarFolderRow folder } control
             && DataContext is MainWindowViewModel { ActiveTab: { } tab }
-            && FindVisualAncestor<ListBox>(control) is { } list)
+            && MainWindow.FindVisualAncestor<ListBox>(control) is { } list)
         {
             e.Handled = true;
             ToggleSidebarFolder(tab, list, folder);
@@ -101,7 +174,7 @@ public sealed partial class MainWindow
         if (sender is not Control { DataContext: SidebarFolderRow folder } control
             || TreeChevron.IsSourceOf(e)
             || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
-            || FindVisualAncestor<ListBox>(control) is not { } list)
+            || MainWindow.FindVisualAncestor<ListBox>(control) is not { } list)
         {
             return;
         }
@@ -114,8 +187,8 @@ public sealed partial class MainWindow
     {
         if (sender is not Control { DataContext: SidebarFolderRow folder } control
             || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
-            || FindVisualAncestor<ListBoxItem>(control) is not { } row
-            || FindVisualAncestor<ListBox>(row) is not { } list)
+            || MainWindow.FindVisualAncestor<ListBoxItem>(control) is not { } row
+            || MainWindow.FindVisualAncestor<ListBox>(row) is not { } list)
         {
             return;
         }
@@ -139,7 +212,7 @@ public sealed partial class MainWindow
         void Add(string header, bool expand, string? blockedReason)
         {
             var item = new MenuItem { Header = header, IsEnabled = blockedReason is null };
-            SetDisabledHint(item, blockedReason);
+            MainWindow.SetDisabledHint(item, blockedReason);
             item.Click += (_, _) => SetSidebarFolderTree(tab, list, folder, expand);
             flyout.Items.Add(item);
         }
@@ -165,13 +238,13 @@ public sealed partial class MainWindow
 
     private void OnSidebarRefContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (IsWithin(sender as Control, RemoteBranchesList))
+        if (MainWindow.IsWithin(sender as Control, RemoteBranchesList))
         {
-            OnRemoteBranchContextRequested(sender, e);
+            Owner.OnRemoteBranchContextRequested(sender, e);
         }
-        else if (IsWithin(sender as Control, TagsList))
+        else if (MainWindow.IsWithin(sender as Control, TagsList))
         {
-            OnTagContextRequested(sender, e);
+            Owner.OnTagContextRequested(sender, e);
         }
     }
 
@@ -185,7 +258,7 @@ public sealed partial class MainWindow
 
     private async Task OpenSidebarRefAsync(Control? control, SidebarRefItem item)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (string.IsNullOrEmpty(item.Sha)
                 || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
@@ -193,7 +266,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (control is not null && FindVisualAncestor<ListBoxItem>(control) is { } listItem)
+            if (control is not null && MainWindow.FindVisualAncestor<ListBoxItem>(control) is { } listItem)
             {
                 SelectAndFocusListRow(listItem, NavigationMethod.Pointer);
             }
@@ -210,7 +283,7 @@ public sealed partial class MainWindow
         }
 
         var index = rows.IndexOfKey(folder.Key);
-        var focusWasInList = IsFocusInside(list);
+        var focusWasInList = Owner.IsFocusInside(list);
         var hidesSelection = folder.IsExpanded
             && index >= 0
             && list.SelectedIndex > index
@@ -222,7 +295,7 @@ public sealed partial class MainWindow
         }
 
         list.UpdateLayout();
-        if (focusWasInList && (hidesSelection || !IsFocusInside(list)))
+        if (focusWasInList && (hidesSelection || !Owner.IsFocusInside(list)))
         {
             list.ContainerFromItem(folder)?.Focus(NavigationMethod.Directional);
         }
@@ -287,7 +360,7 @@ public sealed partial class MainWindow
 
     private (ListBox List, string Key, double Y)? _sidebarAnchor;
 
-    private (ListBox List, string Key, double Y)? FirstVisibleSidebarRow()
+    internal (ListBox List, string Key, double Y)? FirstVisibleSidebarRow()
     {
         foreach (var list in SidebarRefLists.Where(list => list.IsEffectivelyVisible))
         {
@@ -306,21 +379,21 @@ public sealed partial class MainWindow
         return null;
     }
 
-    private void OnActiveTabSidebarRowsChanging()
+    internal void OnActiveTabSidebarRowsChanging()
     {
         _sidebarAnchor = SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null;
         _sidebarRowKeys.Clear();
         _sidebarRowsOffset = SidebarScrollViewer.Offset;
-        var focused = FindSidebarRow(GetFocusedControl()) as ListBoxItem;
+        var focused = FindSidebarRow(Owner.GetFocusedControl()) as ListBoxItem;
         foreach (var list in SidebarRefLists)
         {
             var selected = (list.SelectedItem as ITreeRow)?.Key;
-            var withFocus = focused is not null && IsWithin(focused, list) ? (focused.DataContext as ITreeRow)?.Key : null;
+            var withFocus = focused is not null && MainWindow.IsWithin(focused, list) ? (focused.DataContext as ITreeRow)?.Key : null;
             _sidebarRowKeys.Add((list, selected, withFocus));
         }
     }
 
-    private void OnActiveTabSidebarRowsChanged()
+    internal void OnActiveTabSidebarRowsChanged()
     {
         // Restoring the selection here is not a selection during a filter.
         _restoringSidebarSelection = true;
@@ -348,10 +421,10 @@ public sealed partial class MainWindow
                 list.SelectedIndex = selectedIndex;
             }
 
-            var focused = GetFocusedControl();
+            var focused = Owner.GetFocusedControl();
             if (withFocus is null
                 || rows.IndexOfKey(withFocus) is not (var index and >= 0)
-                || !(focused is null || ReferenceEquals(focused, this) || IsWithin(focused, list)))
+                || !(focused is null || ReferenceEquals(focused, Owner) || MainWindow.IsWithin(focused, list)))
             {
                 continue;
             }
@@ -371,7 +444,7 @@ public sealed partial class MainWindow
         _sidebarRowKeys.Clear();
     }
 
-    private void RestoreSidebarPlace(Vector offset, (ListBox List, string Key, double Y)? firstVisible)
+    internal void RestoreSidebarPlace(Vector offset, (ListBox List, string Key, double Y)? firstVisible)
     {
         SidebarScrollViewer.UpdateLayout();
         SidebarScrollViewer.Offset = offset;
@@ -396,7 +469,7 @@ public sealed partial class MainWindow
 
     // For the lifetime of a tab: a filter change can finish while another tab is active.
     // Capturing and dropping the place is memory only; scroll effects below check the active tab.
-    private void SubscribeSidebarFilterPlace(RepoTabViewModel tab)
+    internal void SubscribeSidebarFilterPlace(RepoTabViewModel tab)
     {
         if (_sidebarFilterTabs.TryGetValue(tab, out _))
         {
@@ -441,7 +514,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (ReferenceEquals(_historySelectionTab, tab))
+        if (ReferenceEquals(Owner.SyncedTab, tab))
         {
             _sidebarFilterPlaces.AddOrUpdate(
                 tab,
@@ -455,7 +528,7 @@ public sealed partial class MainWindow
         // The place saved when the window left this tab is the place before the filter.
         _sidebarFilterPlaces.AddOrUpdate(
             tab,
-            _tabPlaces.TryGetValue(tab, out var saved)
+            Owner.SavedPlaceOf(tab) is { } saved
                 ? new SidebarFilterPlace(new Vector(0, saved.SidebarOffset), saved.Sidebar)
                 : new SidebarFilterPlace(default, null));
     }
@@ -464,12 +537,12 @@ public sealed partial class MainWindow
     {
         if (appliedFilter.Length > 0)
         {
-            if (ReferenceEquals(_historySelectionTab, tab))
+            if (ReferenceEquals(Owner.SyncedTab, tab))
             {
                 _sidebarFilterPending.Remove(tab);
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (ReferenceEquals(_historySelectionTab, tab))
+                    if (ReferenceEquals(Owner.SyncedTab, tab))
                     {
                         SidebarScrollViewer.Offset = new Vector(0, 0);
                     }
@@ -486,7 +559,7 @@ public sealed partial class MainWindow
 
         _sidebarFilterPlaces.TryGetValue(tab, out var place);
         _sidebarFilterPlaces.Remove(tab);
-        if (!ReferenceEquals(_historySelectionTab, tab))
+        if (!ReferenceEquals(Owner.SyncedTab, tab))
         {
             // Keep the outcome for the return to this tab instead of dropping it.
             if (place is not null)
@@ -500,7 +573,7 @@ public sealed partial class MainWindow
         _sidebarFilterPending.Remove(tab);
         Dispatcher.UIThread.Post(() =>
         {
-            if (!ReferenceEquals(_historySelectionTab, tab))
+            if (!ReferenceEquals(Owner.SyncedTab, tab))
             {
                 return;
             }
@@ -528,7 +601,7 @@ public sealed partial class MainWindow
     // (the list already shows the other tab's rows) from forgetting this tab's recorded row.
     private void RecordSelectedDuringFilter(ListBox list, string? key)
     {
-        if (_historySelectionTab is { } tab
+        if (Owner.SyncedTab is { } tab
             && _sidebarFilterPlaces.TryGetValue(tab, out var place)
             && ReferenceEquals(list.ItemsSource, SidebarSourceOf(tab, list)))
         {
@@ -557,7 +630,7 @@ public sealed partial class MainWindow
     }
 
     // An outcome that finished while the tab was inactive: a place is null for a scroll to the top.
-    private void ApplyPendingSidebarFilterPlace(RepoTabViewModel tab)
+    internal void ApplyPendingSidebarFilterPlace(RepoTabViewModel tab)
     {
         if (!_sidebarFilterPending.TryGetValue(tab, out var pending))
         {
@@ -688,7 +761,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (FindVisualAncestor<ListBoxItem>(button) is { } listItem)
+        if (MainWindow.FindVisualAncestor<ListBoxItem>(button) is { } listItem)
         {
             SelectAndFocusListRow(listItem, NavigationMethod.Pointer);
         }
@@ -701,7 +774,7 @@ public sealed partial class MainWindow
 
     private async void OnBranchClickTimerTick()
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             _branchClickTimer.Stop();
             var branch = _pendingBranchClick;
@@ -723,7 +796,7 @@ public sealed partial class MainWindow
 
     private async void OnBranchDoubleTapped(object? sender, TappedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             CancelPendingBranchClick();
             if (DataContext is not MainWindowViewModel viewModel
@@ -747,6 +820,6 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
+        await Owner.RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
     }
 }

@@ -55,9 +55,9 @@ public sealed class SidebarLongSectionWindowTests(HeadlessApp app)
 
             driver.Press(PhysicalKey.Tab);
             await driver.WaitForAsync(() => Focused(driver) is { DataContext: not SubmoduleItem });
-            var sidebar = driver.Window.FindControl<Border>("SidebarBorder")!;
+            var sidebar = driver.Find<Border>("SidebarBorder");
             Assert.DoesNotContain(sidebar, Focused(driver)!.GetVisualAncestors());
-            driver.Window.FindControl<ScrollViewer>("SidebarScrollViewer")!.ScrollToHome();
+            driver.Find<ScrollViewer>("SidebarScrollViewer").ScrollToHome();
             driver.Window.UpdateLayout();
             driver.Press(PhysicalKey.Tab, RawInputModifiers.Shift);
             await driver.WaitForAsync(
@@ -114,7 +114,7 @@ public sealed class SidebarLongSectionWindowTests(HeadlessApp app)
             // Leave at both ends, then come back through the section headers.
             await PressAndExpectOutside(driver, RawInputModifiers.Shift);
             var header = Focused(driver)!;
-            var scroll = driver.Window.FindControl<ScrollViewer>("SidebarScrollViewer")!;
+            var scroll = driver.Find<ScrollViewer>("SidebarScrollViewer");
             scroll.ScrollToEnd();
             driver.Window.UpdateLayout();
             header.Focus(NavigationMethod.Tab);

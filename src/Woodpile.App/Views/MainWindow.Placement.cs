@@ -176,7 +176,7 @@ public sealed partial class MainWindow
 
         if (SidebarBorder.IsVisible && SidebarBorder.Bounds.Height > 0)
         {
-            viewModel.SidebarScrollOffset = Math.Max(0, SidebarScrollViewer.Offset.Y);
+            viewModel.SidebarScrollOffset = Math.Max(0, SidebarBorder.SidebarScrollViewer.Offset.Y);
         }
 
         var canReportPosition = WindowPlacement.CanReportScreenPosition(this);
