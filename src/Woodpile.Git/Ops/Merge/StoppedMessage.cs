@@ -32,7 +32,8 @@ internal static class StoppedMessage
             return [];
         }
 
-        var fixupMessage = Path.Combine(directory, "message-fixup");
+        // git leaves "message-fixup" there after the chain ends, and then a later commit must not get it.
+        var fixupMessage = File.Exists(Path.Combine(directory, "current-fixups")) ? Path.Combine(directory, "message-fixup") : null;
         foreach (var path in new[] { Path.Combine(directory, "message"), Path.Combine(gitDir, "MERGE_MSG") })
         {
             // A fixup keeps this message. The others also have git's comments about the chain.
