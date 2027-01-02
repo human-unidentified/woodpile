@@ -13,6 +13,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<string?> ShowRecentRepositoriesAsync(RecentRepositoriesDialogRequest request) =>
         new RecentRepositoriesDialog(request).ShowDialog<string?>(Owner);
 
+    public Task<OpenRepositoryDialogResult?> ShowOpenRepositoryAsync(OpenRepositoryDialogRequest request) =>
+        new OpenRepositoryDialog(request).ShowDialog<OpenRepositoryDialogResult?>(Owner);
+
     public Task<FetchDialogResult?> ShowFetchAsync(FetchDialogRequest request) =>
         new FetchDialog(request.FetchAllRemotes, request.Prune, request.FetchAllTags, request.ForceTags)
             .ShowDialog<FetchDialogResult?>(Owner);

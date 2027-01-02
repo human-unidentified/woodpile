@@ -94,7 +94,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
                 continue;
             }
 
-            panel.Children.Add(CreateRow(row.Keys, row.Action));
+            panel.Children.Add(CreateRow(row.Alias is null ? row.Keys : $"{row.Keys} / {row.Alias}", row.Action));
         }
 
         return panel;

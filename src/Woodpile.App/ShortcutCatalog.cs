@@ -26,14 +26,16 @@ internal static class ShortcutCatalog
         string Action,
         Surface Where,
         string? Menu = null,
-        ShortcutCommand? Command = null);
+        ShortcutCommand? Command = null,
+        // A second chord of the same command. The menu shows only Keys.
+        string? Alias = null);
 
     public static IReadOnlyList<string> Groups { get; } =
         [Tabs, Repository, Changes, History, View, Diff, Blame, CommandLog, BrowseFiles];
 
     public static IReadOnlyList<Entry> Entries { get; } =
     [
-        new(Tabs, "Ctrl+T", "Open repository", Surface.MenuAndButton, "_Open repository…", ShortcutCommand.OpenRepository),
+        new(Tabs, "Ctrl+T", "Open repository", Surface.MenuAndButton, "_Open repository…", ShortcutCommand.OpenRepository, Alias: "Ctrl+O"),
         new(Tabs, "Ctrl+Shift+O", "Recent repositories", Surface.Menu, "_Recent repositories…", ShortcutCommand.RecentRepositories),
         new(Tabs, "Ctrl+W", "Close tab after confirmation", Surface.Menu, "_Close tab", ShortcutCommand.CloseTab),
         new(Tabs, "Ctrl+Tab", "Next tab", Surface.Menu, "_Next tab"),
@@ -123,7 +125,8 @@ internal static class ShortcutCatalog
         var normalized = Normalize(chord);
         foreach (var entry in Entries)
         {
-            if (entry.Command is { } command && Normalize(entry.Keys) == normalized)
+            if (entry.Command is { } command
+                && (Normalize(entry.Keys) == normalized || (entry.Alias is { } alias && Normalize(alias) == normalized)))
             {
                 return command;
             }
