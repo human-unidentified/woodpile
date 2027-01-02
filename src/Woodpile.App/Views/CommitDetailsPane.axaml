@@ -1,0 +1,208 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:views="using:Woodpile.App.Views"
+        x:Class="Woodpile.App.Views.CommitDetailsPane"
+        x:DataType="vm:MainWindowViewModel"
+        ClipToBounds="True"
+        Background="{DynamicResource WpCardBrush}">
+    <Grid>
+    <StackPanel HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="{StaticResource Space4}"
+                IsVisible="{Binding ActiveTab.CommitDetails.ShowDetailsPlaceholder}">
+        <TextBlock Text="Select a commit to see its details"
+                   Classes="item muted"
+                   HorizontalAlignment="Center" />
+        <TextBlock x:Name="DetailsPlaceholderHint"
+                   Classes="meta muted"
+                   HorizontalAlignment="Center" />
+    </StackPanel>
+    <Grid x:Name="DetailsInnerGrid"
+          ColumnDefinitions="320,Auto,*"
+          IsVisible="{Binding !ActiveTab.CommitDetails.ShowDetailsPlaceholder}">
+        <Border x:Name="FilesBorder"
+                Classes="lineRight"
+                ClipToBounds="True">
+            <Grid RowDefinitions="Auto,Auto,Auto,*">
+                <Border x:Name="CommitHeaderBorder"
+                        Grid.Row="0"
+                        Classes="paneBar commitHeader">
+                    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto"
+                          RowSpacing="{StaticResource Space2}">
+                        <SelectableTextBlock x:Name="CommitSubjectText"
+                                             Grid.Row="0"
+                                             Text="{Binding ActiveTab.CommitDetails.CommitSubject}"
+                                             ToolTip.Tip="{Binding ActiveTab.CommitDetails.CommitSubject}"
+                                             ContextFlyout="{x:Null}"
+                                             ContextRequested="OnCommitMessageContextRequested"
+                                             Classes="subtitle"
+                                             TextWrapping="Wrap"
+                                             TextTrimming="CharacterEllipsis"
+                                             MaxLines="2" />
+                        <Grid x:Name="CommitAuthorRow"
+                              Grid.Row="1"
+                              ColumnDefinitions="*,Auto,Auto"
+                              ColumnSpacing="{StaticResource Space8}"
+                              IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding ActiveTab.CommitDetails.CommitMeta}"
+                                       ToolTip.Tip="{Binding ActiveTab.CommitDetails.CommitMeta}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding ActiveTab.CommitDetails.SelectedCommit.ShortSha}"
+                                       Classes="mono muted"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="2"
+                                    Classes="outline"
+                                    Content="Copy SHA"
+                                    VerticalAlignment="Stretch"
+                                    Click="OnCopyShaClick"
+                                    ToolTip.Tip="Copy the full commit SHA to the clipboard" />
+                        </Grid>
+                        <DockPanel x:Name="CommitParentsRow"
+                                   Grid.Row="2"
+                                   Background="Transparent"
+                                   HorizontalSpacing="{StaticResource Space4}"
+                                   ToolTip.Tip="{Binding ActiveTab.CommitDetails.CommitParentsTooltip}"
+                                   IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="{Binding ActiveTab.CommitDetails.CommitParentsLabel}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center" />
+                            <ItemsControl ItemsSource="{Binding ActiveTab.CommitDetails.CommitParents}"
+                                          ClipToBounds="True">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <controls:SingleRowPanel Spacing="{StaticResource Space4}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SidebarRefItem">
+                                        <Button Classes="outline"
+                                                VerticalAlignment="Stretch"
+                                                Click="OnParentClick">
+                                            <TextBlock Text="{Binding Label}" Classes="mono" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+                        <ScrollViewer x:Name="CommitBodyScrollViewer"
+                                      Classes="thinBar"
+                                      Grid.Row="3"
+                                      Padding="{DynamicResource WpScrollBarGutter}"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto"
+                                      IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
+                            <SelectableTextBlock x:Name="CommitBodyText"
+                                                 Text="{Binding ActiveTab.CommitDetails.CommitBody}"
+                                                 ContextFlyout="{x:Null}"
+                                                 ContextRequested="OnCommitMessageContextRequested"
+                                                 Classes="caption muted"
+                                                 TextWrapping="Wrap" />
+                        </ScrollViewer>
+                        <DockPanel x:Name="CommitActionsRow"
+                                   Grid.Row="4"
+                                   HorizontalSpacing="{StaticResource Space8}"
+                                   IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
+                            <controls:SingleRowPanel DockPanel.Dock="Left"
+                                                      ShrinkToFit="True"
+                                                      Spacing="{StaticResource Space4}"
+                                                      IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">
+                                <Button Classes="outline"
+                                        VerticalAlignment="Stretch"
+                                        Click="OnRewordCommitClick"
+                                        IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                        ToolTip.Tip="Change the commit message">
+                                    <TextBlock Text="Reword..." TextTrimming="CharacterEllipsis" />
+                                </Button>
+                                <Button Classes="outline"
+                                        VerticalAlignment="Stretch"
+                                        Click="OnFixupCommitClick"
+                                        IsEnabled="{Binding ActiveTab.CanExecuteFixupSelectedCommit}"
+                                        ToolTip.Tip="Squash this commit into the previous one">
+                                    <TextBlock Text="Fixup" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                                <Button Classes="outline"
+                                        VerticalAlignment="Stretch"
+                                        Click="OnDropCommitClick"
+                                        IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                        ToolTip.Tip="Delete this commit from the local history">
+                                    <TextBlock Text="Drop..." TextTrimming="CharacterEllipsis" />
+                                </Button>
+                            </controls:SingleRowPanel>
+                            <TextBlock Text="{Binding ActiveTab.RewriteBlockedReason}"
+                                       ToolTip.Tip="{Binding ActiveTab.RewriteBlockedReason}"
+                                       IsVisible="{Binding ActiveTab.HasRewriteBlockedReason}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Grid>
+                </Border>
+                <!-- As a direct child of the Grid, the GridSplitter would resize the rows. -->
+                <Panel Grid.Row="1">
+                    <GridSplitter x:Name="CommitHeaderSplitter"
+                                  Focusable="False"
+                                  Height="6"
+                                  ResizeDirection="Rows"
+                                  Background="Transparent"
+                                  DragDelta="OnCommitHeaderSplitterDragDelta"
+                                  DragCompleted="OnCommitHeaderSplitterDragCompleted"
+                                  DoubleTapped="OnCommitHeaderSplitterDoubleTapped" />
+                </Panel>
+                <Grid x:Name="CommitFilesHeader" Grid.Row="2" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Files"
+                               Classes="sh belowSplitter"
+                               VerticalAlignment="Center" />
+                    <Border Grid.Column="1"
+                            Classes="listHeaderButton belowSplitter"
+                            VerticalAlignment="Center">
+                        <ToggleButton Classes="icon"
+                                      IsChecked="{Binding FilesAsTree, Mode=TwoWay}"
+                                      ToolTip.Tip="{Binding FilesAsTreeToggleTip}"
+                                      AutomationProperties.Name="Show changed files as folders">
+                            <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
+                        </ToggleButton>
+                    </Border>
+                </Grid>
+                <ListBox x:Name="CommitFilesList"
+                         Padding="{DynamicResource WpScrollBarGutter}"
+                         Grid.Row="3"
+                         Classes="flat"
+                         ItemsSource="{Binding ActiveTab.CommitDetails.CommitFileRows}"
+                         IsHitTestVisible="{Binding !ActiveTab.CommitDetails.IsCommitFilesStale}"
+                         AutoScrollToSelectedItem="False"
+                         SelectionMode="Multiple"
+                         SelectionChanged="OnCommitFilesSelectionChanged"
+                         ContextRequested="OnCommitFileContextRequested"
+                         DoubleTapped="OnFileRowDoubleTapped"
+                         Background="Transparent" />
+            </Grid>
+        </Border>
+        <GridSplitter Focusable="False" x:Name="FilesDiffSplitter"
+                      Grid.Column="1"
+                      Width="6"
+                      ResizeDirection="Columns"
+                      Background="Transparent" />
+
+        <views:DiffPane x:Name="DiffGrid"
+                        Grid.Column="2"
+                        Title="{Binding ActiveTab.CommitDetails.DiffHeader}"
+                        Display="{Binding Diff}"
+                        Lines="{Binding ActiveTab.CommitDetails.DiffLines}"
+                        HiddenNotice="{Binding ActiveTab.CommitDetails.DiffHiddenNotice}"
+                        LargeDiff="{Binding ActiveTab.CommitDetails.LargeDiff}"
+                        Images="{Binding ActiveTab.CommitDetails.DiffImages}"
+                        IsCovered="{Binding IsHistoryDiffCovered}"
+                        ShowsBlame="True"
+                        CanBlame="{Binding ActiveTab.CommitDetails.CanBlameSelectedFile, FallbackValue=False}"
+                        BlameToolTip="{Binding ActiveTab.CommitDetails.BlameToolTip}"
+                        BlameClick="OnBlameClick" />
+    </Grid>
+    </Grid>
+</Border>

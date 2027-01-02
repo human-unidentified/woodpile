@@ -80,7 +80,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(DetailsBorder, 0);
             DetailsBorder.IsVisible = true;
             DetailsBorder.Classes.Set("lineTop", true);
-            ConfigureDetails(horizontalSplit: false);
+            DetailsBorder.ConfigureDetails(layout);
         }
         else if (layout == LayoutMode.Right)
         {
@@ -112,7 +112,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(DetailsBorder, 2);
             DetailsBorder.IsVisible = true;
             DetailsBorder.Classes.Set("lineTop", false);
-            ConfigureDetails(horizontalSplit: true);
+            DetailsBorder.ConfigureDetails(layout);
         }
         else
         {
@@ -135,7 +135,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(DetailsBorder, 0);
             DetailsBorder.IsVisible = false;
             DetailsBorder.Classes.Set("lineTop", false);
-            ConfigureDetails(horizontalSplit: false);
+            DetailsBorder.ConfigureDetails(layout);
         }
 
         var mainRows = Math.Max(MainContentGrid.RowDefinitions.Count, 1);
@@ -148,7 +148,7 @@ public sealed partial class MainWindow
         Grid.SetColumnSpan(BlameOverlay, mainColumns);
 
         ApplyChangesLayout(sizes);
-        UpdateCommitHeaderHeight();
+        DetailsBorder.UpdateCommitHeaderHeight();
         _layoutApplied = true;
         UpdateResponsiveSidebar();
         // No constraint enforcement here: the bounds still show the old layout until the next layout
@@ -208,7 +208,7 @@ public sealed partial class MainWindow
         {
             ClampWorkspaceColumns();
             ClampMainContent();
-            ClampDetails();
+            DetailsBorder.ClampDetails();
             ChangesOverlay.ClampColumns();
             FileHistoryOverlay.ClampColumns();
         }
@@ -321,7 +321,7 @@ public sealed partial class MainWindow
 
             var room = available - historyMinHeight - splitter;
             var border = DetailsBorder.BorderThickness.Top;
-            var needed = GetCommitDetailsHeight(GetCommitDetailsForm(room - border)) + border;
+            var needed = DetailsBorder.GetCommitDetailsHeight(DetailsBorder.GetCommitDetailsForm(room - border)) + border;
             var detailsMinHeight = Math.Min(needed, Math.Max(LayoutLimits.DetailsMinHeight, room));
             // At the minimum window size the details minimum does not fit next to one history
             // row. The history row wins; the details pane takes the room that is left. If even

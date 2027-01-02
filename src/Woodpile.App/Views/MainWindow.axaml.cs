@@ -57,9 +57,9 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _commitFiles = new(CommitFilesList, () => _historySelectionTab?.CommitDetails);
         RepositoryTabsHost.Owner = this;
         SidebarBorder.Owner = this;
+        DetailsBorder.Owner = this;
         HistoryGrid.Owner = this;
         ToolbarHost.Owner = this;
         OperationBannerHost.Owner = this;
@@ -74,15 +74,12 @@ public sealed partial class MainWindow : Window
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(InputElement.PointerPressedEvent, (_, _) => UserInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
-        CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
-        CommitFilesList.SizeChanged += _commitFiles.OnSizeChanged;
         if (Shortcuts.IsMacOS)
         {
             ApplyPlatformMenuGestures(MainMenu.Items);
         }
         ToolbarHost.SetMenuGestures(PullMenuItem.InputGesture, UpdateAllMenuItem.InputGesture, BrowseFilesMenuItem.InputGesture);
         SidebarBorder.SetUpdateAllGesture(UpdateAllMenuItem.InputGesture);
-        DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
         ToolTip.SetTip(CommitMenuItem, Shortcuts.Format("Show Changes. Ctrl+Enter commits from the commit message box."));
         if (Shortcuts.IsMacOS)
@@ -92,23 +89,12 @@ public sealed partial class MainWindow : Window
 
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
-        DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        DetailsBorder.DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         ChangesOverlay.ChangesGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
-        DetailsBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
-        // The diff splitter of the Right layout changes this height only. A font change changes the label row.
-        FilesBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
-        CommitFilesHeader.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
-        CommitBodyText.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == TextBlock.TextProperty)
-            {
-                CommitBodyScrollViewer.Offset = default;
-            }
-        };
         FileHistoryOverlay.FileHistoryGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         WorkspaceGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
-        DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        DetailsBorder.DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         ChangesOverlay.ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         ChangesOverlay.ChangesGrid.LayoutUpdated += (_, _) => ChangesOverlay.Fit();
         FileHistoryOverlay.FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
@@ -222,9 +208,9 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.SidebarRowsChanging -= SidebarBorder.OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= SidebarBorder.OnActiveTabSidebarRowsChanged;
             _historySelectionTab.CommitDetails.PropertyChanged -= OnCommitDetailsPropertyChanged;
-            _historySelectionTab.CommitDetails.CommitSelectionChanged -= _commitFiles.ApplySelection;
-            _historySelectionTab.CommitDetails.CommitRowsShown -= _commitFiles.ShowRows;
-            _historySelectionTab.CommitDetails.CommitRowsClearing -= _commitFiles.OnRowsClearing;
+            _historySelectionTab.CommitDetails.CommitSelectionChanged -= DetailsBorder.CommitFilesSync.ApplySelection;
+            _historySelectionTab.CommitDetails.CommitRowsShown -= DetailsBorder.CommitFilesSync.ShowRows;
+            _historySelectionTab.CommitDetails.CommitRowsClearing -= DetailsBorder.CommitFilesSync.OnRowsClearing;
             _historySelectionTab.ChangeRowsChanging -= ChangesOverlay.OnChangeRowsChanging;
             _historySelectionTab.ChangeRowsChanged -= ChangesOverlay.OnChangeRowsChanged;
         }
@@ -248,9 +234,9 @@ public sealed partial class MainWindow : Window
             tab.SidebarRowsChanging += SidebarBorder.OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += SidebarBorder.OnActiveTabSidebarRowsChanged;
             tab.CommitDetails.PropertyChanged += OnCommitDetailsPropertyChanged;
-            tab.CommitDetails.CommitSelectionChanged += _commitFiles.ApplySelection;
-            tab.CommitDetails.CommitRowsShown += _commitFiles.ShowRows;
-            tab.CommitDetails.CommitRowsClearing += _commitFiles.OnRowsClearing;
+            tab.CommitDetails.CommitSelectionChanged += DetailsBorder.CommitFilesSync.ApplySelection;
+            tab.CommitDetails.CommitRowsShown += DetailsBorder.CommitFilesSync.ShowRows;
+            tab.CommitDetails.CommitRowsClearing += DetailsBorder.CommitFilesSync.OnRowsClearing;
             tab.ChangeRowsChanging += ChangesOverlay.OnChangeRowsChanging;
             tab.ChangeRowsChanged += ChangesOverlay.OnChangeRowsChanged;
             HistoryGrid.ApplyGraphColumnWidth(tab);
@@ -264,8 +250,8 @@ public sealed partial class MainWindow : Window
             Dispatcher.UIThread.Post(() => ChangesOverlay.ApplyChangeSelection(tab));
             Dispatcher.UIThread.Post(() =>
             {
-                _commitFiles.ApplySelection();
-                _commitFiles.ShowRows(0, reveal: true);
+                DetailsBorder.CommitFilesSync.ApplySelection();
+                DetailsBorder.CommitFilesSync.ShowRows(0, reveal: true);
             });
         }
     }
