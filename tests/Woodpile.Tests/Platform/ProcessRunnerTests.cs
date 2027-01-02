@@ -9,6 +9,38 @@ namespace Woodpile.Tests.Platform;
 public sealed class ProcessRunnerTests
 {
     [Fact]
+    public async Task RunAsync_OutputOnBothStreams_CallsTheCallbackOneAtATime()
+    {
+        var request = await CreateRequestAsync("-c", "alias.both=!echo out; echo err >&2", "both");
+        var token = TestContext.Current.CancellationToken;
+        using var secondCall = new ManualResetEventSlim();
+        var calls = 0;
+        var inside = 0;
+        var overlapped = false;
+
+        await new ProcessRunner().RunAsync(
+            request,
+            _ =>
+            {
+                if (Interlocked.Increment(ref inside) > 1)
+                {
+                    overlapped = true;
+                    secondCall.Set();
+                }
+                else if (Interlocked.Increment(ref calls) == 1)
+                {
+                    // Holds the first call open, so that the other reader can arrive.
+                    secondCall.Wait(TimeSpan.FromMilliseconds(500), token);
+                }
+
+                Interlocked.Decrement(ref inside);
+            },
+            token);
+
+        Assert.False(overlapped);
+    }
+
+    [Fact]
     public async Task RunAsync_CancelledToken_ThrowsOperationCanceledException()
     {
         var request = await CreateRequestAsync("--version");
@@ -299,10 +331,10 @@ public sealed class ProcessRunnerTests
         }
     }
 
-    private static async Task<ProcessRequest> CreateRequestAsync(string argument)
+    private static async Task<ProcessRequest> CreateRequestAsync(params string[] arguments)
     {
         var location = await new GitLocator().LocateAsync();
-        return new ProcessRequest(location.ExecutablePath, [argument], Path.GetTempPath());
+        return new ProcessRequest(location.ExecutablePath, arguments, Path.GetTempPath());
     }
 
     private static async Task<ProcessRequest> CreateStderrRequestAsync(int bytes)

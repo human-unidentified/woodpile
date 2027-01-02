@@ -25,12 +25,23 @@ public sealed class ProcessRunner
         TryApplyPriority(process, request.PriorityClass);
         await using var killOnCancel = new KillOnCancel(process, token).ConfigureAwait(false);
 
-        var stdoutTask = onOutput is null
+        // Two readers share the callback, and it does not have to be thread-safe.
+        var outputLock = new Lock();
+        Action<string>? serialized = onOutput is null
+            ? null
+            : chunk =>
+            {
+                lock (outputLock)
+                {
+                    onOutput(chunk);
+                }
+            };
+        var stdoutTask = serialized is null
             ? process.StandardOutput.ReadToEndAsync(token)
-            : ReadWithOutputAsync(process.StandardOutput, onOutput, token);
-        var stderrTask = onOutput is null
+            : ReadWithOutputAsync(process.StandardOutput, serialized, token);
+        var stderrTask = serialized is null
             ? process.StandardError.ReadToEndAsync(token)
-            : ReadWithOutputAsync(process.StandardError, onOutput, token);
+            : ReadWithOutputAsync(process.StandardError, serialized, token);
 
         await WriteStandardInputAsync(process, request.StandardInput, token).ConfigureAwait(false);
 
