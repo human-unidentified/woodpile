@@ -79,6 +79,124 @@ public sealed class StashOps
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The changed files of a stash and its untracked files. Submodules are left out.</summary>
+    public async Task<IReadOnlyList<StashFile>> ReadFilesAsync(
+        string repoPath,
+        string sha,
+        CancellationToken cancellationToken = default)
+    {
+        var files = new SortedDictionary<string, StashFile>(StringComparer.Ordinal);
+        var tracked = await _runner.RunAsync(
+            repoPath,
+            ["diff-tree", "-r", "-z", "--no-renames", $"{sha}^1", sha, "--"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var fields = tracked.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        // ":<old mode> <new mode> <old sha> <new sha> <letter>" NUL "<path>" NUL
+        for (var i = 0; i + 1 < fields.Length; i += 2)
+        {
+            var header = fields[i][1..].Split(' ');
+            if (header[0] == "160000" || header[1] == "160000")
+            {
+                continue;
+            }
+
+            var status = header[4] switch
+            {
+                "A" => FileChangeStatus.Added,
+                "D" => FileChangeStatus.Deleted,
+                "T" => FileChangeStatus.TypeChanged,
+                _ => FileChangeStatus.Modified,
+            };
+            files[fields[i + 1]] = new StashFile(fields[i + 1], status, sha);
+        }
+
+        var third = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "--quiet", $"{sha}^3"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (third.ExitCode == 0)
+        {
+            var source = third.StandardOutput.Trim();
+            var untracked = await _runner.RunAsync(
+                repoPath,
+                ["ls-tree", "-r", "-z", "--full-tree", source],
+                new GitOptions { BackgroundRead = true },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            foreach (var line in untracked.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var path = line[(line.IndexOf('\t') + 1)..];
+                files[path] = new StashFile(path, FileChangeStatus.Untracked, source);
+            }
+        }
+
+        return [.. files.Values];
+    }
+
+    public static bool IsOnDisk(string repoPath, string path)
+    {
+        var full = DiscardOps.ToFullPath(repoPath, path);
+        return File.Exists(full) || new FileInfo(full).LinkTarget is not null;
+    }
+
+    /// <summary>Writes one file of a stash into the working copy. The index and the stash stay as they are.</summary>
+    /// <param name="replace">The user agreed to replace the file on disk. It is backed up first.</param>
+    public async Task RestoreFileAsync(
+        string repoPath,
+        string stashRef,
+        string expectedSha,
+        StashFile file,
+        bool replace,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (file.Status == FileChangeStatus.Deleted)
+        {
+            throw new InvalidOperationException("Nothing was restored. This file is deleted in the stash.");
+        }
+
+        await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+        var rewrite = new RewriteOps(_runner);
+        if (await rewrite.ReadRestoreBlockedReasonAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            throw new InvalidOperationException(blocked);
+        }
+
+        if (DiscardCopyOps.FindAnotherNameOnWindows([file.Path]) is not null)
+        {
+            throw new InvalidOperationException($"Nothing was restored. Windows reads the name '{file.Path}' as another file.");
+        }
+
+        var gitlinks = await rewrite.ReadGitlinksAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (RewriteOps.FindRestoreObstacle(repoPath, [new RewriteOps.BackupEntry(file.Path, "100644", file.Source)], gitlinks) is { } obstacle)
+        {
+            throw new InvalidOperationException(obstacle);
+        }
+
+        if (!replace && IsOnDisk(repoPath, file.Path))
+        {
+            throw new InvalidOperationException($"Nothing was restored. '{file.Path}' is on disk now. Try again.");
+        }
+
+        var backup = await rewrite.CreateDiscardBackupAsync(repoPath, [file.Path], cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        try
+        {
+            await _runner.RunAsync(
+                repoPath,
+                ["restore", $"--source={file.Source}", "--worktree", "--", file.Path],
+                cancellationToken: CancellationToken.None,
+                onOutput: onOutput).ConfigureAwait(false);
+        }
+        catch (GitException exception) when (backup is not null)
+        {
+            throw new InvalidOperationException(
+                $"The file was not restored. Its content is in backup {backup.RefName}.",
+                exception);
+        }
+    }
+
     public async Task<GitResult> ApplyAsync(
         string repoPath,
         string stashRef,

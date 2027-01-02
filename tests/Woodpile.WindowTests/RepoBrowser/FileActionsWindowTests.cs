@@ -618,6 +618,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<DeleteTagDialogResult?> ShowDeleteTagAsync(DeleteTagDialogRequest request) => throw new NotSupportedException();
 
+        public Task<StashFile?> ShowStashFileAsync(StashFileDialogRequest request) => throw new NotSupportedException();
+
         public Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request) => throw new NotSupportedException();
 
         public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) => throw new NotSupportedException();

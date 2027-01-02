@@ -52,6 +52,10 @@ Woodpile saves the unsaved work of each open repository every 5 minutes. A snaps
 
 `Settings`, `General` has the interval, the limits and the largest file size. An interval of `0` turns the automatic snapshots off.
 
+## One file from a stash
+
+In the menu of a stash, `Restore file…` lists the files of the stash. Choose one to write it into the working copy. The stash stays in the list, and the index does not change. If the file is on disk, Woodpile asks first and keeps a backup in `Actions`, `Backups…`. A file that the stash deleted cannot be restored.
+
 ## Lost commits and stashes
 
 `Actions`, `Lost & found…` shows what you can bring back: lost commits, lost stashes, backups and snapshots. The search only reads the repository.
