@@ -19,6 +19,8 @@ internal sealed record SnapshotMessage(
     private const string SkippedStart = "Skipped: ";
     private const string ExtraStart = "Extra: ";
 
+    public static bool IsSnapshotSubject(string subject) => subject.StartsWith(SubjectStart, StringComparison.Ordinal);
+
     public string Format()
     {
         var text = new StringBuilder();
