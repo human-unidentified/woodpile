@@ -164,7 +164,8 @@ public sealed class AskPassGitTests : IDisposable
             FillWithoutHelper,
             new GitOptions { StandardInput = CredentialRequest })));
 
-        Assert.Equal([false, true], waited.Take(2));
+        // Each command reports on its own thread, so the one that waits can report first.
+        Assert.Single(waited.Take(2), waits => waits);
         Assert.Equal(1, most);
         Assert.Equal(4, _questions.Count);
     }
