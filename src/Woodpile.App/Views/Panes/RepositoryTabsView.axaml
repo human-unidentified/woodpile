@@ -102,7 +102,10 @@
                         <Setter Property="Background" Value="{DynamicResource WpCardBrush}" />
                         <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
                     </Style>
-                    <Style Selector="ListBoxItem:selected">
+                    <Style Selector="ListBoxItem.dragging">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Style>
+                <Style Selector="ListBoxItem:selected">
                         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
                     </Style>
                 </ListBox.Styles>
@@ -158,6 +161,15 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <Canvas x:Name="DropCanvas"
+                    Grid.Column="1"
+                    IsHitTestVisible="False"
+                    ClipToBounds="True">
+                <Border x:Name="DropLine"
+                        Width="2"
+                        IsVisible="False"
+                        Background="{DynamicResource WoodpileAccentTextBrush}" />
+            </Canvas>
             <RepeatButton x:Name="ScrollRightButton"
                           Grid.Column="2"
                           Classes="flat"

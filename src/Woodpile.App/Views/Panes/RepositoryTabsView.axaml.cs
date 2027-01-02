@@ -20,6 +20,7 @@ public sealed partial class RepositoryTabsView : Border
         TabsList.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => UpdateScrollButtons());
         TabsList.AddHandler(PointerWheelChangedEvent, OnTabsWheel, RoutingStrategies.Tunnel);
         TabsRow.SizeChanged += (_, _) => UpdateScrollButtons();
+        InitializeDrag();
     }
 
     private ScrollViewer? TabsScroll => TabsList.Scroll as ScrollViewer;
