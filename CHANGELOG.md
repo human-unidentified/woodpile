@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-02
+
+Woodpile 0.8.0 opens a commit in its own window and finds your recent repositories faster.
+
+- **Commit window.** Double-click a commit in History to see its message, files and diff in a separate window.
+- **Recent repositories.** Press `Ctrl+Shift+O` to search up to 50 repositories and see their current branch.
+- **Open repository.** Type or paste a folder and give the repository your own name.
+- **Safer on Windows.** Discard, Reset hard and submodule updates no longer lose files in rare file name cases.
+- **Fewer questions.** Turn off the questions before closing with `Do not ask again`.
+- **Window sizes.** Dialogs that you resize open with the same size next time.
+- **Linux.** Native Wayland support.
+
 ### Added
 - `File`, `Recent repositories…` or `Ctrl+Shift+O` opens a window that searches the recent repositories, opens one and removes an entry. Each row shows the current branch of the repository. It offers to remove a repository whose folder was deleted.
 - The list of recent repositories keeps 50 entries instead of 10, and closing a repository tab puts it first.
@@ -15,6 +27,7 @@
 - The arrow next to Pull is wider and easier to click.
 - In `Settings`, a click on the name or the description of a check box setting turns it on or off.
 - In a context menu, the item that does the same as a double click is bold.
+- The `Off` layout no longer opens a details pane over History. A commit opens in its own window.
 - `Rename tab...` is now `Rename repository…`. You can clear the name to get the folder name back, and the list of recent repositories shows the same name.
 - The questions before closing Woodpile and before closing a repository tab have a `Do not ask again` check box, and `Settings`, `General`, can turn each question on again.
 
