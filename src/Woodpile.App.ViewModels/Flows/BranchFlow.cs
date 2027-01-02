@@ -108,7 +108,7 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
             return;
         }
 
-        if (result.CheckoutExisting && tab.WorktreeOf(result.LocalBranchName) is { } worktree)
+        if (result.CheckoutExisting && tab.WorktreeList.WorktreeOf(result.LocalBranchName) is { } worktree)
         {
             await main.OpenBranchWorktreeAsync(worktree);
             return;

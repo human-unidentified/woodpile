@@ -92,6 +92,8 @@ public sealed partial class WorktreeListViewModel : ViewModelBase, IDisposable
 
     public int WorktreeActiveThresholdMinutes { get; set; } = Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
 
+    public BranchWorktree? WorktreeOf(string branchName) => _branchWorktrees.GetValueOrDefault(branchName);
+
     public Dictionary<string, BranchWorktree> CaptureBranchWorktrees() => new(_branchWorktrees, StringComparer.Ordinal);
 
     public void Dispose()
