@@ -5,6 +5,7 @@
 ### Changed
 - The menu of a commit and of a branch is shorter and grouped. `Reset … to here`, `Edit history` and `Remote` are submenus. The name of the branch or tag is no longer the first row, and `Backups…` stays only in `Actions`.
 - All context menus use the same group order. An action that cannot run is grey and its tooltip says why, and destructive actions are red.
+- The commit window has visible borders, a `Files` header with the file count and the tree button, the parents of the commit and `Show in History`. Drag the line below the header to change its height. The first file has the focus when the window opens.
 
 ### Added
 - `Confirm Merge` and `Compare branches` warn about the files that a merge would leave with a conflict. This needs git 2.38 or later.

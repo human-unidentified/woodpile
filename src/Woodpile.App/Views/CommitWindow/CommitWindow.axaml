@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
         xmlns:views="using:Woodpile.App.Views"
+        xmlns:controls="using:Woodpile.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="640"
@@ -13,80 +14,165 @@
         MinWidth="720" MinHeight="480"
         KeyDown="OnWindowKeyDown">
 
-    <Grid RowDefinitions="Auto,*">
-        <Border Grid.Row="0" Classes="paneBar commitHeader">
-            <StackPanel Spacing="{StaticResource Space2}">
-                <SelectableTextBlock x:Name="SubjectText"
-                                     Text="{Binding Details.CommitSubject}"
-                                     ToolTip.Tip="{Binding Details.CommitSubject}"
-                                     Classes="subtitle"
-                                     TextWrapping="Wrap"
-                                     TextTrimming="CharacterEllipsis"
-                                     MaxLines="2" />
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
-                    <TextBlock Text="{Binding Details.CommitMeta}"
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Border Grid.Row="0" x:Name="HeaderBorder" Classes="paneBar commitHeader" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space2}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                    <SelectableTextBlock x:Name="SubjectText"
+                                         Text="{Binding Details.CommitSubject}"
+                                         ToolTip.Tip="{Binding Details.CommitSubject}"
+                                         ContextFlyout="{x:Null}"
+                                         ContextRequested="OnMessageContextRequested"
+                                         Classes="subtitle"
+                                         VerticalAlignment="Center"
+                                         TextWrapping="Wrap"
+                                         TextTrimming="CharacterEllipsis"
+                                         MaxLines="2" />
+                    <Button Grid.Column="1"
+                            x:Name="ShowInHistoryButton"
+                            Classes="outline"
+                            Content="Show in History"
+                            VerticalAlignment="Top"
+                            Click="OnShowInHistoryClick"
+                            ToolTip.Tip="Select this commit in the main window" />
+                </Grid>
+                <WrapPanel x:Name="MetaRow"
+                           Grid.Row="1"
+                           ItemSpacing="{StaticResource Space16}"
+                           LineSpacing="{StaticResource Space4}">
+                    <TextBlock x:Name="MetaText"
+                               Text="{Binding Details.CommitMeta}"
                                ToolTip.Tip="{Binding Details.CommitMeta}"
                                Classes="caption muted"
+                               MaxWidth="360"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding Commit.ShortSha}"
-                               Classes="mono muted"
-                               VerticalAlignment="Center" />
-                    <Button Grid.Column="2"
-                            x:Name="CopyShaButton"
-                            Classes="outline"
-                            Content="Copy SHA"
-                            Click="OnCopyShaClick"
-                            ToolTip.Tip="Copy the full commit SHA to the clipboard" />
-                </Grid>
-                <ScrollViewer Classes="thinBar"
-                              MaxHeight="48"
-                              Padding="{DynamicResource WpScrollBarGutter}"
-                              HorizontalScrollBarVisibility="Disabled"
-                              IsVisible="{Binding !!Labels.Count}">
-                    <ItemsControl x:Name="LabelsList"
-                                  ItemsSource="{Binding Labels}"
-                                  ItemTemplate="{StaticResource RefBadgeTemplate}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </ScrollViewer>
-                <ScrollViewer Classes="thinBar"
-                              MaxHeight="140"
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                        <TextBlock Text="{Binding Commit.ShortSha}"
+                                   Classes="mono muted"
+                                   VerticalAlignment="Center" />
+                        <Button x:Name="CopyShaButton"
+                                Classes="outline"
+                                Content="Copy SHA"
+                                Click="OnCopyShaClick"
+                                ToolTip.Tip="Copy the full commit SHA to the clipboard" />
+                    </StackPanel>
+                    <DockPanel x:Name="ParentsRow"
+                               HorizontalSpacing="{StaticResource Space4}"
+                               IsVisible="{Binding !!Details.CommitParents.Count}">
+                        <TextBlock DockPanel.Dock="Left"
+                                   Text="{Binding Details.CommitParentsLabel}"
+                                   Classes="caption muted"
+                                   VerticalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding Details.CommitParents}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="{DynamicResource Space4}" LineSpacing="{DynamicResource Space4}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SidebarRefItem">
+                                    <Button Classes="outline"
+                                            Click="OnParentClick"
+                                            ToolTip.Tip="Select this parent in the main window">
+                                        <TextBlock Text="{Binding Label}" Classes="mono" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                    <ScrollViewer Classes="thinBar"
+                                  MaxHeight="48"
+                                  VerticalAlignment="Center"
+                                  Padding="{DynamicResource WpScrollBarGutter}"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  IsVisible="{Binding !!Labels.Count}">
+                        <ItemsControl x:Name="LabelsList"
+                                      ItemsSource="{Binding Labels}"
+                                      ItemTemplate="{StaticResource RefBadgeTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </WrapPanel>
+                <ScrollViewer x:Name="BodyScroll"
+                              Grid.Row="2"
+                              Classes="thinBar"
                               Padding="{DynamicResource WpScrollBarGutter}"
                               HorizontalScrollBarVisibility="Disabled"
                               IsVisible="{Binding Details.CommitBody, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <SelectableTextBlock x:Name="BodyText"
                                          Text="{Binding Details.CommitBody}"
-                                         Classes="caption muted"
+                                         ContextFlyout="{x:Null}"
+                                         ContextRequested="OnMessageContextRequested"
+                                         Classes="item"
+                                         MaxWidth="760"
+                                         HorizontalAlignment="Left"
                                          TextWrapping="Wrap" />
                 </ScrollViewer>
-            </StackPanel>
+            </Grid>
         </Border>
+        <!-- As a direct child of the Grid, the GridSplitter would resize the rows. -->
+        <Panel Grid.Row="1">
+            <GridSplitter x:Name="HeaderSplitter"
+                          Focusable="False"
+                          Height="6"
+                          ResizeDirection="Rows"
+                          Background="Transparent"
+                          IsEnabled="{Binding Details.CommitBody, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          DragDelta="OnHeaderSplitterDragDelta"
+                          DoubleTapped="OnHeaderSplitterDoubleTapped" />
+        </Panel>
 
-        <Grid Grid.Row="1" x:Name="BodyGrid" ColumnDefinitions="320,6,*">
-            <ListBox x:Name="FilesList"
-                     Classes="flat"
-                     Padding="{DynamicResource WpScrollBarGutter}"
-                     ItemsSource="{Binding Details.CommitFileRows}"
-                     IsHitTestVisible="{Binding !Details.IsCommitFilesStale}"
-                     AutoScrollToSelectedItem="False"
-                     SelectionMode="Multiple"
-                     SelectionChanged="OnFilesSelectionChanged"
-                     DoubleTapped="OnFilesDoubleTapped"
-                     Background="Transparent">
-                <ListBox.DataTemplates>
-                    <views:ReadOnlyFileRowTemplate />
-                </ListBox.DataTemplates>
-            </ListBox>
-            <GridSplitter Grid.Column="1"
+        <Grid Grid.Row="2" x:Name="BodyGrid" ColumnDefinitions="280,6,*">
+            <Border x:Name="FilesBorder" Classes="lineRight" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+                    <Border x:Name="FilesHeader" Classes="paneHeader">
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                            <TextBlock Text="Files" Classes="sh" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FilesCount"
+                                       Grid.Column="1"
+                                       Text="{Binding Details.CommitFiles.Count}"
+                                       Classes="caption muted count"
+                                       VerticalAlignment="Center" />
+                            <ToggleButton x:Name="FilesTreeToggle"
+                                          x:DataType="vm:MainWindowViewModel"
+                                          IsChecked="{Binding FilesAsTree, Mode=TwoWay}"
+                                          ToolTip.Tip="{Binding FilesAsTreeToggleTip}"
+                                          Grid.Column="3"
+                                          Classes="icon"
+                                          VerticalAlignment="Center"
+                                          AutomationProperties.Name="Show changed files as folders">
+                                <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
+                            </ToggleButton>
+                        </Grid>
+                    </Border>
+                    <ListBox x:Name="FilesList"
+                             Grid.Row="1"
+                             Classes="flat"
+                             Padding="{DynamicResource WpScrollBarGutter}"
+                             ItemsSource="{Binding Details.CommitFileRows}"
+                             IsHitTestVisible="{Binding !Details.IsCommitFilesStale}"
+                             AutoScrollToSelectedItem="False"
+                             SelectionMode="Multiple"
+                             SelectionChanged="OnFilesSelectionChanged"
+                             DoubleTapped="OnFilesDoubleTapped"
+                             Background="Transparent">
+                        <ListBox.DataTemplates>
+                            <views:ReadOnlyFileRowTemplate />
+                        </ListBox.DataTemplates>
+                    </ListBox>
+                </Grid>
+            </Border>
+            <GridSplitter x:Name="FilesSplitter"
+                          Grid.Column="1"
                           Focusable="False"
                           ResizeDirection="Columns"
-                          Background="Transparent" />
+                          Background="Transparent"
+                          DragCompleted="OnFilesSplitterDragCompleted" />
             <views:DiffPane x:Name="DiffHost"
                             Grid.Column="2"
                             Title="{Binding Details.DiffHeader}"

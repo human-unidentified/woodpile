@@ -346,6 +346,8 @@ public sealed class Settings
 
         public double CommitWindowFilesWidth { get; set; }
 
+        public double CommitWindowHeaderHeight { get; set; }
+
         public bool BrowserHistoryFirstParent { get; set; }
 
         public const bool DefaultBranchesAsTree = true;

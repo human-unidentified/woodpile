@@ -712,7 +712,24 @@ public sealed partial class MainWindow : Window
     }
 
     internal CommitWindows CommitWindows(MainWindowViewModel viewModel) =>
-        _commitWindows ??= new CommitWindows(viewModel);
+        _commitWindows ??= new CommitWindows(viewModel, this);
+
+    internal async Task ShowCommitInHistoryAsync(RepoTabViewModel tab, string sha)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || tab.IsClosed)
+        {
+            return;
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+        viewModel.ActiveTab = tab;
+        await tab.SelectCommitByShaAsync(sha);
+    }
 
     private RepoBrowserWindows BrowserWindows(MainWindowViewModel viewModel) =>
         _browserWindows ??= new RepoBrowserWindows(viewModel, OptimizeRepositoryFromBrowserAsync);
