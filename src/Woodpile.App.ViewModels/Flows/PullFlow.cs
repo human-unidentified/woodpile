@@ -171,7 +171,8 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
                 {
                     try
                     {
-                        return await tab.PullAsync(options, output, token);
+                        var kind = options.Rebase ? ProgressKind.Rewrite : ProgressKind.Local;
+                        return await tab.PullAsync(options, output, () => tab.Progress.ChangeKind(kind), token);
                     }
                     catch (UpstreamRewrittenException exception)
                     {
@@ -197,7 +198,7 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
                     return null;
                 },
                 detail,
-                kind: options.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
+                kind: ProgressKind.Network);
             if (question is null)
             {
                 return true;

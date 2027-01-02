@@ -73,8 +73,8 @@ public partial class RepoTabViewModel
     public Task<string?> FetchAsync(FetchOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         AutoFetchState.ClearAfterAsync(ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken), options.AllRemotes, CountRemotesAsync);
 
-    public Task<string?> PullAsync(PullOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        AutoFetchState.ClearAfterAsync(ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken), false, CountRemotesAsync);
+    public Task<string?> PullAsync(PullOptions options, Action<string>? onOutput = null, Action? onIntegrate = null, CancellationToken cancellationToken = default) =>
+        AutoFetchState.ClearAfterAsync(ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, onIntegrate, token), cancellationToken), false, CountRemotesAsync);
 
     public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
