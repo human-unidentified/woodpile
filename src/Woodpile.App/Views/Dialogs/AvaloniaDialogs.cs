@@ -99,6 +99,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<DiscardCopiesDialogResult?> ShowDiscardCopiesAsync(DiscardCopiesDialogRequest request) =>
         new DiscardCopiesDialog(request).ShowDialog<DiscardCopiesDialogResult?>(Owner);
 
+    public Task<SnapshotsDialogResult?> ShowSnapshotsAsync(SnapshotsDialogRequest request) =>
+        new SnapshotsDialog(request).ShowDialog<SnapshotsDialogResult?>(Owner);
+
     public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         new CommitMessageDialog(request).ShowDialog<string?>(Owner);
 
