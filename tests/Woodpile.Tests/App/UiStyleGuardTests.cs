@@ -195,7 +195,7 @@ public sealed class UiStyleGuardTests
     private static void AddDialogButtonViolations(List<Violation> violations)
     {
         var weakTexts = new[] { "Close", "OK", "Cancel" };
-        foreach (var file in Directory.GetFiles(Path.Combine(AppRoot, "Views"), "*Dialog.cs"))
+        foreach (var file in Directory.GetFiles(Path.Combine(AppRoot, "Views", "Dialogs"), "*Dialog.cs"))
         {
             var lines = File.ReadAllLines(file);
             var primary = lines
@@ -230,7 +230,7 @@ public sealed class UiStyleGuardTests
 
     private static void AddPlaceholderViolations(List<Violation> violations)
     {
-        foreach (var file in Directory.GetFiles(Path.Combine(AppRoot, "Views"), "*Dialog.cs"))
+        foreach (var file in Directory.GetFiles(Path.Combine(AppRoot, "Views", "Dialogs"), "*Dialog.cs"))
         {
             var text = File.ReadAllText(file);
             var placeholders = Regex.Matches(text, @"PlaceholderText\s*=\s*""([^""]+)""").Select(m => m.Groups[1].Value);
@@ -249,7 +249,7 @@ public sealed class UiStyleGuardTests
 
     private static void AddSettingsRowViolations(List<Violation> violations)
     {
-        var path = Path.Combine(AppRoot, "Views", "SettingsDialog.cs");
+        var path = Path.Combine(AppRoot, "Views", "Dialogs", "SettingsDialog.cs");
         var lines = File.ReadAllLines(path);
         for (var i = 0; i < lines.Length; i++)
         {

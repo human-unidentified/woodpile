@@ -24,7 +24,7 @@ public sealed class AsyncVoidGuardTests
     // guard call of its own. The test fails for an entry that is not needed any more.
     private static readonly IndirectEntry[] IndirectlyGuarded =
     [
-        new("src/Woodpile.App/Views/MainWindow.Appearance.cs", "OnSettingsClick",
+        new("src/Woodpile.App/Views/MainWindow/MainWindow.Appearance.cs", "OnSettingsClick",
             "It calls ShowSettingsDialogAsync, and that method calls RunUiAsync."),
     ];
 
