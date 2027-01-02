@@ -51,6 +51,35 @@ public sealed class InteractiveRebaseWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task Keys_TakeOutAndUndo()
+    {
+        using var repo = HistoryRepo.Create(4);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 4);
+            var (dialog, viewModel) = await OpenDialogAsync(driver);
+            var list = ListOf(dialog);
+
+            WindowDriver.Press(dialog, PhysicalKey.S);
+            WindowDriver.Press(dialog, PhysicalKey.ArrowRight);
+            WindowDriver.Press(dialog, PhysicalKey.ArrowDown);
+            WindowDriver.Press(dialog, PhysicalKey.U);
+            Assert.Equal(4, list.ItemCount);
+            Assert.Equal(0, list.SelectedIndex);
+            Assert.True(list.IsKeyboardFocusWithin);
+
+            WindowDriver.Press(dialog, PhysicalKey.Z, RawInputModifiers.Control);
+            Assert.Equal(5, list.ItemCount);
+            Assert.Equal("1 squashed", viewModel.Summary);
+            Assert.True(list.IsKeyboardFocusWithin);
+
+            viewModel.Reset();
+            dialog.Close();
+            await driver.WaitForAsync(() => !dialog.IsVisible);
+        });
+    }
+
+    [Fact]
     public async Task Escape_WithChanges_AsksAndKeepsThePlan()
     {
         using var repo = HistoryRepo.Create(3);

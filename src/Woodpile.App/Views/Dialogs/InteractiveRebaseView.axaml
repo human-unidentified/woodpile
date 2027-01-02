@@ -29,6 +29,27 @@
                      AutomationProperties.Name="Commits, the newest first"
                      SelectionChanged="OnRowSelectionChanged"
                      DoubleTapped="OnRowDoubleTapped">
+                <ListBox.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem x:Name="MessageItem"
+                                  Header="Edit message…"
+                                  InputGesture="F2"
+                                  IsEnabled="{Binding CanEditMessage}"
+                                  Click="OnEditMessageClick" />
+                        <MenuItem Header="Squash with previous"
+                                  InputGesture="S"
+                                  IsEnabled="{Binding CanSquash}"
+                                  Click="OnSquashClick" />
+                        <MenuItem Header="{Binding TakeOutText}"
+                                  InputGesture="U"
+                                  IsEnabled="{Binding CanTakeOut}"
+                                  Click="OnTakeOutClick" />
+                        <MenuItem Header="{Binding DeleteText}"
+                                  InputGesture="Delete"
+                                  IsEnabled="{Binding CanDelete}"
+                                  Click="OnDeleteClick" />
+                    </ContextMenu>
+                </ListBox.ContextMenu>
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:RebaseListItem">
                         <Grid Classes="commitRow"
@@ -98,6 +119,12 @@
                         ToolTip.ShowOnDisabled="True"
                         ToolTip.Tip="{Binding SquashTip}"
                         Click="OnSquashClick" />
+                <Button x:Name="TakeOutButton"
+                        Classes="outline"
+                        Content="{Binding TakeOutText}"
+                        IsEnabled="{Binding CanTakeOut}"
+                        ToolTip.Tip="Take the selected commit out of its group, or split the selected group. Shortcut: U"
+                        Click="OnTakeOutClick" />
                 <Button x:Name="DeleteButton"
                         Classes="outline"
                         Content="{Binding DeleteText}"
@@ -120,6 +147,12 @@
                         Click="OnMoveUpClick">
                     <controls:StrokeIcon Data="{StaticResource IconArrowUp}" />
                 </Button>
+                <Button x:Name="UndoButton"
+                        Classes="outline"
+                        Content="Undo"
+                        IsEnabled="{Binding CanUndo}"
+                        ToolTip.Tip="Undo the last change of the list. Shortcut: Ctrl+Z"
+                        Click="OnUndoClick" />
             </StackPanel>
         </Grid>
 

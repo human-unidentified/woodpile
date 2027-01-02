@@ -110,6 +110,107 @@ public sealed class RebaseEditorTests
         Assert.False(editor.HasChanges);
     }
 
+    [Fact]
+    public void TakeOut_NewestAfterSquash_RestoresThePlan()
+    {
+        var editor = Create(3);
+        editor.Squash(0);
+
+        Assert.Equal(0, editor.TakeOut(0, "c3"));
+        Assert.False(editor.HasChanges);
+    }
+
+    [Fact]
+    public void TakeOut_Oldest_GoesBelowTheGroup()
+    {
+        var editor = Create(3);
+        editor.Squash(0);
+        editor.Squash(0);
+
+        Assert.Equal(1, editor.TakeOut(0, "c1"));
+        Assert.Equal(["c1 Pick", "c2 Pick", "c3 Fixup Commit 2\n\nCommit 3"], Steps(editor));
+    }
+
+    [Fact]
+    public void TakeOut_FromThree_RebuildsTheMessage()
+    {
+        var editor = Create(3);
+        editor.Squash(0);
+        editor.Squash(0);
+
+        editor.TakeOut(0, "c2");
+
+        Assert.Equal("Commit 1\n\nCommit 3", editor.Rows[1].Message);
+    }
+
+    [Fact]
+    public void TakeOut_KeepsTheTextOfTheUser()
+    {
+        var editor = Create(3);
+        editor.Squash(0);
+        editor.Squash(0);
+        editor.SetMessage(0, "Mine");
+
+        editor.TakeOut(0, "c3");
+
+        Assert.Equal("Mine", editor.Rows[1].Message);
+        Assert.Equal("Commit 3", editor.Rows[0].Message);
+    }
+
+    [Fact]
+    public void TakeOut_RewordedCommit_KeepsItsNewMessage()
+    {
+        var editor = Create(2);
+        editor.SetMessage(0, "New");
+        editor.Squash(0);
+
+        editor.TakeOut(0, "c2");
+
+        Assert.Equal(["c1 Pick", "c2 Pick New"], Steps(editor));
+    }
+
+    [Fact]
+    public void Ungroup_DeletedGroup_KeepsTheCommitsDeleted()
+    {
+        var editor = Create(3);
+        editor.Squash(0);
+        editor.ToggleDeleted(0);
+
+        editor.Ungroup(0);
+
+        Assert.Equal(["c1 Pick", "c2 Drop", "c3 Drop"], Steps(editor));
+    }
+
+    public static TheoryData<string> Changes => ["Move", "Squash", "Delete", "Message", "Reset", "TakeOut", "Ungroup"];
+
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public void Undo_GoesBackOneStep(string change)
+    {
+        var editor = Create(4);
+        editor.Squash(0);
+        var before = Steps(editor);
+        Action act = change switch
+        {
+            "Move" => () => editor.Move(0, 1),
+            "Squash" => () => editor.Squash(0),
+            "Delete" => () => editor.ToggleDeleted(0),
+            "Message" => () => editor.SetMessage(1, "New"),
+            "Reset" => editor.Reset,
+            "TakeOut" => () => editor.TakeOut(0, "c4"),
+            _ => () => editor.Ungroup(0),
+        };
+
+        act();
+        Assert.NotEqual(before, Steps(editor));
+        editor.Undo();
+
+        Assert.Equal(before, Steps(editor));
+        editor.Undo();
+        Assert.False(editor.HasChanges);
+        Assert.False(editor.CanUndo);
+    }
+
     private static string[] Steps(RebaseEditor editor) =>
         editor.ToPlan().Steps.Select(step => $"{step.Sha} {step.Action} {step.Message}".TrimEnd()).ToArray();
 
