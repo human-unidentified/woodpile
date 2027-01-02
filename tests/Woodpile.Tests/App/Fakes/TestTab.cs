@@ -18,9 +18,10 @@ internal static class TestTab
         SyntaxService? syntax = null,
         GitRunner? runner = null,
         IPlatformShell? shell = null,
-        bool liveWatcher = false)
+        bool liveWatcher = false,
+        string? path = null)
     {
-        var session = await RepoSession.OpenAsync(runner ?? repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner ?? repo.Runner, path ?? repo.RepoPath);
         // The tests here build no path index, so the cache folder is never written.
         var tab = new RepoTabViewModel(
             session,

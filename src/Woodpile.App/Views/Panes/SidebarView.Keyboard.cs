@@ -102,10 +102,10 @@ public sealed partial class SidebarView
                         e.Handled = true;
                         await Owner.RenameBranchWithPromptAsync(tab, branch);
                     }
-                    else if (branch.IsCurrent)
+                    else if (DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent, branch.Worktree) is { } deleteBlocked)
                     {
                         e.Handled = true;
-                        viewModel.StatusMessage = DisabledActionRules.DeleteBranchBlockedReason(true)!;
+                        viewModel.StatusMessage = deleteBlocked;
                     }
                     else
                     {

@@ -73,6 +73,10 @@ public sealed class DisabledActionRulesTests
     {
         Assert.NotNull(DisabledActionRules.DeleteBranchBlockedReason(true));
         Assert.Null(DisabledActionRules.DeleteBranchBlockedReason(false));
+        Assert.Contains("Delete that worktree", DisabledActionRules.DeleteBranchBlockedReason(false, new BranchWorktree("wt", IsMissing: false)));
+        Assert.Contains("Prune", DisabledActionRules.DeleteBranchBlockedReason(false, new BranchWorktree("wt", IsMissing: true)));
+        Assert.Contains("Open that worktree", DisabledActionRules.CheckoutBlockedReason(false, new BranchWorktree("wt", IsMissing: false)));
+        Assert.Contains("Prune", DisabledActionRules.CheckoutBlockedReason(false, new BranchWorktree("wt", IsMissing: true)));
     }
 
     [Fact]

@@ -474,6 +474,9 @@ public partial class RepoTabViewModel
         return true;
     }
 
+    public BranchWorktree? WorktreeOf(string branchName) =>
+        WorktreeList.CaptureBranchWorktrees().GetValueOrDefault(branchName);
+
     private SidebarSnapshot TakeSidebarSnapshot()
     {
         var filter = SidebarFilter.Trim();
@@ -545,12 +548,14 @@ public partial class RepoTabViewModel
             else if (branches is not null)
             {
                 var branch = branches[row.FullName!];
-                var worktreePath = snapshot.Worktrees.GetValueOrDefault(branch.Name);
+                var worktree = snapshot.Worktrees.GetValueOrDefault(branch.Name);
+                var worktreePath = worktree?.Path;
                 rows.Add(branch with
                 {
                     DisplayLabel = row.Label,
                     Depth = row.Depth,
                     WorktreePath = worktreePath,
+                    IsWorktreeMissing = worktree?.IsMissing == true,
                     WorktreeTooltip = worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
                     CommitMark = new(IsShownCommit(branch.Sha, snapshot.SelectedSha)),
                 });
@@ -630,7 +635,7 @@ public partial class RepoTabViewModel
         BranchItem[] Branches,
         (string Name, string Sha)[] Remotes,
         (string Name, string Sha)[] Tags,
-        Dictionary<string, string> Worktrees,
+        Dictionary<string, BranchWorktree> Worktrees,
         SidebarFolderState Folders,
         HashSet<SidebarFolderKey> CollapsedWhileFiltering,
         string Filter,

@@ -1329,6 +1329,18 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveSettings();
     }
 
+    /// <summary>What a switch to a branch of another worktree does instead of a checkout.</summary>
+    public async Task OpenBranchWorktreeAsync(BranchWorktree worktree)
+    {
+        if (worktree.IsMissing)
+        {
+            StatusMessage = DisabledActionRules.CheckoutBlockedReason(isCurrentBranch: false, worktree)!;
+            return;
+        }
+
+        await OpenWorktreeTabAsync(worktree.Path);
+    }
+
     public void SetLayout(LayoutMode layout) => Layout = layout;
 
     public void SetSidebarMode(SidebarMode mode)

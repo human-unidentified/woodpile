@@ -50,6 +50,28 @@ public sealed class BranchFlowGitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CheckoutRemote_OfABranchInAnotherWorktree_OpensThatWorktree()
+    {
+        var linked = _repo.RepoPath + "-linked";
+        _repo.Run("worktree", "add", "--quiet", linked, "-b", "topic");
+        try
+        {
+            await _tab.LoadHistoryAsync();
+            _dialogs.Answer(new CheckoutRemoteDialogResult("topic", Track: false, CheckoutExisting: true));
+
+            await _main.Branches.CheckoutRemoteAsync(_tab, "origin/topic");
+
+            Assert.Equal(Path.GetFileName(linked), Path.GetFileName(_main.ActiveTab!.RepoPath));
+            Assert.Equal("main", _repo.Run("branch", "--show-current").StandardOutput.Trim());
+        }
+        finally
+        {
+            _main.ActiveTab?.Dispose();
+            TestDirectory.Delete(linked);
+        }
+    }
+
+    [Fact]
     public async Task CancelledCreate_AddsNothingAndSavesNothing()
     {
         var settings = File.ReadAllText(_store.SettingsPath);

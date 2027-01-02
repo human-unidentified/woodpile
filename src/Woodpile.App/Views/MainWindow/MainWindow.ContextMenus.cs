@@ -442,12 +442,18 @@ public sealed partial class MainWindow
         var menu = new MenuBuilder(flyout, RunUiAsync);
         var currentBlocked = branch.IsCurrent ? DisabledActionRules.CurrentBranchTargetReason : null;
 
+        var checkoutBlocked = DisabledActionRules.CheckoutBlockedReason(branch.IsCurrent, branch.Worktree);
         menu.Item(
             "Checkout",
             () => RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token)),
-            isEnabled: !branch.IsCurrent,
-            disabledTip: DisabledActionRules.CurrentBranchCheckoutReason,
+            isEnabled: checkoutBlocked is null,
+            disabledTip: checkoutBlocked,
             isDefault: true);
+        if (!branch.IsCurrent && branch.Worktree is { IsMissing: false } worktree)
+        {
+            menu.Item("Open worktree", () => viewModel.OpenWorktreeTabAsync(worktree.Path), isDefault: true);
+        }
+
         menu.Separator();
 
         menu.Item(
@@ -473,7 +479,7 @@ public sealed partial class MainWindow
             disabledTip: pullBlocked,
             title: "Pull");
         var fastForwardBlocked = DisabledActionRules.FastForwardBlockedReason(
-            branch.IsCurrent, upstream, hasRemoteParts, upstreamDeleted, branch.Ahead, branch.Behind);
+            branch.IsCurrent, upstream, hasRemoteParts, upstreamDeleted, branch.Ahead, branch.Behind, branch.Worktree);
         menu.Item(
             hasUpstream ? $"Fast-forward to {MenuBuilder.Literal(upstream)}" : "Fast-forward",
             () => RunProgressCommandAsync(
@@ -569,11 +575,12 @@ public sealed partial class MainWindow
             "Rename…",
             () => RenameBranchWithPromptAsync(tab, branch),
             gesture: new KeyGesture(Key.F2));
+        var deleteBlocked = DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent, branch.Worktree);
         menu.Item(
             "Delete…",
             () => viewModel.Branches.DeleteAsync(tab, branch),
-            isEnabled: !branch.IsCurrent,
-            disabledTip: DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent),
+            isEnabled: deleteBlocked is null,
+            disabledTip: deleteBlocked,
             gesture: new KeyGesture(Key.Delete),
             foreground: LookupBrush("WpDangerBrush"));
 

@@ -44,6 +44,44 @@ public sealed class DefaultMenuItemWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task BranchOfAnotherWorktree_OffersOpenWorktreeInsteadOfCheckout()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.Commit("First");
+        var linked = repo.RepoPath + "-linked";
+        repo.Run("worktree", "add", "--quiet", linked, "-b", "side");
+        try
+        {
+            await app.RunAsync(async driver =>
+            {
+                await driver.OpenAsync(repo, commits: 1);
+                driver.ViewModel.SidebarBranchesExpanded = true;
+                await driver.WaitForAsync(() => BranchRow(driver, "side") is { Bounds.Width: > 0, DataContext: BranchItem { IsInWorktree: true } });
+                BranchRow(driver, "side")!.RaiseEvent(new ContextRequestedEventArgs());
+
+                var open = await WaitForMenuItemAsync(driver, driver.Window, "Open worktree");
+                var checkout = await WaitForMenuItemAsync(driver, driver.Window, "Checkout");
+                var delete = await WaitForMenuItemAsync(driver, driver.Window, "Delete…");
+
+                Assert.False(checkout.IsEnabled);
+                Assert.False(delete.IsEnabled);
+                Assert.Same(open, Assert.Single(BoldItems(driver.Window)));
+                await CloseMenuAsync(driver, driver.Window, "Checkout");
+
+                BranchRow(driver, "side")!.FindAncestorOfType<ListBoxItem>()!.Focus(NavigationMethod.Directional);
+                WindowDriver.Press(driver.Window, PhysicalKey.Enter);
+
+                await driver.WaitForAsync(() => Path.GetFileName(driver.Tab.RepoPath) == Path.GetFileName(linked));
+            });
+        }
+        finally
+        {
+            TestDirectory.Delete(linked);
+        }
+    }
+
+    [Fact]
     public async Task CurrentBranch_HasNoBoldItem()
     {
         using var repo = new TempRepo();

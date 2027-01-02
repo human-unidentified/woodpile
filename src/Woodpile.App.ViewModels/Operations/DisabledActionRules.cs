@@ -4,8 +4,17 @@ namespace Woodpile.App.ViewModels;
 
 public static class DisabledActionRules
 {
-    public static string? DeleteBranchBlockedReason(bool isCurrentBranch) =>
-        isCurrentBranch ? "Cannot delete the current branch. Switch to another branch first." : null;
+    public static string? DeleteBranchBlockedReason(bool isCurrentBranch, BranchWorktree? worktree = null) =>
+        isCurrentBranch ? "Cannot delete the current branch. Switch to another branch first."
+        : OtherWorktreeReason(worktree, "Delete that worktree first, or check out another branch in it.");
+
+    public static string? CheckoutBlockedReason(bool isCurrentBranch, BranchWorktree? worktree) =>
+        isCurrentBranch ? CurrentBranchCheckoutReason : OtherWorktreeReason(worktree, "Open that worktree.");
+
+    private static string? OtherWorktreeReason(BranchWorktree? worktree, string advice) =>
+        worktree is null ? null
+        : worktree.IsMissing ? $"The branch is checked out in the worktree {worktree.Path}, and that folder is missing. Use Prune missing worktrees first."
+        : $"The branch is checked out in the worktree {worktree.Path}. {advice}";
 
     /// <param name="operationReason">Why the current branch cannot be reset now. Only a history backup resets it.</param>
     public static string? RestoreBackupBlockedReason(RewriteBackup backup, IEnumerable<string> localBranches, string? operationReason) =>
@@ -81,8 +90,10 @@ public static class DisabledActionRules
         : null;
 
     public static string? FastForwardBlockedReason(
-        bool isCurrent, string? upstream, bool onRemote, bool upstreamDeleted, int ahead, int behind) =>
+        bool isCurrent, string? upstream, bool onRemote, bool upstreamDeleted, int ahead, int behind,
+        BranchWorktree? worktree = null) =>
         isCurrent ? "This is the current branch. Use Pull."
+        : worktree is not null ? OtherWorktreeReason(worktree, "Open that worktree and use Pull.")
         : string.IsNullOrEmpty(upstream) ? NoUpstreamReason
         : upstreamDeleted ? DeletedUpstreamReason(upstream)
         : !onRemote ? "The upstream is not a branch on a remote."
