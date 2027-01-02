@@ -435,7 +435,7 @@ public sealed partial class MainWindow
         flyout.Items.Add(menuItem);
     }
 
-    private async void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal async void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -452,7 +452,7 @@ public sealed partial class MainWindow
         }, "Branch actions");
     }
 
-    private async Task ShowBranchContextMenuAsync(
+    internal async Task ShowBranchContextMenuAsync(
         Control anchor,
         BranchItem branch,
         MainWindowViewModel viewModel,
@@ -608,10 +608,10 @@ public sealed partial class MainWindow
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
-    private static void SetDisabledHint(MenuFlyout flyout, string? reason) =>
+    internal static void SetDisabledHint(MenuFlyout flyout, string? reason) =>
         SetDisabledHint(flyout.Items[^1] as MenuItem, reason);
 
-    private static void SetDisabledHint(MenuItem? item, string? reason)
+    internal static void SetDisabledHint(MenuItem? item, string? reason)
     {
         if (item is null || reason is null)
         {

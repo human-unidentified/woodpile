@@ -32,7 +32,7 @@ public sealed partial class MainWindow
         }, "New tag");
     }
 
-    private async void OnTagContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal async void OnTagContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
         }, "Tag actions");
     }
 
-    private async Task ShowTagContextMenuAsync(
+    internal async Task ShowTagContextMenuAsync(
         Control anchor,
         SidebarRefItem item,
         MainWindowViewModel viewModel,
@@ -97,7 +97,7 @@ public sealed partial class MainWindow
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
-    private async void OnRemoteBranchContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal async void OnRemoteBranchContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -114,7 +114,7 @@ public sealed partial class MainWindow
         }, "Remote branch actions");
     }
 
-    private async Task ShowRemoteBranchContextMenuAsync(
+    internal async Task ShowRemoteBranchContextMenuAsync(
         Control anchor,
         SidebarRefItem item,
         RepoTabViewModel tab,
@@ -228,12 +228,12 @@ public sealed partial class MainWindow
             kind: ProgressKind.Rewrite);
     }
 
-    private async void OnRemoteBranchDoubleTapped(object? sender, TappedEventArgs e)
+    internal async void OnRemoteBranchDoubleTapped(object? sender, TappedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
             if (sender is not Control { DataContext: SidebarRefItem item } control
-                || !IsWithin(control, RemoteBranchesList)
+                || !IsWithin(control, SidebarBorder.RemoteBranchesList)
                 || string.IsNullOrEmpty(item.Name)
                 || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
@@ -267,7 +267,7 @@ public sealed partial class MainWindow
         }, "Stash");
     }
 
-    private async void OnStashEntryClick(object? sender, RoutedEventArgs e)
+    internal async void OnStashEntryClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: StashItem entry }
             && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
@@ -276,7 +276,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnStashContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal void OnStashContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Button { DataContext: StashItem entry } button
             || DataContext is not MainWindowViewModel viewModel
@@ -289,7 +289,7 @@ public sealed partial class MainWindow
         ShowStashContextMenu(button, entry, viewModel, tab, showAtPointer: true);
     }
 
-    private void ShowStashContextMenu(
+    internal void ShowStashContextMenu(
         Button button,
         StashItem entry,
         MainWindowViewModel viewModel,

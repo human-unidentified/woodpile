@@ -8,7 +8,7 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private void OnWorktreeContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal void OnWorktreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Button { DataContext: WorktreeItem item } button
             || DataContext is not MainWindowViewModel viewModel
@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnPruneWorktreesClick(object? sender, RoutedEventArgs e)
+    internal async void OnPruneWorktreesClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e)
+    internal async void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
@@ -125,7 +125,7 @@ public sealed partial class MainWindow
         }, "Submodule");
     }
 
-    private void OnSubmoduleContextRequested(object? sender, ContextRequestedEventArgs e)
+    internal void OnSubmoduleContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Button { DataContext: SubmoduleItem item } button
             || DataContext is not MainWindowViewModel viewModel
@@ -151,7 +151,7 @@ public sealed partial class MainWindow
         flyout.ShowAt(button, showAtPointer: true);
     }
 
-    private async Task OpenSubmoduleAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, SubmoduleItem item)
+    internal async Task OpenSubmoduleAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, SubmoduleItem item)
     {
         if (item.IsUninitialized)
         {
@@ -177,7 +177,7 @@ public sealed partial class MainWindow
             tab.RepoPath,
             item.Path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
 
-    private async void OnWorktreeClick(object? sender, RoutedEventArgs e)
+    internal async void OnWorktreeClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
         {

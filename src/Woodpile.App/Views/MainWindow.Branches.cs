@@ -15,7 +15,7 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private async Task RenameBranchWithPromptAsync(RepoTabViewModel tab, BranchItem branch)
+    internal async Task RenameBranchWithPromptAsync(RepoTabViewModel tab, BranchItem branch)
     {
         var newName = await new RenameBranchDialog(branch.Name, await tab.GetLocalBranchNamesAsync(), (name, token) =>
             new BranchOps(tab.Session.Runner).IsValidNameAsync(tab.RepoPath, name, token)).ShowDialog<string?>(this);
