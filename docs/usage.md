@@ -23,12 +23,26 @@ The Off layout shows History only. To compare two commits, use the Bottom or the
 Apart from the Git operations that you start, Woodpile writes only this into your repositories:
 
 - backup refs `refs/woodpile/backup/*` before a history edit and before a discard of tracked edits;
+- snapshot refs `refs/woodpile/snapshots/*` with your unsaved work, see [Snapshots of unsaved work](#snapshots-of-unsaved-work);
 - a `woodpile-discard-*` copy of the file in the Git folder during a discard of a hunk or lines; it stays only when the discard does not finish, and the status bar then shows it;
 - `woodpile.json` in the Git folder of a worktree, and the branch description in the Git config, for worktree labels;
 - a `/.worktrees/` line in `.git/info/exclude` when you create a worktree in the default location;
 - Git settings and a commit-graph when you accept a fix from the repository health checks.
 
 Woodpile runs your installed `git` for every operation. It has no network code of its own and sends no telemetry.
+
+## Snapshots of unsaved work
+
+Woodpile saves the unsaved work of each open repository every 5 minutes. A snapshot is a hidden commit under `refs/woodpile/snapshots/`. It has the staged, unstaged and new files. Your files, the index and the branch do not change.
+
+- `Actions`, `Snapshots…` lists the snapshots. There you save one now, restore one or delete it.
+- A restore writes only the files that had unsaved work. It saves their current content in a new snapshot first. It deletes no file and does not change the index.
+- A snapshot does not have ignored files, files inside submodules, files over 10 MB and files that another program locks. The list shows the number of skipped files, and the tooltip names them.
+- If a file has both staged and unstaged changes, the snapshot has only the content on disk.
+- Woodpile makes no automatic snapshot when the unsaved files are larger than 500 MB together.
+- After an automatic snapshot, Woodpile deletes snapshots older than 7 days and keeps the last 20 automatic ones of each branch. The newest snapshot always stays.
+
+`Settings`, `General` has the interval, the limits and the largest file size. An interval of `0` turns the automatic snapshots off.
 
 ## Close questions
 
