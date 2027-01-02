@@ -550,7 +550,8 @@ public partial class RepoTabViewModel
                 {
                     DisplayLabel = row.Label,
                     Depth = row.Depth,
-                    WorktreePath = worktree?.Path, IsWorktreeMissing = worktree?.IsMissing == true,
+                    WorktreePath = worktree?.Path,
+                    IsWorktreeMissing = worktree?.IsMissing == true,
                     WorktreeTooltip = worktree is null ? null : $"Checked out in worktree: {worktree.Path}",
                     CommitMark = new(IsShownCommit(branch.Sha, snapshot.SelectedSha)),
                 });
