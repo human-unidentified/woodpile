@@ -92,6 +92,7 @@
                                        VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="5"
+                                       Margin="{StaticResource WpInlineGap}"
                                        Text="{Binding Author}"
                                        Classes="caption muted"
                                        VerticalAlignment="Center"
