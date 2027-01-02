@@ -1,6 +1,7 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 using static Woodpile.Tests.Git.Ops.RemoteTestHelpers;
 
@@ -63,6 +64,27 @@ public sealed class PullTwoStepsGitTests : IDisposable
         _repo.WriteFile("file.txt", "edited");
 
         await AssertLikeGitPullAsync(strategy, autostash: false);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PullRebase_LocalChangesWithoutAutostash_IsRefusedBeforeTheFetch(bool staged)
+    {
+        Push("remote.txt", "remote");
+        _repo.WriteFile("file.txt", "edited");
+        if (staged)
+        {
+            _repo.Run("add", "file.txt");
+        }
+
+        var tracking = _repo.Run("rev-parse", "origin/main").StandardOutput;
+
+        var error = await Assert.ThrowsAsync<GitException>(() => new RemoteOps(_repo.Runner).PullWithOptionsAsync(
+            _repo.RepoPath, new PullOptions(Rebase: true), cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Contains("cannot pull with rebase", error.StandardError, StringComparison.Ordinal);
+        Assert.Equal(tracking, _repo.Run("rev-parse", "origin/main").StandardOutput);
     }
 
     [Fact]

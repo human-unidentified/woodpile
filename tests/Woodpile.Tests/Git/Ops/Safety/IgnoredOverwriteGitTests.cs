@@ -381,7 +381,17 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
             IgnoreSecret(repo);
             repo.WriteFile(Secret, Mine);
 
-            await AssertRefusedAsync(() => PullAsync(repo, way), repo: repo);
+            if (autostash == "false" && way != "merge")
+            {
+                // As "git pull", the pull refuses the changed tree before it fetches the commits to check.
+                var error = await Assert.ThrowsAsync<GitException>(() => PullAsync(repo, way));
+                Assert.Contains("cannot pull with rebase", error.StandardError, StringComparison.Ordinal);
+                Assert.Equal(Mine, ReadText(repo, Secret));
+            }
+            else
+            {
+                await AssertRefusedAsync(() => PullAsync(repo, way), repo: repo);
+            }
 
             Assert.Equal("edited\n", ReadText(repo, "file.txt"));
         });
