@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.Fixtures;
 using static Woodpile.Tests.Git.Ops.RewriteTestHelpers;
@@ -165,6 +166,55 @@ public sealed class SubmoduleReplacedGitTests : IDisposable
 
         await AssertRefusedAsync(() =>
             new RewriteOps(_repo.Runner).RewordAsync(_repo.RepoPath, target, "New message", AppExecutableLocator.Locate()));
+    }
+
+    [Theory]
+    [InlineData("revert")]
+    [InlineData("pull ff")]
+    [InlineData("pull merge")]
+    [InlineData("pull rebase")]
+    [InlineData("abort")]
+    public async Task OtherCommands_WithAFileInPlaceOfASubmodule_KeepLocalFiles(string way)
+    {
+        var merges = new MergeOps(_repo.Runner);
+        CommitFile("file.txt");
+        switch (way)
+        {
+            case "revert":
+                CommitFile(SubmodulePath);
+                _repo.Run("rm", "--quiet", SubmodulePath);
+                CommitSubmodule();
+                await AssertRefusedAsync(() => merges.RevertAsync(_repo.RepoPath, Head(_repo)));
+                break;
+
+            case "abort":
+                CommitFile(SubmodulePath);
+                _repo.Run("switch", "--quiet", "-c", "side");
+                _repo.Run("rm", "--quiet", SubmodulePath);
+                _repo.WriteFile("file.txt", "side\n");
+                CommitSubmodule();
+                _repo.Run("switch", "--quiet", "main");
+                _repo.WriteFile("file.txt", "main\n");
+                _repo.Commit("Main");
+                await merges.MergeAsync(_repo.RepoPath, "side", cancellationToken: TestContext.Current.CancellationToken);
+                _repo.Run("submodule", "--quiet", "update", "--init");
+                await AssertRefusedAsync(() => merges.AbortAsync(_repo.RepoPath, RepoState.Merging));
+                break;
+
+            default:
+                CommitSubmodule();
+                ReplaceSubmoduleOnSide();
+                _repo.Run("config", "branch.main.remote", ".");
+                _repo.Run("config", "branch.main.merge", "refs/heads/side");
+                if (way != "pull ff")
+                {
+                    CommitFile("own.txt");
+                }
+
+                await AssertRefusedAsync(() => new RemoteOps(_repo.Runner).PullWithOptionsAsync(
+                    _repo.RepoPath, new PullOptions(Rebase: way == "pull rebase")));
+                break;
+        }
     }
 
     private async Task RunAsync(string way)
