@@ -231,7 +231,7 @@ public sealed class RebaseEditor
     private int Merge(int index, int into)
     {
         var (newer, older) = index < into ? (_rows[index], _rows[into]) : (_rows[into], _rows[index]);
-        _rows[into] = new RebaseRow([.. older.Commits, .. newer.Commits], $"{older.Message.TrimEnd()}\n\n{newer.Message.TrimEnd()}");
+        _rows[into] = new RebaseRow([.. older.Commits, .. newer.Commits], JoinMessages([older.Message, newer.Message]));
         _rows.RemoveAt(index);
         return index < into ? into - 1 : into;
     }
@@ -255,8 +255,10 @@ public sealed class RebaseEditor
         group.Message.ReplaceLineEndings("\n").TrimEnd() != JoinMessages(group.Commits);
 
     private string JoinMessages(IEnumerable<RebaseCommit> commits) =>
-        string.Join("\n\n", commits.Select(commit =>
-            _messages.GetValueOrDefault(commit.Sha, commit.Message).ReplaceLineEndings("\n").TrimEnd()));
+        JoinMessages(commits.Select(commit => _messages.GetValueOrDefault(commit.Sha, commit.Message)));
+
+    private static string JoinMessages(IEnumerable<string> messages) =>
+        string.Join("\n\n", messages.Select(message => message.ReplaceLineEndings("\n").TrimEnd()).Where(message => message.Length > 0));
 
     private List<RebaseRow> CreateRows() => _range.Commits.Select(commit => new RebaseRow([commit])).ToList();
 }
