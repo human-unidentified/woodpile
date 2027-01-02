@@ -26,13 +26,6 @@ public sealed partial class MainWindow : Window
     private const double ListHeightRatio = 0.4;
     private const double ConflictListMaxHeight = 140;
     private const double ProgressLogMinHeight = 110;
-    private const double BottomCommitHeaderHeightRatio = 0.45;
-    // The splitter above the Files label and the space around the label.
-    private const double FilesLabelMargin = 16;
-    // Message lines in the header and file rows below it, from the normal form to the compact ones.
-    private static readonly (int BodyLines, int FileRows)[] BottomDetailsForms = [(2, 3), (1, 2)];
-    private static readonly (int BodyLines, int FileRows)[] FixedDetailsForms = [(3, 3), (2, 2), (1, 2)];
-    private const double MinClickTargetHeight = 24;
 
     private LayoutMode _currentLayout = LayoutMode.Bottom;
     private bool _sidebarOverlayOpen;
