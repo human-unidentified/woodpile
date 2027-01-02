@@ -9,6 +9,7 @@ public static class RebaseTodoWriter
 {
     private const int MinShaLength = 4;
     private const char DamagedCharacter = (char)0xFFFD;
+    private const string LabelPrefix = "woodpile-";
     private const string SkipTestStart = "test \"$(git rev-parse ";
     private const string AmendCommand = " || git -c i18n.commitEncoding=UTF-8 commit --amend --only --allow-empty --cleanup=whitespace -F ";
 
@@ -75,7 +76,7 @@ public static class RebaseTodoWriter
                 picks++;
                 if (GroupHasMessage(plan.Steps, i))
                 {
-                    label = $"woodpile-{number}";
+                    label = $"{LabelPrefix}{number}";
                     lines.Add($"label {label}");
                 }
             }
@@ -139,6 +140,33 @@ public static class RebaseTodoWriter
 
         File.WriteAllText(todoPath, planned, TextEncodings.Utf8NoBom);
         return true;
+    }
+
+    /// <returns>The ref of the commit before the group whose first commit stopped the rebase, or null.</returns>
+    internal static string? FindStoppedGroupStart(string gitDirectory)
+    {
+        var done = Path.Combine(gitDirectory, "rebase-merge", "done");
+        var label = File.Exists(done)
+            ? File.ReadLines(done).Where(line => line.Length > 0).Reverse()
+                .SkipWhile(line => line.StartsWith("pick ", StringComparison.Ordinal)).FirstOrDefault()
+            : null;
+        return label?.StartsWith($"label {LabelPrefix}", StringComparison.Ordinal) == true
+            ? $"refs/rewritten/{label["label ".Length..].Trim()}"
+            : null;
+    }
+
+    /// <summary>
+    /// Makes the next commit of a group its first one. Call it when git goes on without the first commit:
+    /// git would put the rest of the group into the older commit before it.
+    /// </summary>
+    internal static void StartGroupWithNextCommit(string gitDirectory)
+    {
+        var path = Path.Combine(gitDirectory, "rebase-merge", "git-rebase-todo");
+        var todo = File.ReadAllText(path);
+        if (todo.StartsWith("fixup ", StringComparison.Ordinal))
+        {
+            File.WriteAllText(path, $"pick {todo["fixup ".Length..]}", TextEncodings.Utf8NoBom);
+        }
     }
 
     private static List<string> ReadCommits(string todo) =>

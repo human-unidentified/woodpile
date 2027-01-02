@@ -18,6 +18,7 @@
 - History of a submodule names it as a submodule, and `Browse files` opens it as a submodule.
 - A merged branch is no longer reported as not merged when git has `column.ui=always`.
 - Continue and Skip after a conflict in a rebase or a cherry-pick no longer remove the lines of a commit message that start with `#`.
+- Skip, or Continue with no changes left, on the first commit of a squash group in a rebase no longer puts the rest of the group into the older commit.
 - `Discard` works when a link to a folder replaced a tracked file. The folder behind the link stays as it is. When a link to a folder is higher in the path, the message says to remove the link.
 
 ## [0.8.0] - 2027-01-02

@@ -146,6 +146,8 @@ public sealed class MergeOps
                 await SkipLastFixupAsync(repoPath, gitDir, message, onOutput, cancellationToken).ConfigureAwait(false);
                 return;
             }
+
+            await KeepStoppedGroupApartAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
         }
 
         await _runner.RunAsync(
@@ -174,6 +176,29 @@ public sealed class MergeOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    private async Task KeepStoppedGroupApartAsync(string repoPath, string gitDir, CancellationToken cancellationToken)
+    {
+        if (RebaseTodoWriter.FindStoppedGroupStart(gitDir) is not { } start)
+        {
+            return;
+        }
+
+        var commits = await _runner.RunAsync(
+            repoPath, ["rev-parse", "HEAD", start], new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
+        // They differ when the user committed the stopped commit by hand.
+        if (commits.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is [var head, var before] && head == before)
+        {
+            RebaseTodoWriter.StartGroupWithNextCommit(gitDir);
+        }
+    }
+
+    private async Task<bool> HasNoChangesAsync(string repoPath, string[] range, CancellationToken cancellationToken) =>
+        (await _runner.RunAsync(
+            repoPath,
+            ["diff", "--quiet", "--ignore-submodules", .. range, "--"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+            cancellationToken: cancellationToken).ConfigureAwait(false)).ExitCode == 0;
+
     private async Task<string> ReadGitDirAsync(string repoPath, CancellationToken cancellationToken) =>
         (await _runner.RunAsync(repoPath, ["rev-parse", "--absolute-git-dir"], cancellationToken: cancellationToken).ConfigureAwait(false))
             .StandardOutput.Trim();
@@ -199,9 +224,15 @@ public sealed class MergeOps
         if (state == RepoState.Rebasing)
         {
             await new OverwriteCheck(_runner).ForRebaseContinueAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            var arguments = await StoppedMessage
-                .PrepareRebaseAsync(await ReadGitDirAsync(repoPath, cancellationToken).ConfigureAwait(false), cancellationToken)
-                .ConfigureAwait(false);
+            var gitDir = await ReadGitDirAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            // git drops the stopped commit when its conflicts were resolved to no changes.
+            if (await HasNoChangesAsync(repoPath, ["--cached", "HEAD"], cancellationToken).ConfigureAwait(false)
+                && await HasNoChangesAsync(repoPath, [], cancellationToken).ConfigureAwait(false))
+            {
+                await KeepStoppedGroupApartAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
+            }
+
+            var arguments = await StoppedMessage.PrepareRebaseAsync(gitDir, cancellationToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
                 [.. arguments, "rebase", "--continue"],
