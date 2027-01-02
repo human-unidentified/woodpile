@@ -1016,6 +1016,31 @@
         <Setter Property="Background" Value="{DynamicResource WpInputBrush}" />
     </Style>
 
+    <!-- A splitter is invisible until the pointer is on it. -->
+    <Style Selector="GridSplitter">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}">
+                    <Rectangle Name="HoverLine"
+                               Fill="{DynamicResource WoodpileAccentTextBrush}"
+                               IsVisible="False" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="GridSplitter[ResizeDirection=Columns] /template/ Rectangle#HoverLine">
+        <Setter Property="Width" Value="2" />
+    </Style>
+    <Style Selector="GridSplitter[ResizeDirection=Rows] /template/ Rectangle#HoverLine">
+        <Setter Property="Height" Value="2" />
+    </Style>
+    <Style Selector="GridSplitter:pointerover /template/ Rectangle#HoverLine">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="GridSplitter:pressed /template/ Rectangle#HoverLine">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+
     <!-- Panels -->
     <Style Selector="Border.paneBar">
         <Setter Property="Padding" Value="12,8" />

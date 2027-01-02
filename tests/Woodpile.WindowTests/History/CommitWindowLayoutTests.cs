@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
@@ -83,6 +85,33 @@ public sealed class CommitWindowLayoutTests(HeadlessApp app)
             WindowDriver.Click(target, times: 2);
             await driver.WaitForIdleAsync();
             Assert.Equal(auto, header.Bounds.Height, 1.0);
+        });
+    }
+
+    [Theory]
+    [InlineData("FilesSplitter", 2, double.NaN)]
+    [InlineData("HeaderSplitter", double.NaN, 2)]
+    public async Task HoveredSplitter_ShowsALineAndKeepsTheLayout(string name, double width, double height)
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 3);
+            var window = await OpenAsync(driver, tab, Row(tab, 0));
+            await driver.WaitForIdleAsync();
+            var splitter = window.FindControl<GridSplitter>(name)!;
+            var line = splitter.GetVisualDescendants().OfType<Rectangle>().Single();
+            var diff = window.FindControl<DiffPane>("DiffHost")!;
+            var before = diff.Bounds;
+            Assert.False(line.IsVisible);
+
+            window.MouseMove(WindowDriver.CenterOf(splitter));
+            await driver.WaitForIdleAsync();
+
+            Assert.True(line.IsVisible);
+            Assert.Equal(width, line.Width);
+            Assert.Equal(height, line.Height);
+            Assert.Equal(before, diff.Bounds);
         });
     }
 
