@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
+using Woodpile.Git.Model;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -40,6 +41,15 @@ public sealed class DiffArrowsWindowTests(HeadlessApp app)
             var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().Single();
             await driver.WaitForAsync(() => scroll.Extent.Height > scroll.Viewport.Height);
             Assert.False(previous.IsEffectivelyEnabled);
+
+            // The marks of the scroll bar: removed lines on the left, added on the right, one for each group.
+            await driver.WaitForAsync(() => view.DrawnChangeMarks.Count > 0);
+            var removed = view.DrawnChangeMarks.Where(mark => mark.Kind == DiffLineKind.Removed).ToList();
+            var added = view.DrawnChangeMarks.Where(mark => mark.Kind == DiffLineKind.Added).ToList();
+            Assert.Equal(16, removed.Count);
+            Assert.Equal(16, added.Count);
+            Assert.True(removed[0].Place.X < added[0].Place.X);
+            Assert.All(view.DrawnChangeMarks, mark => Assert.InRange(mark.Place.Bottom, 0, scroll.Bounds.Height + 2));
 
             // Eight groups in each of the two files.
             var offsets = new List<double>();
