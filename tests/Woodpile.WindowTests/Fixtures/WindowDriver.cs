@@ -164,6 +164,22 @@ public sealed class WindowDriver(MainWindow window)
         target.MouseMove(default);
     }
 
+    /// <summary>Presses the left button on the control, moves to the point and releases the button there.</summary>
+    public static void Drag(Control from, Func<Point> to)
+    {
+        var target = WindowOf(from);
+        Press(from, MouseButton.Left);
+        target.MouseMove(to(), RawInputModifiers.LeftMouseButton);
+        target.MouseUp(to(), MouseButton.Left);
+    }
+
+    public static void Press(Control control, MouseButton button)
+    {
+        var target = WindowOf(control);
+        target.MouseMove(CenterOf(control));
+        target.MouseDown(CenterOf(control), button);
+    }
+
     private static bool IsUnder(Control control, IInputElement? hit)
     {
         for (var visual = hit as Visual; visual is not null; visual = visual.GetVisualParent())

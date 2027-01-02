@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Avalonia.Headless;
+using Woodpile.Git.Blame;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -202,6 +203,147 @@ public sealed class RepositoryTabsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.Tabs[1], tabs[0]) && IsInView(driver, tabs[0]));
         });
     }
+
+    [Fact]
+    public Task Drag_OfAnInactiveTab_ActivatesAndMovesIt() => WithTwoTabsAsync(async (driver, tabs, rows) =>
+    {
+        WindowDriver.Drag(Title(rows[0]), () => RightOf(rows[1]));
+
+        await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.Tabs[1], tabs[0]));
+        Assert.Same(tabs[0], driver.ViewModel.ActiveTab);
+    });
+
+    [Fact]
+    public Task Drag_OfTheActiveTab_MovesItAndKeepsItActive() => WithTwoTabsAsync(async (driver, tabs, rows) =>
+    {
+        var changes = 0;
+        driver.ViewModel.PropertyChanged += (_, e) =>
+            changes += e.PropertyName == nameof(MainWindowViewModel.ActiveTab) ? 1 : 0;
+
+        WindowDriver.Drag(Title(rows[1]), () => LeftOf(rows[0]));
+
+        await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.Tabs[0], tabs[1]));
+        Assert.Same(tabs[1], driver.ViewModel.ActiveTab);
+        Assert.Equal(0, changes);
+    });
+
+    [Fact]
+    public Task SmallMove_IsAClick() => WithTwoTabsAsync((driver, tabs, rows) =>
+    {
+        var start = WindowDriver.CenterOf(Title(rows[0]));
+
+        WindowDriver.Drag(Title(rows[0]), () => start.WithX(start.X + 5));
+
+        Assert.Equal(tabs, driver.ViewModel.Tabs);
+        Assert.Same(tabs[0], driver.ViewModel.ActiveTab);
+        Assert.DoesNotContain("dragging", rows[0].Classes);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Escape_CancelsTheDragAndKeepsBlameOpen() => WithTwoTabsAsync(async (driver, tabs, rows) =>
+    {
+        await tabs[1].OpenBlameAsync(new BlameTarget("file.txt"));
+        await driver.WaitForAsync(() => tabs[1].IsBlameView);
+        WindowDriver.Press(Title(rows[1]), MouseButton.Left);
+        driver.Window.MouseMove(LeftOf(rows[0]), RawInputModifiers.LeftMouseButton);
+        Assert.Contains("dragging", rows[1].Classes);
+
+        driver.Press(PhysicalKey.Escape);
+        driver.Window.MouseUp(LeftOf(rows[0]), MouseButton.Left);
+
+        Assert.DoesNotContain("dragging", rows[1].Classes);
+        Assert.Equal(tabs, driver.ViewModel.Tabs);
+        Assert.True(tabs[1].IsBlameView);
+    });
+
+    [Fact]
+    public Task CaptureLost_CancelsTheDrag() => WithTwoTabsAsync((driver, tabs, rows) =>
+    {
+        IPointer? pointer = null;
+        driver.Window.AddHandler(InputElement.PointerMovedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+        WindowDriver.Press(Title(rows[0]), MouseButton.Left);
+        driver.Window.MouseMove(RightOf(rows[1]), RawInputModifiers.LeftMouseButton);
+        Assert.Contains("dragging", rows[0].Classes);
+
+        pointer!.Capture(null);
+        driver.Window.MouseUp(RightOf(rows[1]), MouseButton.Left);
+
+        Assert.DoesNotContain("dragging", rows[0].Classes);
+        Assert.Equal(tabs, driver.ViewModel.Tabs);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task PressOnTheCloseButton_DoesNotDrag() => WithTwoTabsAsync((driver, tabs, rows) =>
+    {
+        var close = rows[0].GetVisualDescendants().OfType<Button>()
+            .Single(button => AutomationProperties.GetName(button) == "Close tab");
+
+        WindowDriver.Drag(close, () => RightOf(rows[1]));
+
+        Assert.Equal(tabs, driver.ViewModel.Tabs);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task MiddleButton_DoesNotDrag() => WithTwoTabsAsync((driver, tabs, rows) =>
+    {
+        WindowDriver.Press(Title(rows[0]), MouseButton.Middle);
+        driver.Window.MouseMove(RightOf(rows[1]), RawInputModifiers.MiddleMouseButton);
+        driver.Window.MouseUp(RightOf(rows[1]), MouseButton.Middle);
+
+        Assert.Equal(tabs, driver.ViewModel.Tabs);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public async Task DragToTheEdge_ScrollsTheTabs()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        using var third = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tabs = await OpenNarrowAsync(driver, first, second, third);
+            var left = await WaitForScrollButtonAsync(driver, "Scroll tabs left");
+            await driver.WaitForAsync(() => IsInView(driver, tabs[2]) && left.IsEnabled);
+            var list = driver.Find<RepositoryTabsView>("RepositoryTabsHost").FindControl<ListBox>("TabsList")!;
+            var edge = list.TranslatePoint(new Point(2, list.Bounds.Height / 2), driver.Window)!.Value;
+
+            WindowDriver.Press(Title(await WaitForRowAsync(driver, tabs[2])), MouseButton.Left);
+            driver.Window.MouseMove(edge, RawInputModifiers.LeftMouseButton);
+            await driver.WaitForAsync(() => !left.IsEnabled);
+            var line = driver.Find<RepositoryTabsView>("RepositoryTabsHost").FindControl<Border>("DropLine")!;
+            await driver.WaitForAsync(() => line.IsVisible && Canvas.GetLeft(line) >= 0);
+            driver.Window.MouseUp(edge, MouseButton.Left);
+
+            await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.Tabs[0], tabs[2]));
+        });
+    }
+
+    private async Task WithTwoTabsAsync(Func<WindowDriver, RepoTabViewModel[], ListBoxItem[], Task> test)
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var firstTab = await driver.OpenAsync(first, commits: 1);
+            var secondTab = await driver.OpenAsync(second, commits: 1);
+            ListBoxItem[] rows = [await WaitForRowAsync(driver, firstTab), await WaitForRowAsync(driver, secondTab)];
+            await driver.WaitForIdleAsync();
+            await test(driver, [firstTab, secondTab], rows);
+        });
+    }
+
+    private static TextBlock Title(ListBoxItem row) =>
+        row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == ((RepoTabViewModel)row.DataContext!).Title);
+
+    private static Point LeftOf(ListBoxItem row) =>
+        row.TranslatePoint(new Point(4, row.Bounds.Height / 2), WindowDriver.WindowOf(row))!.Value;
+
+    private static Point RightOf(ListBoxItem row) =>
+        row.TranslatePoint(new Point(row.Bounds.Width - 4, row.Bounds.Height / 2), WindowDriver.WindowOf(row))!.Value;
 
     private static async Task<RepoTabViewModel[]> OpenNarrowAsync(WindowDriver driver, params TempRepo[] repos)
     {
