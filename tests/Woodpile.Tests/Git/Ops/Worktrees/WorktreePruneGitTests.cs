@@ -100,6 +100,19 @@ public sealed class WorktreePruneGitTests : IDisposable
     }
 
     [Fact]
+    public async Task PruneThatCannotStartGit_KeepsNoBackup()
+    {
+        CommitInWorktree();
+        TestDirectory.Delete(_path);
+
+        await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() => _worktrees.PruneAsync(
+            _repo.RepoPath, _ => throw new System.ComponentModel.Win32Exception(5), TestContext.Current.CancellationToken));
+
+        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
+        Assert.Single(await _worktrees.ReadLostPruneHeadsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task FailureAfterTheFirstBackup_KeepsNoBackup()
     {
         CommitInWorktree();

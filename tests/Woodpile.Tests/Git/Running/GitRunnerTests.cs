@@ -40,6 +40,19 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_ProcessThatCannotStart_IsLogged()
+    {
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(Path.Combine(_tempDirectory, "no-git"), log);
+
+        var error = await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(
+            () => runner.RunAsync(_tempDirectory, ["status"], cancellationToken: TestContext.Current.CancellationToken));
+
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal((null, error.Message), (entry.ExitCode, entry.Error));
+    }
+
+    [Fact]
     public async Task RunAsync_NonZeroExit_ThrowsGitExceptionWithStderrAndExitCode()
     {
         await _runner.RunAsync(_tempDirectory, ["init", "--quiet"], cancellationToken: TestContext.Current.CancellationToken);

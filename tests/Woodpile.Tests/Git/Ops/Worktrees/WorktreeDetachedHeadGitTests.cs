@@ -136,6 +136,19 @@ public sealed class WorktreeDetachedHeadGitTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveThatCannotStartGit_KeepsNoBackup()
+    {
+        var head = CommitInWorktree();
+
+        // Only "worktree remove" reports its output, and the runner does it right before it starts the process.
+        await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() => _worktrees.RemoveAsync(
+            _repo.RepoPath, _path, force: false, onOutput: _ => throw new System.ComponentModel.Win32Exception(5), cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(head, Sha("HEAD", _path));
+        Assert.Empty(await _backups.ListBackupsAsync(_repo.RepoPath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task FinalCheckRunsAfterBackupAndCanRefuseRemoval()
     {
         var head = CommitInWorktree();
