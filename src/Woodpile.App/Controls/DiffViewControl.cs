@@ -70,6 +70,7 @@ public sealed class DiffViewControl : Decorator
     private readonly DiffCanvas _canvas;
     private readonly ImageDiffView _imageView = new();
     private readonly ScrollViewer _scrollViewer;
+    private readonly DiffChangeRuler _ruler;
     private readonly RowDefinition _imageRow = new(GridLength.Auto);
     private readonly RowDefinition _textRow = new(1, GridUnitType.Star);
     private readonly DiffFindBar _findBar;
@@ -124,6 +125,9 @@ public sealed class DiffViewControl : Decorator
         };
         Grid.SetRow(_scrollViewer, 2);
         grid.Children.Add(_scrollViewer);
+        _ruler = new DiffChangeRuler(_canvas);
+        Grid.SetRow(_ruler, 2);
+        grid.Children.Add(_ruler);
         Child = grid;
     }
 
@@ -147,6 +151,7 @@ public sealed class DiffViewControl : Decorator
         _imageRow.Height = hasImages ? new GridLength(2, GridUnitType.Star) : GridLength.Auto;
         _textRow.Height = hasText ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         _scrollViewer.IsVisible = hasText;
+        _ruler.IsVisible = hasText;
     }
 
     public void OpenFind()
@@ -315,6 +320,9 @@ public sealed class DiffViewControl : Decorator
 
     /// <summary>The view drew the lines that it has now, for tests.</summary>
     internal bool HasDrawnItsLines => _canvas.HasDrawnItsLines;
+
+    /// <summary>The marks over the scroll bar, for tests.</summary>
+    internal IReadOnlyList<(Rect Place, DiffLineKind Kind)> DrawnChangeMarks => _ruler.Drawn;
 
     /// <summary>The height of a regular row, for tests.</summary>
     internal double RowHeight => _canvas.RowHeight;

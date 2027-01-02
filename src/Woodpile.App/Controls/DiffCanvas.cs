@@ -1341,6 +1341,7 @@ internal sealed partial class DiffCanvas : Control
         }
 
         _layout = new DiffRowLayout(RowCount(), _rowHeight, special);
+        RowsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ShowSyntax(List<int> headers, int first, int last)
