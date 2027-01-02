@@ -26,6 +26,7 @@
 - The Pull window preselects the mode of the git settings `pull.rebase`, `branch.<name>.rebase` and `pull.ff`, unless you chose a mode before.
 - A pull with rebase of a changed working tree without autostash stops before the fetch, as `git pull` does.
 - In the `Interactive rebase` window, a group has the new message mark only when its text changed.
+- In the `Interactive rebase` window, a long subject no longer touches the author.
 - Search in Blame scrolls sideways to the found word on a long line.
 - History of a submodule names it as a submodule, and `Browse files` opens it as a submodule.
 - `Continue` and `Skip` of a rebase no longer report a failure when the step is done and a later commit has a conflict.
