@@ -96,7 +96,7 @@ public sealed class SnapshotFlow(
 
         var skipped = result.SkippedFiles.Count == 0
             ? string.Empty
-            : $" Skipped {SnapshotText.Files(result.SkippedFiles.Count)}: too large or locked.";
+            : $" Skipped {SnapshotText.Files(result.SkippedFiles.Count)}: too large, locked, in a linked folder or not a valid name on Windows.";
         return (result.Snapshot is { } snapshot
             ? $"Saved a snapshot with {SnapshotText.Files(snapshot.FileCount)}."
             : "There is no new unsaved work to save.") + skipped;

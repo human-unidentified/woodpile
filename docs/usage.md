@@ -37,7 +37,7 @@ Woodpile saves the unsaved work of each open repository every 5 minutes. A snaps
 
 - `Actions`, `Snapshots…` lists the snapshots. There you save one now, restore one or delete it.
 - A restore writes only the files that had unsaved work. It saves their current content in a new snapshot first. It deletes no file and does not change the index.
-- A snapshot does not have ignored files, files inside submodules, files over 10 MB and files that another program locks. The list shows the number of skipped files, and the tooltip names them.
+- A snapshot does not have ignored files, files inside submodules, files over 10 MB, files that another program locks, files in a linked folder and files with a name that Windows cannot use, for example `nul`. The list shows the number of skipped files, and the tooltip names them.
 - If a file has both staged and unstaged changes, the snapshot has only the content on disk.
 - Woodpile makes no automatic snapshot when the unsaved files are larger than 500 MB together.
 - After an automatic snapshot, Woodpile deletes snapshots older than 7 days and keeps the last 20 automatic ones of each branch. The newest snapshot always stays.

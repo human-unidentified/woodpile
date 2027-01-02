@@ -215,6 +215,87 @@ public sealed class SnapshotOpsGitTests : IDisposable
         AssertNoTempFiles();
     }
 
+    [Theory]
+    [InlineData("note.")]
+    [InlineData("note ")]
+    [InlineData("nul")]
+    [InlineData("Aux.txt")]
+    public async Task NameThatWindowsReadsAsAnotherFile_IsSkipped(string name)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows changes such names.");
+        _repo.WriteFile("note", "old\n");
+        _repo.Commit("First");
+        _repo.WriteFile("work.txt", "work\n");
+        var special = @"\\?\" + PathOf(name);
+        File.WriteAllText(special, "special\n");
+        try
+        {
+            var snapshot = await SaveAsync();
+
+            Assert.Equal([name], snapshot.SkippedFiles);
+            Assert.Equal(["work.txt"], await _snapshots.ReadFilesAsync(_repo.RepoPath, snapshot, Token));
+        }
+        finally
+        {
+            File.Delete(special);
+        }
+    }
+
+    [Theory]
+    [InlineData("Name.txt", "name.txt")]
+    [InlineData("name.txt", "Name.txt")]
+    public async Task Restore_AfterAStagedCaseRename_WritesTheFileOnce(string oldName, string newName)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Needs a file system that ignores letter case.");
+        _repo.WriteFile(oldName, "old\n");
+        _repo.Commit("First");
+        _repo.Run("mv", oldName, newName);
+        _repo.WriteFile(newName, "work\n");
+        var snapshot = await SaveAsync();
+        _repo.WriteFile(newName, "later\n");
+
+        var result = await _snapshots.RestoreAsync(_repo.RepoPath, GitDir, snapshot, Limit, Token);
+
+        Assert.Equal(1, result.FileCount);
+        Assert.Equal([newName], await _snapshots.ReadFilesAsync(_repo.RepoPath, snapshot, Token));
+        Assert.Equal("work\n", File.ReadAllText(PathOf(newName)));
+    }
+
+    [Fact]
+    public async Task Restore_WithAJunction_RestoresTheOtherFiles()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Junctions exist only on Windows.");
+        _repo.WriteFile("a.txt", "old\n");
+        _repo.Commit("First");
+        var target = Directory.CreateDirectory(Path.Combine(GitDir, "junction-target")).FullName;
+        File.WriteAllText(Path.Combine(target, "inside.txt"), "inside\n");
+        using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{PathOf("link")}\" \"{target}\"") { CreateNoWindow = true })!)
+        {
+            await process.WaitForExitAsync(Token);
+        }
+
+        _repo.WriteFile("a.txt", "work\n");
+        _repo.WriteFile("z.txt", "work\n");
+        var snapshot = await SaveAsync();
+        _repo.WriteFile("z.txt", "later\n");
+
+        try
+        {
+            await _snapshots.RestoreAsync(_repo.RepoPath, GitDir, snapshot, Limit, Token);
+
+            Assert.Equal("work\n", File.ReadAllText(PathOf("z.txt")));
+            Assert.Equal(["link/inside.txt"], snapshot.SkippedFiles);
+            Assert.Equal("inside\n", File.ReadAllText(PathOf("link/inside.txt")));
+        }
+        finally
+        {
+            if (Directory.Exists(PathOf("link")))
+            {
+                Directory.Delete(PathOf("link"));
+            }
+        }
+    }
+
     [Fact]
     public async Task Create_LeavesSubmodulesAndNestedRepositoriesAlone()
     {
@@ -416,6 +497,30 @@ public sealed class SnapshotOpsGitTests : IDisposable
         Assert.Equal("run.sh", new FileInfo(PathOf("link")).LinkTarget);
         Assert.Contains("100755 blob", _repo.Run("ls-tree", snapshot.Sha, "run.sh").StandardOutput);
         Assert.True(OperatingSystem.IsWindows() || File.GetUnixFileMode(PathOf("run.sh")).HasFlag(UnixFileMode.UserExecute));
+    }
+
+    [Fact]
+    public async Task Restore_WithALinkToAFolder_RestoresTheOtherFiles()
+    {
+        Directory.CreateDirectory(PathOf("folder"));
+        try
+        {
+            Directory.CreateSymbolicLink(PathOf("link"), "folder");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("This user cannot make symbolic links.");
+        }
+
+        _repo.Run("config", "core.symlinks", "true");
+        _repo.WriteFile("z.txt", "work\n");
+        var snapshot = await SaveAsync();
+        _repo.WriteFile("z.txt", "later\n");
+
+        await RestoreAsync(snapshot);
+
+        Assert.Equal("work\n", Read("z.txt"));
+        Assert.Equal("folder", new DirectoryInfo(PathOf("link")).LinkTarget);
     }
 
     [Fact]

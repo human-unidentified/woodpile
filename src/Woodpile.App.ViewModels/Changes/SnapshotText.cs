@@ -27,7 +27,7 @@ public static class SnapshotText
         const int shown = 10;
         var names = string.Join("\n", files.Take(shown));
         return files.Count > shown
-            ? $"Skipped, too large or locked:\n{names}\nand {files.Count - shown} more"
-            : $"Skipped, too large or locked:\n{names}";
+            ? $"Skipped (too large, locked, in a linked folder or not a valid name on Windows):\n{names}\nand {files.Count - shown} more"
+            : $"Skipped (too large, locked, in a linked folder or not a valid name on Windows):\n{names}";
     }
 }
