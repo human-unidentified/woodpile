@@ -122,7 +122,7 @@
                     </Border>
                 </Border>
             </Canvas>
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Space8}">
+            <StackPanel x:Name="Actions" Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource Space8}">
                 <Button x:Name="ResetButton"
                         Classes="outline"
                         Content="Reset"

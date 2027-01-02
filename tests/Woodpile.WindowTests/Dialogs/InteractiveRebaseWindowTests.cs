@@ -82,6 +82,21 @@ public sealed class InteractiveRebaseWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public Task ButtonClick_LeavesTheShortcutsWorking() => WithListAsync(async (driver, dialog, viewModel, list) =>
+    {
+        var button = ButtonOf(dialog, "Delete");
+        var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), dialog)!.Value;
+        dialog.MouseDown(center, MouseButton.Left);
+        Release(dialog, center);
+        Assert.Equal("1 deleted", viewModel.Summary);
+
+        WindowDriver.Press(dialog, PhysicalKey.Z, RawInputModifiers.Control);
+
+        Assert.Equal("No changes", viewModel.Summary);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
     public Task DragBetweenRows_MovesTheCommit() => WithListAsync(async (driver, dialog, viewModel, list) =>
     {
         var newest = viewModel.Items[0].Row.Commits[0].Sha;
