@@ -85,6 +85,53 @@ public sealed class BlameScrollWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task Find_ScrollsSidewaysToTheMatch()
+    {
+        using var repo = new TempRepo();
+        var longLine = new string('x', 2000) + "needle";
+        repo.WriteFile("a.txt", "first\n" + longLine + "\n");
+        repo.Commit("First");
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var control = driver.Find<BlameView>("BlameHost").FindControl<BlameViewControl>("BlameControl")!;
+            await tab.OpenBlameAsync(new BlameTarget("a.txt"));
+            await driver.WaitForAsync(() => tab.Blame.IsReady && control.HorizontalExtent > control.HorizontalViewport);
+
+            tab.Blame.FindText = "needle";
+            tab.Blame.Find(forward: true);
+
+            await driver.WaitForAsync(() => control.IsCharacterVisible(2, 2000));
+            Assert.True(control.HorizontalOffset > 0);
+        });
+    }
+
+    [Fact]
+    public async Task Find_BackToAShortLine_ShowsItsStart()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "needle\n" + new string('x', 2000) + "needle\n");
+        repo.Commit("First");
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var control = driver.Find<BlameView>("BlameHost").FindControl<BlameViewControl>("BlameControl")!;
+            await tab.OpenBlameAsync(new BlameTarget("a.txt"));
+            await driver.WaitForAsync(() => tab.Blame.IsReady && control.HorizontalExtent > control.HorizontalViewport);
+            tab.Blame.GoToLine(1);
+            tab.Blame.FindText = "needle";
+            tab.Blame.Find(forward: true);
+            await driver.WaitForAsync(() => control.HorizontalOffset > 0);
+
+            tab.Blame.Find(forward: true);
+
+            await driver.WaitForAsync(() => tab.Blame.CurrentLine == 1 && control.IsCharacterVisible(1, 0));
+        });
+    }
+
     private static string LongText(string name) =>
         string.Concat(Enumerable.Range(1, LineCount).Select(line => $"{name} {line}\n"));
 }
