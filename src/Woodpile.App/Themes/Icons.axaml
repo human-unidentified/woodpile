@@ -37,6 +37,8 @@
     <StreamGeometry x:Key="IconPlus">M8 3 v10 M3 8 h10</StreamGeometry>
     <StreamGeometry x:Key="IconMinus">M3 8 h10</StreamGeometry>
     <StreamGeometry x:Key="IconPencil">M3 13 l0.8 -3.2 L10.4 3.2 l2.4 2.4 L6.2 12.2 z</StreamGeometry>
+    <StreamGeometry x:Key="IconArrowUp">M8 13 v-10 M4 7 l4 -4 l4 4</StreamGeometry>
+    <StreamGeometry x:Key="IconArrowDown">M8 3 v10 M4 9 l4 4 l4 -4</StreamGeometry>
     <StreamGeometry x:Key="IconArrowRight">M3 8 h10 M9 4 l4 4 l-4 4</StreamGeometry>
     <StreamGeometry x:Key="IconQuestion">M5.2 5.8 A2.8 2.8 0 1 1 8 8.6 V9.8 M8 13 v0.2</StreamGeometry>
     <StreamGeometry x:Key="IconExclamation">M8 3 v6 M8 12.8 v0.2</StreamGeometry>

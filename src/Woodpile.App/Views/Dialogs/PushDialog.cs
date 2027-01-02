@@ -12,7 +12,7 @@ public sealed class PushDialog : DialogBase
     public PushDialog(PushDialogRequest request)
         : base("Push", DialogSizing.Fixed(600))
     {
-        var (remotes, localBranch, remoteBranch, selectedRemote, track, pushAllTags, ahead) = request;
+        var (remotes, localBranch, remoteBranch, selectedRemote, track, pushAllTags, ahead, forcePush) = request;
         SetContext(
             "Push",
             localBranch,
@@ -81,7 +81,7 @@ public sealed class PushDialog : DialogBase
         var forceCheck = Option(
             "Force push",
             "Uses --force-with-lease: stops if the remote has commits you did not fetch.",
-            false,
+            forcePush,
             "Overwrites the remote branch. Uses --force-with-lease --force-if-includes: stops if the remote has commits you did not fetch.");
 
         var warningText = new TextBlock

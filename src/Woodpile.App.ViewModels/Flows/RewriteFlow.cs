@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -7,7 +9,7 @@ namespace Woodpile.App.ViewModels.Flows;
 
 /// <summary>History edits of one commit and the backup restore actions.</summary>
 // No ConfigureAwait(false) here: the dialogs and the bound properties need the UI thread.
-public sealed class RewriteFlow(
+public sealed partial class RewriteFlow(
     MainWindowViewModel main,
     OperationRunner operations,
     IDialogs dialogs,
@@ -299,8 +301,92 @@ public sealed class RewriteFlow(
         }
     }
 
-    private async Task ShowRewriteUndoAsync(RepoTabViewModel tab, string operation)
+    /// <param name="oldest">The commit at the bottom of the list, or null for the commits that no remote has.</param>
+    public async Task RebaseInteractivelyAsync(RepoTabViewModel tab, HistoryRow? oldest)
     {
+        const string title = "Interactive rebase";
+        await tab.RefreshStatusAsync();
+        if (DisabledActionRules.RewriteBlockedReason(tab.HasOperationBanner) is { } blocked)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync(title, blocked);
+            return;
+        }
+
+        RebaseRange range;
+        try
+        {
+            var reader = new RebaseRangeReader(tab.Session.Runner);
+            range = oldest is null
+                ? await reader.ReadDefaultAsync(tab.RepoPath)
+                : await reader.ReadDownToAsync(tab.RepoPath, oldest.Sha);
+        }
+        catch (Exception exception) when (exception is GitException or InvalidOperationException)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync(title, UiErrors.Format(exception));
+            return;
+        }
+
+        RebasePlan? plan;
+        using (var viewModel = main.CreateInteractiveRebaseViewModel(tab, range))
+        {
+            main.BeginDialog(tab);
+            plan = await dialogs.ShowInteractiveRebaseAsync(new InteractiveRebaseDialogRequest(viewModel));
+        }
+
+        if (plan is null)
+        {
+            return;
+        }
+
+        var hasPublished = range.Commits.SkipLast(RebaseTodoWriter.CountUntouched(plan, range.Commits)).Any(commit => commit.IsPublished);
+        var error = await operations.RunAsync(
+            tab,
+            new ProgressTitle("Rebasing", "Rebase failed"),
+            (output, token) => tab.ExecuteRewriteOperationAsync(
+                queuedToken => new RebasePlanOps(tab.Session.Runner)
+                    .RunAsync(tab.RepoPath, plan, _executablePath(), ShowSteps(tab, output), queuedToken),
+                token),
+            kind: ProgressKind.Rewrite);
+        if (hasPublished && tab.LastRewriteResult is { } rewritten)
+        {
+            main.PushedRebases.Add(tab, rewritten.Backup);
+        }
+
+        if (!string.IsNullOrEmpty(error))
+        {
+            return;
+        }
+
+        if (tab.LastRewriteResult is { HasConflicts: false } result)
+        {
+            await tab.SelectCommitByShaAsync(result.HeadSha);
+        }
+
+        var commits = $"Rebased {plan.Steps.Count} commits.";
+        await ShowRewriteUndoAsync(tab, title, hasPublished ? $"{commits} Force push needed." : commits);
+    }
+
+    private static Action<string> ShowSteps(RepoTabViewModel tab, Action<string> output) => text =>
+    {
+        output(text);
+        if (RebaseStepRegex().Matches(text) is { Count: > 0 } steps)
+        {
+            tab.Progress.ShowStep(
+                int.Parse(steps[^1].Groups[1].ValueSpan, CultureInfo.InvariantCulture),
+                int.Parse(steps[^1].Groups[2].ValueSpan, CultureInfo.InvariantCulture),
+                "Rebasing");
+        }
+    };
+
+    [GeneratedRegex(@"Rebasing \((\d{1,6})/(\d{1,6})\)")]
+    private static partial Regex RebaseStepRegex();
+
+    /// <param name="summary">What the edit did, for the question and the status bar.</param>
+    private async Task ShowRewriteUndoAsync(RepoTabViewModel tab, string operation, string? summary = null)
+    {
+        summary ??= $"{operation} completed.";
         if (operations.CloseAfterOperations || tab.Progress.IsClosing || !ReferenceEquals(main.ActiveTab, tab))
         {
             return;
@@ -330,7 +416,7 @@ public sealed class RewriteFlow(
         main.BeginDialog(tab);
         var undo = await dialogs.ConfirmOptionAsync(new ConfirmOptionRequest(
             operation,
-            $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
+            $"{summary} Undo the rewrite and return to {result.Backup.ShortSha}?",
             null,
             "Undo",
             Dangerous: true,
@@ -338,7 +424,7 @@ public sealed class RewriteFlow(
             ReadBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync()));
         if (!undo.Confirmed)
         {
-            main.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
+            main.StatusMessage = $"{summary} Backup: {result.Backup.RefName}";
             return;
         }
 

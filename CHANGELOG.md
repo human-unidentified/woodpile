@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `Rebase interactively…` in the menu of a commit, and `Actions`, `Interactive rebase…`, open a window that moves, squashes, rewords and deletes several commits at once. A backup keeps the old commits. The window says when some commits are already pushed, and then the next `Push` starts with `Force push` turned on.
+
 ### Fixed
 - Search in Blame scrolls sideways to the found word on a long line.
 - History of a submodule names it as a submodule, and `Browse files` opens it as a submodule.

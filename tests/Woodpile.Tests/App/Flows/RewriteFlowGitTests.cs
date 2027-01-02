@@ -685,6 +685,98 @@ public sealed class RewriteFlowGitTests : IDisposable
         Assert.Equal(confirm, Head() == original);
     }
 
+    [Fact]
+    public async Task RebaseInteractively_Cancelled_ChangesNothing()
+    {
+        CreateThreeCommits();
+        await OpenAsync();
+        var original = Head();
+        var settings = ReadSettings();
+        _dialogs.Answer(null);
+
+        await _flow.RebaseInteractivelyAsync(_tab, await SelectCommitAsync("HEAD~1"));
+
+        var request = Assert.IsType<InteractiveRebaseDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(["Third", "Second"], request.ViewModel.Items.Select(item => item.Subject));
+        Assert.Null(request.ViewModel.PublishedWarning);
+        Assert.Equal(original, Head());
+        Assert.Empty(await BackupsAsync());
+        Assert.Equal(settings, ReadSettings());
+    }
+
+    [Fact]
+    public async Task RebaseInteractively_PublishedCommits_TurnsOnForcePushUntilUndo()
+    {
+        CreateThreeCommits();
+        _repo.Run("remote", "add", "origin", "https://example.com/repo.git");
+        Publish("HEAD");
+        _repo.Run("config", "branch.main.remote", "origin");
+        _repo.Run("config", "branch.main.merge", "refs/heads/main");
+        _repo.Run("branch", "-M", "main");
+        await OpenAsync();
+        var original = Head();
+        RebasePlan plan = new(Sha("HEAD~2"), [new(Sha("HEAD"), RebaseAction.Pick), new(Sha("HEAD~1"), RebaseAction.Fixup, "Both")]);
+        Assert.False(await _main.PushedRebases.NeedsForcePushAsync(_tab, "main"));
+        _dialogs.Answer(plan);
+        _dialogs.Answer(new ConfirmOptionResult(false, true));
+
+        await _flow.RebaseInteractivelyAsync(_tab, null);
+
+        Assert.Equal(
+            "3 of these commits are already on origin/main. If the rebase changes them, you must force push.",
+            ((InteractiveRebaseDialogRequest)_dialogs.Shown[0]).ViewModel.PublishedWarning);
+        Assert.Equal(["First", "Both"], Subjects());
+        var backup = Assert.Single(await BackupsAsync());
+        Assert.Equal(original, backup.Sha);
+        Assert.Equal($"Rebased 2 commits. Force push needed. Backup: {backup.RefName}", _main.StatusMessage);
+        Assert.Equal(Head(), _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.True(await _main.PushedRebases.NeedsForcePushAsync(_tab, "main"));
+        Assert.False(await _main.PushedRebases.NeedsForcePushAsync(_tab, "other"));
+
+        // A commit of another person on the remote: the option must not start turned on.
+        var foreign = _repo.Run("commit-tree", "-p", original, "-m", "Foreign", $"{original}^{{tree}}").StandardOutput.Trim();
+        Publish(foreign);
+        await _tab.RefreshStatusAsync(TestContext.Current.CancellationToken);
+        Assert.False(await _main.PushedRebases.NeedsForcePushAsync(_tab, "main"));
+    }
+
+    [Fact]
+    public async Task RebaseInteractively_OnlyLocalCommitsChange_NeedsNoForcePush()
+    {
+        CreateThreeCommits();
+        _repo.Run("remote", "add", "origin", "https://example.com/repo.git");
+        Publish("HEAD~1");
+        _repo.WriteFile("a.txt", "staged\n");
+        _repo.Run("add", "a.txt");
+        await OpenAsync();
+        _dialogs.Answer(new RebasePlan(
+            null, [new(Sha("HEAD~2"), RebaseAction.Pick), new(Sha("HEAD~1"), RebaseAction.Pick), new(Sha("HEAD"), RebaseAction.Pick, "New")]));
+        _dialogs.Answer(new ConfirmOptionResult(false, true));
+
+        await _flow.RebaseInteractivelyAsync(_tab, null);
+
+        Assert.Equal(["First", "Second", "New"], Subjects());
+        Assert.Equal(Sha("refs/remotes/origin/main"), Sha("HEAD~1"));
+        Assert.StartsWith("Rebased 3 commits. Backup:", _main.StatusMessage);
+        var viewModel = ((InteractiveRebaseDialogRequest)_dialogs.Shown[0]).ViewModel;
+        Assert.NotNull(viewModel.StagedWarning);
+        Assert.Contains(viewModel.StagedWarning, viewModel.Warnings);
+        Assert.Equal("staged\n", ReadFile("a.txt"));
+    }
+
+    [Fact]
+    public async Task RebaseInteractively_DuringOperation_ShowsReason()
+    {
+        CreateThreeCommits();
+        await OpenAsync();
+        _repo.Run("update-ref", "CHERRY_PICK_HEAD", "HEAD");
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _flow.RebaseInteractivelyAsync(_tab, null);
+
+        Assert.Equal("Interactive rebase", Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown)).Title);
+    }
+
     private void Publish(string revision) => _repo.Run("update-ref", "refs/remotes/origin/main", revision);
 
     private string Sha(string revision) => _repo.Run("rev-parse", revision).StandardOutput.Trim();

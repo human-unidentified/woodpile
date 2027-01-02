@@ -13,6 +13,14 @@ public sealed partial class MainWindow
         }
     }
 
+    private async void OnInteractiveRebaseClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await RunUiAsync(() => viewModel.Rewrite.RebaseInteractivelyAsync(tab, null), "Interactive rebase");
+        }
+    }
+
     internal async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel
