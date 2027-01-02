@@ -64,6 +64,7 @@
                  SelectionChanged="OnRecentRepositorySelected"
                  IsVisible="{Binding HasRecent}"
                  MinWidth="360"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  Background="Transparent">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:RecentRepoItem">
@@ -74,7 +75,10 @@
                                              VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1"
                                    Text="{Binding Name}"
+                                   ToolTip.Tip="{Binding Name}"
                                    Classes="caption strong"
+                                   MaxWidth="320"
+                                   TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2"
                                    Text="{Binding Path}"
