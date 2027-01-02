@@ -636,7 +636,7 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
                 var fileLines = new List<DiffLine>();
                 if (diffFile is null)
                 {
-                    fileLines.Add(new DiffLine(DiffLineKind.Context, null, null, "No diff"));
+                    fileLines.Add(new DiffLine(DiffLineKind.Message, null, null, "No diff"));
                 }
                 else if (image is not null)
                 {

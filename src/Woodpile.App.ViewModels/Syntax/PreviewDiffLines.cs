@@ -49,7 +49,7 @@ public static class PreviewDiffLines
             }
             else if (file.IsRenamed && file.Hunks.Count == 0)
             {
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {file.OldPath}. No content changes."));
+                lines.Add(new DiffLine(DiffLineKind.Message, null, null, $"Renamed from {file.OldPath}. No content changes."));
             }
             else
             {

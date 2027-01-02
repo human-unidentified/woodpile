@@ -217,7 +217,7 @@ public sealed partial class FileHistoryViewModel
             var builtLines = built.Lines;
             if (builtLines.Count == 0)
             {
-                builtLines = [new DiffLine(DiffLineKind.Context, null, null, singleFile ? "No changes for this file." : "No changes.")];
+                builtLines = [new DiffLine(DiffLineKind.Message, null, null, singleFile ? "No changes for this file." : "No changes.")];
             }
 
             var picture = !isFolder && _session is { } repo && visible.Files.Count == 1

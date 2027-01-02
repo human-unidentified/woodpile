@@ -478,7 +478,7 @@ public partial class RepoTabViewModel
             {
                 if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
                 {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Untracked folder"));
+                    lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Untracked folder"));
                     return lines;
                 }
 
@@ -486,10 +486,10 @@ public partial class RepoTabViewModel
                 switch (file.Kind)
                 {
                     case TextFileKind.Missing:
-                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Missing file"));
+                        lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Missing file"));
                         break;
                     case TextFileKind.TooLarge:
-                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "File larger than 1 MB"));
+                        lines.Add(new DiffLine(DiffLineKind.Message, null, null, "File larger than 1 MB"));
                         break;
                     case TextFileKind.Binary:
                         lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
@@ -509,10 +509,10 @@ public partial class RepoTabViewModel
                 switch (file.Kind)
                 {
                     case TextFileKind.Missing:
-                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — resolve in editor (missing file)"));
+                        lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Conflict — resolve in editor (missing file)"));
                         break;
                     case TextFileKind.TooLarge:
-                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — file larger than 1 MB"));
+                        lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Conflict — file larger than 1 MB"));
                         break;
                     case TextFileKind.Binary:
                         lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
@@ -544,7 +544,7 @@ public partial class RepoTabViewModel
             var diffFile = DiffChoice.ForPath(files, change.Path);
             if (diffFile is null)
             {
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No diff"));
+                lines.Add(new DiffLine(DiffLineKind.Message, null, null, "No diff"));
                 return lines;
             }
 
@@ -596,7 +596,7 @@ public partial class RepoTabViewModel
         {
             token.ThrowIfCancellationRequested();
             _loadingChanges.MarkFailed(change);
-            lines.Add(new DiffLine(DiffLineKind.Context, null, null, UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception)));
+            lines.Add(new DiffLine(DiffLineKind.Message, null, null, UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception)));
         }
 
         return lines;

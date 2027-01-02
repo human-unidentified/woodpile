@@ -6,6 +6,16 @@ namespace Woodpile.Tests.Git.Ops;
 public sealed class SideBySideBuilderTests
 {
     [Fact]
+    public void Build_Message_IsShownOnce()
+    {
+        var message = new DiffLine(DiffLineKind.Message, null, null, "No diff");
+
+        var row = Assert.Single(SideBySideBuilder.Build([message]));
+
+        Assert.True(row.Left is null || row.Right is null);
+    }
+
+    [Fact]
     public void Build_OnlyAddition_PutsAddedLinesOnRight()
     {
         var added1 = new DiffLine(DiffLineKind.Added, null, 1, "one");
