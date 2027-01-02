@@ -138,6 +138,16 @@ public sealed class MergeOps
         };
         await new OverwriteCheck(_runner).ForSkipAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await new HiddenEditCheck(_runner).ForSkipAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
+        if (state == RepoState.Rebasing)
+        {
+            var gitDir = await ReadGitDirAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            if (StoppedMessage.FindMessageOfLastFixup(gitDir) is { } message)
+            {
+                await SkipLastFixupAsync(repoPath, gitDir, message, onOutput, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+        }
+
         await _runner.RunAsync(
             repoPath,
             arguments,
@@ -145,6 +155,28 @@ public sealed class MergeOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
+
+    private async Task SkipLastFixupAsync(string repoPath, string gitDir, string message, Action<string>? onOutput, CancellationToken cancellationToken)
+    {
+        await _runner.RunAsync(repoPath, ["reset", "--merge"], cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+        await _runner.RunAsync(
+            repoPath,
+            ["commit", "--amend", "--allow-empty", "--cleanup=verbatim", "-F", message],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+        StoppedMessage.EndFixupChain(gitDir);
+        var arguments = await StoppedMessage.PrepareRebaseAsync(gitDir, cancellationToken).ConfigureAwait(false);
+        await _runner.RunAsync(
+            repoPath,
+            [.. arguments, "rebase", "--continue"],
+            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    private async Task<string> ReadGitDirAsync(string repoPath, CancellationToken cancellationToken) =>
+        (await _runner.RunAsync(repoPath, ["rev-parse", "--absolute-git-dir"], cancellationToken: cancellationToken).ConfigureAwait(false))
+            .StandardOutput.Trim();
 
     // The view can be older than the repository: the merge can end, or a rebase can start, in another program.
     private async Task ThrowIfStateChangedAsync(string repoPath, RepoState shown, CancellationToken cancellationToken)
@@ -167,9 +199,12 @@ public sealed class MergeOps
         if (state == RepoState.Rebasing)
         {
             await new OverwriteCheck(_runner).ForRebaseContinueAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            var arguments = await StoppedMessage
+                .PrepareRebaseAsync(await ReadGitDirAsync(repoPath, cancellationToken).ConfigureAwait(false), cancellationToken)
+                .ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
-                ["rebase", "--continue"],
+                [.. arguments, "rebase", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
@@ -193,9 +228,12 @@ public sealed class MergeOps
         {
             await ThrowIfNothingStagedAsync(repoPath, "cherry-pick", cancellationToken).ConfigureAwait(false);
             await new OverwriteCheck(_runner).ForSequencerContinueAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
+            var arguments = await StoppedMessage
+                .PrepareSequencerAsync(await ReadGitDirAsync(repoPath, cancellationToken).ConfigureAwait(false), cancellationToken)
+                .ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
-                ["cherry-pick", "--continue"],
+                [.. arguments, "cherry-pick", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
@@ -206,9 +244,12 @@ public sealed class MergeOps
         {
             await ThrowIfNothingStagedAsync(repoPath, "revert", cancellationToken).ConfigureAwait(false);
             await new OverwriteCheck(_runner).ForSequencerContinueAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
+            var arguments = await StoppedMessage
+                .PrepareSequencerAsync(await ReadGitDirAsync(repoPath, cancellationToken).ConfigureAwait(false), cancellationToken)
+                .ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
-                ["revert", "--continue"],
+                [.. arguments, "revert", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
@@ -254,7 +295,7 @@ public sealed class MergeOps
 
     /// <summary>
     /// Reads the message that git prepared for the next commit: MERGE_MSG, or SQUASH_MSG after a squash merge.
-    /// Comment lines are removed. Returns null when there is no message.
+    /// git's comment lines are removed. Returns null when there is no message.
     /// </summary>
     public static async Task<string?> ReadPendingMessageAsync(string gitDir, CancellationToken cancellationToken = default) =>
         (await ReadPendingAsync(gitDir, cancellationToken).ConfigureAwait(false))?.Text;
@@ -270,8 +311,20 @@ public sealed class MergeOps
             }
 
             var text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
-            var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Where(line => !line.StartsWith('#'));
-            var message = string.Join('\n', lines).Trim();
+            text = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+            // In a rebase, cherry-pick or revert, the "#" lines are from the original commit.
+            var isMerge = File.Exists(Path.Combine(gitDir, "MERGE_HEAD")) && !Directory.Exists(Path.Combine(gitDir, "rebase-merge"));
+            if (!isMerge)
+            {
+                text = StoppedMessage.RemoveConflictBlock(text);
+            }
+
+            if (isMerge || StoppedMessage.IsCombination(text))
+            {
+                text = string.Join('\n', text.Split('\n').Where(line => !line.StartsWith('#')));
+            }
+
+            var message = text.Trim();
             if (message.Length > 0)
             {
                 return (message, IsUtf8Message(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false)));
