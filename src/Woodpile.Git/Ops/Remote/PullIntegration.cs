@@ -32,7 +32,7 @@ internal sealed class PullIntegration
 
     private bool? Autostash { get; set; }
 
-    /// <summary>Reads the settings and refuses what "git pull" refuses before its fetch, except local changes.</summary>
+    /// <summary>Reads the settings and refuses what "git pull" refuses before its fetch.</summary>
     public async Task PrepareAsync(CancellationToken cancellationToken)
     {
         var branch = await ReadAsync(["symbolic-ref", "--quiet", "--short", "HEAD"], cancellationToken).ConfigureAwait(false);
@@ -62,6 +62,11 @@ internal sealed class PullIntegration
             && await ReadAsync(["ls-files", "--cached"], cancellationToken).ConfigureAwait(false) is not null)
         {
             throw Refused("fatal: Updating an unborn branch with changes added to the index.");
+        }
+
+        if (Autostash == false)
+        {
+            await RequireCleanAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -94,12 +99,6 @@ internal sealed class PullIntegration
         if (fetched.Heads.Count > 1 && (_options.Rebase || ff == "--ff-only"))
         {
             throw Refused(_options.Rebase ? "fatal: Cannot rebase onto multiple branches." : "fatal: Cannot fast-forward to multiple branches.");
-        }
-
-        // After the checks of the fetched commits: they name the files, which says more than this refusal.
-        if (Rebasing && Autostash == false)
-        {
-            await RequireCleanAsync(cancellationToken).ConfigureAwait(false);
         }
 
         var recurse = await ReadBoolAsync("submodule.recurse", cancellationToken).ConfigureAwait(false) == true;
