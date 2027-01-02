@@ -628,9 +628,10 @@ public sealed partial class MainWindow : Window
         viewModel.SetRepositoryDisplayName(tab.RepoPath, name);
     }
 
-    private static Task MoveTabBy(MainWindowViewModel viewModel, RepoTabViewModel tab, int offset)
+    private Task MoveTabBy(MainWindowViewModel viewModel, RepoTabViewModel tab, int offset)
     {
         viewModel.MoveTab(tab, viewModel.Tabs.IndexOf(tab) + offset);
+        RepositoryTabsHost.ShowTab(tab);
         return Task.CompletedTask;
     }
 

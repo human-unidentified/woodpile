@@ -1,8 +1,12 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
+using Woodpile.App.Views;
+using Avalonia.Headless;
+using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
 namespace Woodpile.WindowTests;
@@ -131,6 +135,105 @@ public sealed class RepositoryTabsWindowTests(HeadlessApp app)
 
             await driver.WaitForAsync(() => driver.Window.GetVisualDescendants().OfType<MenuItem>().Any(item => Equals(item.Header, "Move left")));
         });
+    }
+
+    [Fact]
+    public async Task ManyTabs_ScrollButtonsAppearAndDisappear_AndTheActiveTabShows()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        using var third = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tabs = await OpenNarrowAsync(driver, first, second, third);
+            var left = await WaitForScrollButtonAsync(driver, "Scroll tabs left");
+            var right = await WaitForScrollButtonAsync(driver, "Scroll tabs right");
+
+            await driver.WaitForAsync(() => IsInView(driver, tabs[2]) && left.IsEnabled && !right.IsEnabled);
+
+            driver.ViewModel.ActiveTab = tabs[0];
+            await driver.WaitForAsync(() => IsInView(driver, tabs[0]) && !left.IsEnabled && right.IsEnabled);
+            WindowDriver.Click(right);
+            await driver.WaitForAsync(() => left.IsEnabled);
+
+            driver.ViewModel.CloseTab(tabs[1]);
+            driver.ViewModel.CloseTab(tabs[2]);
+            await driver.WaitForAsync(() => !left.IsVisible && !right.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task Wheel_ScrollsTheTabs()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        using var third = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tabs = await OpenNarrowAsync(driver, first, second, third);
+            var left = await WaitForScrollButtonAsync(driver, "Scroll tabs left");
+            await driver.WaitForAsync(() => IsInView(driver, tabs[2]) && left.IsEnabled);
+            var list = driver.Find<RepositoryTabsView>("RepositoryTabsHost").FindControl<ListBox>("TabsList")!;
+
+            for (var step = 0; step < 30; step++)
+            {
+                driver.Window.MouseWheel(WindowDriver.CenterOf(list), new Vector(0, 1));
+            }
+
+            await driver.WaitForAsync(() => IsInView(driver, tabs[0]) && !left.IsEnabled);
+        });
+    }
+
+    [Fact]
+    public async Task MoveRight_BehindTheEdge_ShowsTheTab()
+    {
+        using var first = HistoryRepo.Create(1);
+        using var second = HistoryRepo.Create(1);
+        using var third = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tabs = await OpenNarrowAsync(driver, first, second, third);
+            driver.ViewModel.ActiveTab = tabs[0];
+            await driver.WaitForAsync(() => IsInView(driver, tabs[0]));
+
+            var items = await OpenTabMenuAsync(driver, await WaitForRowAsync(driver, tabs[0]));
+            WindowDriver.Click(items.Single(item => Equals(item.Header, "Move right")));
+
+            await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.Tabs[1], tabs[0]) && IsInView(driver, tabs[0]));
+        });
+    }
+
+    private static async Task<RepoTabViewModel[]> OpenNarrowAsync(WindowDriver driver, params TempRepo[] repos)
+    {
+        driver.Window.Width = driver.Window.MinWidth;
+        var tabs = new List<RepoTabViewModel>();
+        foreach (var repo in repos)
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            driver.ViewModel.SetRepositoryDisplayName(tab.RepoPath, $"A repository with a very long name, number {tabs.Count}");
+            tabs.Add(tab);
+        }
+
+        // The names grew after each tab got its place, so select the last one again.
+        driver.ViewModel.ActiveTab = tabs[0];
+        driver.ViewModel.ActiveTab = tabs[^1];
+        return [.. tabs];
+    }
+
+    private static bool IsInView(WindowDriver driver, RepoTabViewModel tab)
+    {
+        var list = driver.Find<RepositoryTabsView>("RepositoryTabsHost").FindControl<ListBox>("TabsList")!;
+        var row = list.ContainerFromItem(tab);
+        return row?.TranslatePoint(default, list) is { } origin
+            && origin.X >= -1 && origin.X + row.Bounds.Width <= list.Bounds.Width + 1;
+    }
+
+    private static async Task<RepeatButton> WaitForScrollButtonAsync(WindowDriver driver, string name)
+    {
+        RepeatButton? found = null;
+        await driver.WaitForAsync(() => (found = driver.Window.GetVisualDescendants().OfType<RepeatButton>()
+            .FirstOrDefault(button => AutomationProperties.GetName(button) == name)) is { IsEffectivelyVisible: true, Bounds.Width: > 0 });
+        return found!;
     }
 
     private static async Task<MenuItem[]> OpenTabMenuAsync(WindowDriver driver, ListBoxItem row)

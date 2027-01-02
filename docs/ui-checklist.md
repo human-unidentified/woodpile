@@ -9,7 +9,7 @@ For colors, sizes, roles and dialog rules, see [ui-guidelines.md](ui-guidelines.
 | Typical problem | What to do |
 |---|---|
 | A panel looks right on a large window and is cut on a small one. | Check the smallest window (`MinWidth` and `MinHeight` of the main window) and the smallest panel that the splitters allow. |
-| Content is cut, and nothing shows that there is more. | Let one part scroll, with a visible scroll bar. Never use a hidden scroll bar on content that can overflow. |
+| Content is cut, and nothing shows that there is more. | Let one part scroll, with a visible scroll bar. Never use a hidden scroll bar on content that can overflow. The row of repository tabs is the exception: it shows scroll buttons instead of a bar. |
 | The whole header scrolls, so buttons and key facts go out of view. | Fix the rows with facts and actions. Only the long text shrinks and scrolls. |
 | A larger minimum size solves the problem on your screen. | Keep the minimum small. The window must fit a 1366 x 768 screen at 125 % and a 1080p screen at 175 %, with the task bar. |
 | One panel takes all the height and pushes the status bar out. | Cap the minimum height of a panel by the free space. Check it with the conflict banner and the command log open. |
