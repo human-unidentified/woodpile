@@ -10,6 +10,7 @@
 - The commit window has visible borders, a `Files` header with the file count and the tree button, the parents of the commit and `Show in History`. Drag the line below the header to change its height. The first file has the focus when the window opens.
 
 ### Added
+- `Restore file…` in the menu of a stash brings back one file of it, also a new file. It does not apply or drop the stash and does not change the index. Before it replaces a file, it asks and keeps a backup.
 - `Confirm Merge` and `Compare branches` warn about the files that a merge would leave with a conflict. This needs git 2.38 or later.
 - `Rebase interactively…` in the menu of a commit, and `Actions`, `Interactive rebase…`, open a window that moves, squashes, rewords and deletes several commits at once. A backup keeps the old commits. The window says when some commits are already pushed, and then the next `Push` starts with `Force push` turned on.
 - In the `Interactive rebase` window, `Take out` takes a commit out of a group or splits the group, and `Undo` takes back the last change of the list.

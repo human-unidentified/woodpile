@@ -56,6 +56,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<DeleteTagDialogResult?> ShowDeleteTagAsync(DeleteTagDialogRequest request) =>
         new DeleteTagDialog(request.TagName, request.RemoteName).ShowDialog<DeleteTagDialogResult?>(Owner);
 
+    public Task<StashFile?> ShowStashFileAsync(StashFileDialogRequest request) =>
+        new StashFileDialog(request).ShowDialog<StashFile?>(Owner);
+
     public Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request) =>
         new StashDialog().ShowDialog<StashDialogResult?>(Owner);
 

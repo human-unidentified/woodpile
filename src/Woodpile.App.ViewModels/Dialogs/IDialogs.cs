@@ -31,6 +31,9 @@ public interface IDialogs
     /// <returns>Null when the user cancels.</returns>
     Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request);
 
+    /// <returns>The file to restore, or null.</returns>
+    Task<StashFile?> ShowStashFileAsync(StashFileDialogRequest request);
+
     /// <returns>Null when the user cancels.</returns>
     Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request);
 

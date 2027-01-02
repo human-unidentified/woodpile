@@ -52,6 +52,9 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<DeleteTagDialogResult?> ShowDeleteTagAsync(DeleteTagDialogRequest request) =>
         (DeleteTagDialogResult?)await ShowAsync(request, answer => answer is null or DeleteTagDialogResult);
 
+    public async Task<StashFile?> ShowStashFileAsync(StashFileDialogRequest request) =>
+        (StashFile?)await ShowAsync(request, answer => answer is null or StashFile);
+
     public async Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request) =>
         (StashDialogResult?)await ShowAsync(request, answer => answer is null or StashDialogResult);
 

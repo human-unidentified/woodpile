@@ -1,10 +1,11 @@
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels.Flows;
 
-/// <summary>Create, show, apply, pop and drop stashes.</summary>
+/// <summary>Create, show, apply, pop and drop stashes, and restore one file of a stash.</summary>
 // No ConfigureAwait(false) here: the dialogs and the bound properties need the UI thread.
 public sealed class StashFlow(MainWindowViewModel main, OperationRunner operations, IDialogs dialogs)
 {
@@ -41,6 +42,53 @@ public sealed class StashFlow(MainWindowViewModel main, OperationRunner operatio
         {
             main.BeginDialog(tab);
             await dialogs.ShowErrorAsync("Stash diff", UiErrors.Format(exception));
+        }
+    }
+
+    public async Task RestoreFileAsync(RepoTabViewModel tab, StashItem entry)
+    {
+        IReadOnlyList<StashFile> files;
+        try
+        {
+            files = await new StashOps(tab.Session.Runner).ReadFilesAsync(tab.RepoPath, entry.Sha);
+        }
+        catch (GitException exception)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Restore file", UiErrors.Format(exception));
+            return;
+        }
+
+        main.BeginDialog(tab);
+        if (await dialogs.ShowStashFileAsync(new StashFileDialogRequest(entry.Display, files)) is not { } file)
+        {
+            return;
+        }
+
+        var replace = StashOps.IsOnDisk(tab.RepoPath, file.Path);
+        if (replace)
+        {
+            main.BeginDialog(tab);
+            var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
+                "Restore file",
+                $"Replace {file.Path} with the version from the stash?",
+                "Woodpile keeps a backup of the current file. You can restore it in Actions > Backups…",
+                "Replace file",
+                Dangerous: true));
+            if (!confirm)
+            {
+                return;
+            }
+        }
+
+        var error = await operations.RunAsync(
+            tab,
+            ProgressTitle.For("Restore file"),
+            (output, token) => tab.RestoreStashFileAsync(entry.Entry, file, replace, output, token),
+            closeOnSuccess: true);
+        if (string.IsNullOrEmpty(error))
+        {
+            main.StatusMessage = $"Restored {file.Path} from {entry.RefName}.";
         }
     }
 

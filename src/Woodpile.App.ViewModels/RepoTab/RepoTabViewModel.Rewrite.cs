@@ -91,6 +91,16 @@ public partial class RepoTabViewModel
             token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, onOutput, expectedSha, cancellationToken: token),
             cancellationToken);
 
+    public Task<string?> RestoreStashFileAsync(
+        StashEntry entry,
+        StashFile file,
+        bool replace,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new StashOps(Session.Runner).RestoreFileAsync(RepoPath, entry.RefName, entry.Sha, file, replace, onOutput, token),
+            cancellationToken);
+
     public Task<RewordCheck> ReadRewordCheckAsync(string sha) =>
         new RewriteOps(Session.Runner).ReadRewordCheckAsync(RepoPath, sha);
 

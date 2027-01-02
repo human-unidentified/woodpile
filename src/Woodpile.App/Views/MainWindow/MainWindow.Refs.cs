@@ -263,12 +263,7 @@ public sealed partial class MainWindow
     {
         var flyout = new MenuFlyout();
         var menu = new MenuBuilder(flyout, RunUiAsync);
-        menu.Item("Show changes", () => viewModel.Stashes.ShowDiffAsync(tab, entry));
-        menu.Separator();
-        menu.Item("Apply", () => viewModel.Stashes.ApplyAsync(tab, entry));
-        menu.Item("Pop", () => viewModel.Stashes.PopAsync(tab, entry));
-        menu.Separator();
-        menu.Item("Drop…", () => viewModel.Stashes.DropAsync(tab, entry), foreground: LookupBrush("WpDangerBrush"));
+        StashMenu.Fill(menu, viewModel.Stashes, tab, entry, LookupBrush("WpDangerBrush"));
         flyout.ShowAt(button, showAtPointer: showAtPointer);
     }
 }

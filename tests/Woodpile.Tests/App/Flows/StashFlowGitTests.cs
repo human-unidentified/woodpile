@@ -31,7 +31,7 @@ public sealed class StashFlowGitTests : IDisposable
 
     public void Dispose()
     {
-        _tab.Dispose();
+        _tab?.Dispose();
         _repo.Dispose();
         TestDirectory.Delete(_folder);
     }
@@ -53,6 +53,96 @@ public sealed class StashFlowGitTests : IDisposable
         _repo.Run("stash", "push", "-m", message);
         await _tab.RefreshRefsAsync();
         return Assert.Single(_tab.Stashes);
+    }
+
+    [Fact]
+    public Task RestoreFile_ReplacesOneFileAfterTheQuestionAndKeepsTheStash() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _repo.WriteFile("b.txt", "new");
+        _repo.WriteFile("a.txt", "changed");
+        _repo.Run("stash", "push", "-u", "-m", "Saved work");
+        // "stash push -u" does not remove the file with the literal pathspecs of GitRunner.
+        File.Delete(Path.Combine(_repo.RepoPath, "b.txt"));
+        await _tab.RefreshRefsAsync();
+        var entry = Assert.Single(_tab.Stashes);
+        var files = await new StashOps(_tab.Session.Runner).ReadFilesAsync(_tab.RepoPath, entry.Sha, TestContext.Current.CancellationToken);
+        Assert.Equal(["a.txt", "b.txt"], files.Select(file => file.Path));
+        _repo.WriteFile("a.txt", "local edit");
+        _dialogs.Answer(files[0]);
+        _dialogs.Answer(true);
+
+        await _main.Stashes.RestoreFileAsync(_tab, entry);
+
+        Assert.True(Assert.IsType<ConfirmRequest>(_dialogs.Shown[1]).Dangerous);
+        Assert.Equal("changed", ReadFile("a.txt"));
+        Assert.False(File.Exists(Path.Combine(_repo.RepoPath, "b.txt")));
+        Assert.Equal(string.Empty, _repo.Run("diff", "--cached", "--name-only").StandardOutput);
+        Assert.Single(_repo.Run("stash", "list").StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        var backups = new RewriteOps(_tab.Session.Runner);
+        var backup = Assert.Single(await backups.ListBackupsAsync(_tab.RepoPath, TestContext.Current.CancellationToken));
+        await backups.RestoreDiscardBackupAsync(_tab.RepoPath, backup.RefName, TestContext.Current.CancellationToken);
+        Assert.Equal("local edit", ReadFile("a.txt"));
+    });
+
+    [Fact]
+    public Task RestoreFile_NewFileNeedsNoQuestion() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _repo.WriteFile("folder/b.txt", "new");
+        _repo.Run("stash", "push", "-u");
+        Directory.Delete(Path.Combine(_repo.RepoPath, "folder"), recursive: true);
+        await _tab.RefreshRefsAsync();
+        var entry = Assert.Single(_tab.Stashes);
+        var file = Assert.Single(await new StashOps(_tab.Session.Runner).ReadFilesAsync(_tab.RepoPath, entry.Sha, TestContext.Current.CancellationToken));
+        _dialogs.Answer(file);
+
+        await _main.Stashes.RestoreFileAsync(_tab, entry);
+
+        Assert.Single(_dialogs.Shown);
+        Assert.Equal("new", ReadFile("folder/b.txt"));
+        Assert.Equal("?? folder/", _repo.Run("status", "--porcelain").StandardOutput.Trim());
+    });
+
+    [Fact]
+    public Task RestoreFile_RefusedReplaceChangesNothing() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        var entry = await CreateStashAsync();
+        _repo.WriteFile("a.txt", "local edit");
+        var file = Assert.Single(await new StashOps(_tab.Session.Runner).ReadFilesAsync(_tab.RepoPath, entry.Sha, TestContext.Current.CancellationToken));
+        _dialogs.Answer(file);
+        _dialogs.Answer(false);
+
+        await _main.Stashes.RestoreFileAsync(_tab, entry);
+
+        Assert.Equal("local edit", ReadFile("a.txt"));
+        Assert.Empty(await new RewriteOps(_tab.Session.Runner).ListBackupsAsync(_tab.RepoPath, TestContext.Current.CancellationToken));
+    });
+
+    [Fact]
+    public async Task RestoreFile_RefusesAFolderInTheWayADeletedFileAndAChangedList()
+    {
+        var ops = new StashOps(_repo.Runner);
+        _repo.Run("rm", "-q", "a.txt");
+        _repo.Run("stash", "push");
+        var sha = _repo.Run("rev-parse", "stash@{0}").StandardOutput.Trim();
+        var deleted = Assert.Single(await ops.ReadFilesAsync(_repo.RepoPath, sha, TestContext.Current.CancellationToken));
+        Assert.Equal(FileChangeStatus.Deleted, deleted.Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ops.RestoreFileAsync(_repo.RepoPath, "stash@{0}", sha, deleted, replace: true, cancellationToken: TestContext.Current.CancellationToken));
+
+        var present = deleted with { Status = FileChangeStatus.Modified };
+        File.Delete(Path.Combine(_repo.RepoPath, "a.txt"));
+        _repo.WriteFile("a.txt/inside.txt", "keep");
+        var blocked = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ops.RestoreFileAsync(_repo.RepoPath, "stash@{0}", sha, present, replace: true, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("in the way", blocked.Message);
+        Assert.Equal("keep", ReadFile("a.txt/inside.txt"));
+
+        var stale = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ops.RestoreFileAsync(_repo.RepoPath, "stash@{0}", new string('1', 40), present, replace: true, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal("Stash list changed. Refresh and try again.", stale.Message);
     }
 
     [Fact]
