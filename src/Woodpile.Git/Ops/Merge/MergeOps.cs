@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Unicode;
 using System.Text;
 using Woodpile.Git.Model;
@@ -150,12 +151,50 @@ public sealed class MergeOps
             await KeepStoppedGroupApartAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
         }
 
+        if (state == RepoState.Rebasing)
+        {
+            await RunRebaseStepAsync(repoPath, arguments, onOutput, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         await _runner.RunAsync(
             repoPath,
             arguments,
             new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    // git ends with an error also when the step is done and a later commit conflicts.
+    private async Task RunRebaseStepAsync(string repoPath, string[] arguments, Action<string>? onOutput, CancellationToken cancellationToken)
+    {
+        var gitDir = await ReadGitDirAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var before = ReadRebaseStep(gitDir);
+        try
+        {
+            await _runner.RunAsync(
+                repoPath,
+                arguments,
+                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+        }
+        catch (GitException) when (ReadRebaseStep(gitDir) > before)
+        {
+            var unmerged = await _runner.RunAsync(
+                repoPath, ["ls-files", "--unmerged"], new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (unmerged.StandardOutput.Length == 0)
+            {
+                throw;
+            }
+        }
+    }
+
+    /// <returns>The number of the todo line at which the rebase stands, or 0.</returns>
+    private static int ReadRebaseStep(string gitDir)
+    {
+        var path = Path.Combine(gitDir, "rebase-merge", "msgnum");
+        return File.Exists(path) && int.TryParse(File.ReadAllText(path), CultureInfo.InvariantCulture, out var step) ? step : 0;
     }
 
     private async Task SkipLastFixupAsync(string repoPath, string gitDir, string message, Action<string>? onOutput, CancellationToken cancellationToken)
@@ -168,12 +207,7 @@ public sealed class MergeOps
             onOutput: onOutput).ConfigureAwait(false);
         StoppedMessage.EndFixupChain(gitDir);
         var arguments = await StoppedMessage.PrepareRebaseAsync(gitDir, cancellationToken).ConfigureAwait(false);
-        await _runner.RunAsync(
-            repoPath,
-            [.. arguments, "rebase", "--continue"],
-            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+        await RunRebaseStepAsync(repoPath, [.. arguments, "rebase", "--continue"], onOutput, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task KeepStoppedGroupApartAsync(string repoPath, string gitDir, CancellationToken cancellationToken)
@@ -233,12 +267,7 @@ public sealed class MergeOps
             }
 
             var arguments = await StoppedMessage.PrepareRebaseAsync(gitDir, cancellationToken).ConfigureAwait(false);
-            await _runner.RunAsync(
-                repoPath,
-                [.. arguments, "rebase", "--continue"],
-                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-                cancellationToken: cancellationToken,
-                onOutput: onOutput).ConfigureAwait(false);
+            await RunRebaseStepAsync(repoPath, [.. arguments, "rebase", "--continue"], onOutput, cancellationToken).ConfigureAwait(false);
             return;
         }
 

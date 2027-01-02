@@ -1,7 +1,6 @@
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
-using Woodpile.Git.Running;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -143,7 +142,9 @@ public sealed class InteractiveRebaseGitTests : IAsyncLifetime
         var ops = new MergeOps(_repo.Runner);
         _repo.WriteFile("file.txt", "3\n");
         _repo.Run("add", "file.txt");
-        await Assert.ThrowsAsync<GitException>(() => ops.ContinueAsync(_repo.RepoPath, RepoState.Rebasing, cancellationToken: Token));
+        // The next commit conflicts too. The step is done, so this is not an error.
+        await ops.ContinueAsync(_repo.RepoPath, RepoState.Rebasing, cancellationToken: Token);
+        Assert.NotEmpty(_repo.Run("ls-files", "--unmerged").StandardOutput);
         if (skip)
         {
             shown.RemoveAt(1);

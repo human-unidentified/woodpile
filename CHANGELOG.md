@@ -23,6 +23,7 @@
 ### Fixed
 - Search in Blame scrolls sideways to the found word on a long line.
 - History of a submodule names it as a submodule, and `Browse files` opens it as a submodule.
+- `Continue` and `Skip` of a rebase no longer report a failure when the step is done and a later commit has a conflict.
 - A merged branch is no longer reported as not merged when git has `column.ui=always`.
 - Continue and Skip after a conflict in a rebase or a cherry-pick no longer remove the lines of a commit message that start with `#`.
 - Skip, or Continue with no changes left, on the first commit of a squash group in a rebase no longer puts the rest of the group into the older commit.
