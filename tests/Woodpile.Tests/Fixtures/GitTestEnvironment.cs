@@ -20,7 +20,9 @@ internal static class GitTestEnvironment
             testConfig,
             "[protocol \"file\"]\n\tallow = always\n"
             + "[core]\n\tfsmonitor = false\n\tfsync = none\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"
-            + $"[init]\n\ttemplateDir = {templates.Replace('\\', '/')}\n");
+            + $"[init]\n\ttemplateDir = {templates.Replace('\\', '/')}\n"
+            // git also reads ~/.config/git/ignore and attributes. These files do not exist, so git reads nothing.
+            + $"[core]\n\texcludesFile = {templates.Replace('\\', '/')}/no-ignore\n\tattributesFile = {templates.Replace('\\', '/')}/no-attributes\n");
 
         // Git Bash sets these. The askpass tests need a user with no askpass program of its own.
         Environment.SetEnvironmentVariable("GIT_ASKPASS", null);
