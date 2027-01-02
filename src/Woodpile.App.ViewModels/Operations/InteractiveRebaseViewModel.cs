@@ -97,7 +97,7 @@ public sealed partial class InteractiveRebaseViewModel : ViewModelBase, IDisposa
     public bool CanSquash => SelectedRow is { } row && _editor.SquashBlockedReason(row) is null;
 
     public string SquashTip =>
-        (SelectedRow is { } row ? _editor.SquashBlockedReason(row) : null) ?? "Puts the selected commit into the older commit below it. Shortcut: S";
+        (SelectedRow is { } row ? _editor.SquashBlockedReason(row) : null) ?? "Puts the selected commit into the older commit below it. You can also drag a commit onto another one. Shortcut: S";
 
     public bool CanTakeOut => SelectedItem is { } item && (item.IsMember || item.IsFolder);
 
@@ -155,6 +155,42 @@ public sealed partial class InteractiveRebaseViewModel : ViewModelBase, IDisposa
         {
             ShowItems(_editor.Ungroup(group.RowIndex));
         }
+    }
+
+    public void Drop(RebaseListItem dragged, RebaseDrop drop)
+    {
+        // A line of an older list must not change the list that the user sees now.
+        if (!Items.Any(item => ReferenceEquals(item, dragged)) || !CanDrop(dragged, drop))
+        {
+            return;
+        }
+
+        var index = dragged.RowIndex;
+        var wasExpanded = _expanded.Contains(dragged.Row.Commits[0].Sha);
+        int result;
+        if (drop.Kind == RebaseDropKind.Into)
+        {
+            result = dragged.Member is { } member
+                ? _editor.SquashMemberInto(index, member.Sha, drop.Index)
+                : _editor.SquashInto(index, drop.Index);
+            _expanded.Add(_editor.Rows[result].Commits[0].Sha);
+            if (dragged.IsMember)
+            {
+                // What is left of the old group stays in its place.
+                KeepExpanded(wasExpanded, index);
+            }
+        }
+        else if (dragged.Member is { } member)
+        {
+            result = _editor.TakeOutTo(index, member.Sha, drop.Index);
+            KeepExpanded(wasExpanded, result <= index ? index + 1 : index);
+        }
+        else
+        {
+            result = _editor.MoveTo(index, drop.Index);
+        }
+
+        ShowItems(result);
     }
 
     public void Undo()
@@ -218,6 +254,13 @@ public sealed partial class InteractiveRebaseViewModel : ViewModelBase, IDisposa
         NotifyState();
         ShowDetails(value);
     }
+
+    private bool CanDrop(RebaseListItem dragged, RebaseDrop drop) =>
+        drop.Kind == RebaseDropKind.Into
+            ? drop.Index >= 0 && drop.Index < _editor.Rows.Count && drop.Index != dragged.RowIndex
+                && !dragged.IsDeleted && !_editor.Rows[drop.Index].IsDeleted
+            : drop.Index >= 0 && drop.Index <= _editor.Rows.Count
+                && (dragged.IsMember || (drop.Index != dragged.RowIndex && drop.Index != dragged.RowIndex + 1));
 
     // The key of an open group is its oldest commit, and that commit can leave the group.
     private void KeepExpanded(bool wasExpanded, int row)
