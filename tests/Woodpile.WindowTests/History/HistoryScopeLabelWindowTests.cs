@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
@@ -61,6 +62,44 @@ public sealed class HistoryScopeLabelWindowTests(HeadlessApp app)
 
             var buttons = row.GetVisualDescendants().OfType<ToggleButton>();
             Assert.Equal(["Current branch", "All branches"], buttons.Select(AutomationProperties.GetName));
+        });
+    }
+
+    [Fact]
+    public async Task ShortLabels_WiderThanTheRow_EndWithAnEllipsis_AndTheFullOnesComeBack()
+    {
+        await app.RunAsync(async driver =>
+        {
+            var first = new ShortLabel { FullText = "Current branch", ShortText = "Current", FontSize = 20 };
+            var second = new ShortLabel { FullText = "All branches", ShortText = "All", FontSize = 20 };
+            var switcher = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { first, second } };
+            var row = new ShortLabelRow { Children = { switcher, new Border() }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            var window = new Window { Width = 600, Height = 200, Content = row };
+            window.Show();
+            try
+            {
+                row.Width = 60;
+                Render(window);
+                var shortWidth = switcher.DesiredSize.Width;
+                Assert.Equal("Current|All", $"{first.Text}|{second.Text}");
+
+                row.Width = shortWidth - 20;
+                Render(window);
+                var right = second.TranslatePoint(new Point(second.Bounds.Width, 0), row)!.Value.X;
+                Assert.Equal(TextTrimming.CharacterEllipsis, first.TextTrimming);
+                Assert.True(right <= row.Bounds.Width + 0.5, $"the last label ends at {right} of {row.Bounds.Width}");
+
+                row.Width = 500;
+                Render(window);
+                Assert.Equal("Current branch|All branches", $"{first.Text}|{second.Text}");
+                Assert.True(first.TextLayout.TextLines.All(line => !line.HasCollapsed));
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            await Task.CompletedTask;
         });
     }
 

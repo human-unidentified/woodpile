@@ -27,6 +27,7 @@ public sealed class ShortLabelRow : Panel
         if (first.DesiredSize.Width > availableSize.Width)
         {
             Measure(first, unlimited, shorten: true);
+            Trim(first, unlimited, first.DesiredSize.Width - availableSize.Width);
         }
 
         var taken = first.DesiredSize.Width + Spacing;
@@ -51,14 +52,43 @@ public sealed class ShortLabelRow : Panel
         foreach (var label in control.GetLogicalDescendants().OfType<ShortLabel>())
         {
             label.Text = shorten ? label.ShortText : label.FullText;
-
-            // A control between the label and this panel would answer with its old size.
-            foreach (var parent in label.GetVisualAncestors().OfType<Control>().TakeWhile(parent => parent != this))
-            {
-                parent.InvalidateMeasure();
-            }
+            label.MaxWidth = double.PositiveInfinity;
+            InvalidateUpTo(label);
         }
 
         control.Measure(size);
+    }
+
+    private void Trim(Control control, Size size, double excess)
+    {
+        if (excess <= 0)
+        {
+            return;
+        }
+
+        foreach (var label in control.GetLogicalDescendants().OfType<ShortLabel>().OrderByDescending(label => label.DesiredSize.Width).ToList())
+        {
+            var width = label.DesiredSize.Width - label.Margin.Left - label.Margin.Right;
+            var trimmed = Math.Max(16, width - excess);
+            if (excess <= 0 || trimmed >= width)
+            {
+                continue;
+            }
+
+            label.MaxWidth = trimmed;
+            excess -= width - trimmed;
+            InvalidateUpTo(label);
+        }
+
+        control.Measure(size);
+    }
+
+    // A control between the label and this panel would answer with its old size.
+    private void InvalidateUpTo(Control label)
+    {
+        foreach (var parent in label.GetVisualAncestors().OfType<Control>().TakeWhile(parent => parent != this))
+        {
+            parent.InvalidateMeasure();
+        }
     }
 }
