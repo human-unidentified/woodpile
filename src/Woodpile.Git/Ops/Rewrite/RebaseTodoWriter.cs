@@ -1,0 +1,144 @@
+using System.Globalization;
+using Woodpile.Git.Model;
+using Woodpile.Platform.Processes;
+
+namespace Woodpile.Git.Ops;
+
+/// <summary>Turns a <see cref="RebasePlan"/> into the todo file of "git rebase -i".</summary>
+public static class RebaseTodoWriter
+{
+    private const int MinShaLength = 4;
+    private const char DamagedCharacter = (char)0xFFFD;
+
+    /// <param name="shownShas">The commits that the user saw, in any order.</param>
+    /// <returns>Why the plan cannot run, or null.</returns>
+    public static string? Validate(RebasePlan plan, IReadOnlyCollection<string> shownShas)
+    {
+        var planned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (plan.Steps.Any(step => !planned.Add(step.Sha)))
+        {
+            return "A commit is in the plan twice.";
+        }
+
+        if (!planned.SetEquals(shownShas))
+        {
+            return "The commits of the branch changed. Open the window again.";
+        }
+
+        var kept = plan.Steps.Where(step => step.Action != RebaseAction.Drop).ToList();
+        if (kept.Count == 0)
+        {
+            return "Keep at least one commit.";
+        }
+
+        if (kept[0].Action == RebaseAction.Fixup)
+        {
+            return "The oldest commit has no previous commit to squash with.";
+        }
+
+        if (kept.Any(step => step.Message is not null && string.IsNullOrWhiteSpace(step.Message)))
+        {
+            return "Write a commit message.";
+        }
+
+        return kept.Any(step => step.Message?.Contains(DamagedCharacter) == true)
+            ? $"Replace every {DamagedCharacter} in the commit message."
+            : null;
+    }
+
+    public static RebaseTodo Build(RebasePlan plan, string messageDirectory)
+    {
+        var directory = messageDirectory.Replace('\\', '/').TrimEnd('/');
+        var lines = new List<string>();
+        var files = new List<(string Path, string Text)>();
+        var label = string.Empty;
+        var isRoot = plan.BaseSha is null;
+        var picks = 0;
+        for (var i = 0; i < plan.Steps.Count; i++)
+        {
+            var step = plan.Steps[i];
+            var number = (i + 1).ToString(CultureInfo.InvariantCulture);
+            if (step.Action == RebaseAction.Pick)
+            {
+                picks++;
+                if (GroupHasMessage(plan.Steps, i))
+                {
+                    label = $"woodpile-{number}";
+                    lines.Add($"label {label}");
+                }
+            }
+
+            lines.Add($"{Word(step.Action)} {step.Sha}");
+            if (step.Message is null || step.Action == RebaseAction.Drop)
+            {
+                continue;
+            }
+
+            var path = $"{directory}/{number}.txt";
+            files.Add((path, step.Message));
+            // If the user skips the commit on a conflict, HEAD is an older commit that must keep its own message.
+            var before = $"\"$(git rev-parse refs/rewritten/{label})\"";
+            var skipped = isRoot && picks == 1
+                ? $"test \"$(git rev-parse HEAD)\" = {before}"
+                : $"test \"$(git rev-parse -q --verify HEAD^)\" != {before}";
+            lines.Add($"exec {skipped} || git -c i18n.commitEncoding=UTF-8 commit --amend --only --allow-empty"
+                + $" --cleanup=whitespace -F {ShellQuote(path)}");
+        }
+
+        return new RebaseTodo(string.Concat(lines.Select(line => line + "\n")), files);
+    }
+
+    /// <summary>
+    /// Writes the planned todo over the one that git prepared, if both have the same commits. Without this check,
+    /// a commit that another program added in the meantime would disappear from the branch.
+    /// </summary>
+    public static bool Replace(string todoPath, string plannedPath)
+    {
+        var planned = File.ReadAllText(plannedPath);
+        var expected = ReadCommits(planned);
+        var actual = ReadCommits(File.ReadAllText(todoPath));
+        if (actual.Count != expected.Count)
+        {
+            return false;
+        }
+
+        foreach (var shortSha in actual)
+        {
+            var index = shortSha.Length < MinShaLength
+                ? -1
+                : expected.FindIndex(sha => sha.StartsWith(shortSha, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+            {
+                return false;
+            }
+
+            expected.RemoveAt(index);
+        }
+
+        File.WriteAllText(todoPath, planned, TextEncodings.Utf8NoBom);
+        return true;
+    }
+
+    private static List<string> ReadCommits(string todo) =>
+        todo.Split('\n')
+            .Select(line => line.Split([' ', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length > 1 && parts[0] is "pick" or "p" or "fixup" or "drop")
+            .Select(parts => parts[1])
+            .ToList();
+
+    private static bool GroupHasMessage(IReadOnlyList<RebaseStep> steps, int pick) =>
+        steps[pick].Message is not null
+        || steps.Skip(pick + 1)
+            .TakeWhile(step => step.Action != RebaseAction.Pick)
+            .Any(step => step.Action == RebaseAction.Fixup && step.Message is not null);
+
+    private static string Word(RebaseAction action) => action switch
+    {
+        RebaseAction.Pick => "pick",
+        RebaseAction.Fixup => "fixup",
+        RebaseAction.Drop => "drop",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown rebase action."),
+    };
+
+    private static string ShellQuote(string value) => $"'{value.Replace("'", "'\\''", StringComparison.Ordinal)}'";
+}
