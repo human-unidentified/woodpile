@@ -359,25 +359,6 @@ public sealed partial class MainWindow
             .ThenBy(entry => entry.Position!.Value.X)
             .Select(entry => entry.Control);
 
-    internal Control? GetFocusedControl() =>
-        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-
-    private bool IsFocusInside(Control control) =>
-        GetFocusedControl() is { } focused && IsWithin(focused, control);
-
-    private static T? FindVisualAncestor<T>(Control? control) where T : Control
-    {
-        for (Visual? visual = control; visual is not null; visual = visual.GetVisualParent())
-        {
-            if (visual is T match)
-            {
-                return match;
-            }
-        }
-
-        return null;
-    }
-
     private void SelectAndFocusListRow(ListBoxItem item, NavigationMethod method)
     {
         for (Visual? parent = item.GetVisualParent(); parent is not null; parent = parent.GetVisualParent())
@@ -445,26 +426,6 @@ public sealed partial class MainWindow
         {
             RestoreLocalBranchSelection(branch.Name);
         }
-    }
-
-    private static bool IsContextMenuKey(KeyEventArgs e) =>
-        (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
-        || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
-
-    internal static bool IsWithin(Control? control, Control ancestor)
-    {
-        Visual? current = control;
-        while (current is not null)
-        {
-            if (ReferenceEquals(current, ancestor))
-            {
-                return true;
-            }
-
-            current = current.GetVisualParent();
-        }
-
-        return false;
     }
 
     private static Control? FindSidebarRow(Control? focused)

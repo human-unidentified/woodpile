@@ -1,6 +1,9 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 
@@ -272,5 +275,44 @@ public sealed partial class MainWindow
         {
             UserInputCount++;
         }
+    }
+
+    internal Control? GetFocusedControl() =>
+        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+
+    internal bool IsFocusInside(Control control) =>
+        GetFocusedControl() is { } focused && IsWithin(focused, control);
+
+    internal static T? FindVisualAncestor<T>(Control? control) where T : Control
+    {
+        for (Visual? visual = control; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is T match)
+            {
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    internal static bool IsContextMenuKey(KeyEventArgs e) =>
+        (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+        || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
+
+    internal static bool IsWithin(Control? control, Control ancestor)
+    {
+        Visual? current = control;
+        while (current is not null)
+        {
+            if (ReferenceEquals(current, ancestor))
+            {
+                return true;
+            }
+
+            current = current.GetVisualParent();
+        }
+
+        return false;
     }
 }
