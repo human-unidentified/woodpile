@@ -38,15 +38,14 @@ public static class RebaseTodoWriter
             return "The oldest commit has no previous commit to squash with.";
         }
 
-        if (kept.Any(step => step.Message is not null && string.IsNullOrWhiteSpace(step.Message)))
-        {
-            return "Write a commit message.";
-        }
-
-        return kept.Any(step => step.Message?.Contains(DamagedCharacter) == true)
-            ? $"Replace every {DamagedCharacter} in the commit message."
-            : null;
+        return kept.Select(step => step.Message is null ? null : ValidateMessage(step.Message)).FirstOrDefault(reason => reason is not null);
     }
+
+    /// <returns>Why the text cannot be a new commit message, or null.</returns>
+    public static string? ValidateMessage(string message) =>
+        string.IsNullOrWhiteSpace(message) ? "Write a commit message."
+        : message.Contains(DamagedCharacter) ? $"Replace every {DamagedCharacter} in the commit message."
+        : null;
 
     public static RebaseTodo Build(RebasePlan plan, string messageDirectory)
     {
