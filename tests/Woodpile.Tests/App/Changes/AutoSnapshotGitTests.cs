@@ -40,18 +40,24 @@ public sealed class AutoSnapshotGitTests : IDisposable
     public async Task Run_WithABusyQueue_WaitsForTheNextTry()
     {
         var session = await OpenSessionAsync();
-        var snapshot = new AutoSnapshot(session, _coordinator, new InlineUiDispatcher(), log: null, CancellationToken.None) { RetryDelay = TimeSpan.FromMilliseconds(20) };
         _repo.WriteFile("a.txt", "work\n");
         var release = new TaskCompletionSource();
         var command = session.RunMutatingAsync(_ => release.Task, Token);
+        var waits = 0;
+        var snapshot = new AutoSnapshot(session, _coordinator, new InlineUiDispatcher(), log: null, CancellationToken.None)
+        {
+            WaitForRetry = async _ =>
+            {
+                waits++;
+                Assert.Empty(await ListAsync());
+                release.SetResult();
+                await command;
+            },
+        };
 
-        var run = snapshot.RunAsync(Preferences, Token);
-        Assert.False(run.IsCompleted);
-        Assert.Empty(await ListAsync());
-        release.SetResult();
-        await command;
-        await run;
+        await snapshot.RunAsync(Preferences, Token);
 
+        Assert.Equal(1, waits);
         Assert.Single(await ListAsync());
     }
 
