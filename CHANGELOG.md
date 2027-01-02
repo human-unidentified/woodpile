@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `File`, `Recent repositories…` or `Ctrl+Shift+O` opens a window that searches the recent repositories, opens one and removes an entry. It offers to remove a repository whose folder was deleted.
 - The list of recent repositories keeps 50 entries instead of 10, and closing a repository tab puts it first.
 - A double click on a commit in History, `Enter`, or `Open in new window` in its menu shows the commit in its own window with the message, the files and the diff.
 

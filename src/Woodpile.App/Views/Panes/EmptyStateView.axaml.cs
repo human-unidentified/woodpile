@@ -32,7 +32,7 @@ public sealed partial class EmptyStateView : Border
             listBox.SelectedItem = null;
             if (DataContext is MainWindowViewModel viewModel)
             {
-                await viewModel.OpenRepositoryAsync(item.Path);
+                await viewModel.RecentFlow.OpenAsync(item.Path);
             }
         }, "Open repository");
     }

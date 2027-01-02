@@ -3,6 +3,7 @@
 | Shortcut | Action |
 |---|---|
 | `Ctrl+T` / `Ctrl+W` | Open repository / close tab after confirmation |
+| `Ctrl+Shift+O` | Recent repositories |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+Shift+G` / `Ctrl+Shift+H` | Show Changes / History |
 | `Ctrl+F` | Search the focused diff, the blame file, or history |

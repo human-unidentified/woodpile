@@ -10,6 +10,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
 {
     private Window Owner => owner() ?? throw new InvalidOperationException("The main window does not exist yet.");
 
+    public Task<string?> ShowRecentRepositoriesAsync(RecentRepositoriesDialogRequest request) =>
+        new RecentRepositoriesDialog(request).ShowDialog<string?>(Owner);
+
     public Task<FetchDialogResult?> ShowFetchAsync(FetchDialogRequest request) =>
         new FetchDialog(request.FetchAllRemotes, request.Prune, request.FetchAllTags, request.ForceTags)
             .ShowDialog<FetchDialogResult?>(Owner);

@@ -35,7 +35,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var modifier = PlatformModifier;
+            var command = ShortcutCatalog.Find(ShortcutChord.From(e));
             if (viewModel.ActiveTab is { Progress.IsVisible: true } progressTab)
             {
                 if (e.Key == Key.Escape && !ShortcutFocusRule.SkipWindowKey(e, GetFocusedControl(), clearSelection: true))
@@ -64,17 +64,21 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                if (e.KeyModifiers != modifier || (e.Key != Key.T && e.Key != Key.W))
+                if (command is not (ShortcutCommand.OpenRepository or ShortcutCommand.CloseTab or ShortcutCommand.RecentRepositories))
                 {
                     return;
                 }
             }
 
-            switch (ShortcutCatalog.Find(ShortcutChord.From(e)))
+            switch (command)
             {
                 case ShortcutCommand.OpenRepository:
                     e.Handled = true;
                     await OpenRepositoryPickerAsync();
+                    return;
+                case ShortcutCommand.RecentRepositories:
+                    e.Handled = true;
+                    await ShowRecentRepositoriesAsync();
                     return;
                 case ShortcutCommand.CloseTab:
                     e.Handled = true;

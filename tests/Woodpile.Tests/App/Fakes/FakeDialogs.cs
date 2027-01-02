@@ -73,6 +73,9 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
         (string?)await ShowAsync(request, answer => answer is null or string);
 
+    public async Task<string?> ShowRecentRepositoriesAsync(RecentRepositoriesDialogRequest request) =>
+        (string?)await ShowAsync(request, answer => answer is null or string);
+
     public async Task<CommitGuardDialogResult?> ShowCommitGuardAsync(CommitGuardDialogRequest request) =>
         (CommitGuardDialogResult?)await ShowAsync(request, answer => answer is null or CommitGuardDialogResult);
 
