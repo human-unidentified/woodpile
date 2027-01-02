@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Runtime.CompilerServices;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
@@ -96,6 +97,119 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
         Assert.Equal([tab.RepoPath], saved.OpenRepositories);
         Assert.Equal(tab.RepoPath, saved.ActiveRepository);
         viewModel.CloseTab(tab);
+        await _ui.WaitForObservedAsync();
+    }
+
+    [Fact]
+    public async Task MoveTab_SavesTheNewOrder()
+    {
+        var viewModel = await OpenAllAsync();
+        var tabs = viewModel.Tabs.ToList();
+        viewModel.ActiveTab = tabs[1];
+
+        viewModel.MoveTab(tabs[2], 0);
+
+        var saved = new SettingsStore(Path.Combine(_folder, "settings.json")).Load();
+        Assert.Equal([tabs[2].RepoPath, tabs[0].RepoPath, tabs[1].RepoPath], saved.OpenRepositories);
+        Assert.Equal(tabs[1].RepoPath, saved.ActiveRepository);
+        await CloseAllAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task MoveTab_OfTheActiveTab_NeverMovesTheActiveItem()
+    {
+        var viewModel = await OpenAllAsync();
+        var tabs = viewModel.Tabs.ToList();
+        viewModel.ActiveTab = tabs[0];
+        var movedActive = false;
+        viewModel.Tabs.CollectionChanged += (_, e) =>
+            movedActive |= e.Action == NotifyCollectionChangedAction.Move && ReferenceEquals(e.OldItems![0], tabs[0]);
+
+        viewModel.MoveTab(tabs[0], 2);
+        Assert.Equal([tabs[1], tabs[2], tabs[0]], viewModel.Tabs);
+
+        viewModel.MoveTab(tabs[0], 0);
+        Assert.Equal(tabs, viewModel.Tabs);
+        Assert.False(movedActive);
+        await CloseAllAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task MoveTab_OutOfRangeOrClosedTab_IsSafe()
+    {
+        var viewModel = await OpenAllAsync();
+        var tabs = viewModel.Tabs.ToList();
+
+        viewModel.MoveTab(tabs[1], -1);
+        Assert.Equal([tabs[1], tabs[0], tabs[2]], viewModel.Tabs);
+        viewModel.MoveTab(tabs[1], 100);
+        Assert.Equal([tabs[0], tabs[2], tabs[1]], viewModel.Tabs);
+
+        viewModel.CloseTab(tabs[1]);
+        viewModel.MoveTab(tabs[1], 0);
+        Assert.Equal([tabs[0], tabs[2]], viewModel.Tabs);
+        await CloseAllAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task Restore_KeepsAWorktreeTabAwayFromItsRepository()
+    {
+        var worktree = Path.Combine(_folder, "worktree");
+        _repos[0].WriteFile("a.txt", "one");
+        _repos[0].Commit("First");
+        _repos[0].Run("worktree", "add", "--quiet", "-b", "topic", worktree);
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings { OpenRepositories = [_repos[0].RepoPath, _repos[1].RepoPath, worktree] });
+
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeAsync();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal(
+            new[] { _repos[0].RepoPath, _repos[1].RepoPath, worktree }.Select(Path.GetFullPath),
+            store.Load().OpenRepositories.Select(Path.GetFullPath));
+        await CloseAllAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task OpenWorktreeTab_StillOpensNextToItsRepository()
+    {
+        var worktree = Path.Combine(_folder, "worktree");
+        _repos[0].WriteFile("a.txt", "one");
+        _repos[0].Commit("First");
+        _repos[0].Run("worktree", "add", "--quiet", "-b", "topic", worktree);
+        var viewModel = CreateViewModel();
+        viewModel.LoadPreferences();
+        await viewModel.OpenRepositoryAsync(_repos[0].RepoPath);
+        await viewModel.OpenRepositoryAsync(_repos[1].RepoPath);
+
+        await viewModel.OpenWorktreeTabAsync(worktree);
+        await _ui.WaitForObservedAsync();
+
+        Assert.Same(viewModel.ActiveTab, viewModel.Tabs[1]);
+        await CloseAllAsync(viewModel);
+    }
+
+    private async Task<MainWindowViewModel> OpenAllAsync()
+    {
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeAsync();
+        foreach (var repo in _repos)
+        {
+            await viewModel.OpenRepositoryAsync(repo.RepoPath);
+            await _ui.WaitForObservedAsync();
+        }
+
+        return viewModel;
+    }
+
+    private async Task CloseAllAsync(MainWindowViewModel viewModel)
+    {
+        foreach (var tab in viewModel.Tabs.ToList())
+        {
+            viewModel.CloseTab(tab);
+        }
+
         await _ui.WaitForObservedAsync();
     }
 

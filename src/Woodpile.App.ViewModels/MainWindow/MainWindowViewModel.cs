@@ -1233,7 +1233,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     continue;
                 }
 
-                if (OpensWithoutTabs || await OpenTabInternalAsync(path) is null)
+                if (OpensWithoutTabs || await OpenTabInternalAsync(path, keepOrder: true) is null)
                 {
                     AddFailedRepository(path);
                 }
@@ -1765,6 +1765,41 @@ public partial class MainWindowViewModel : ViewModelBase
         tab.DialogCommands.DialogOpens();
     }
 
+    public void MoveTab(RepoTabViewModel tab, int newIndex)
+    {
+        var index = Tabs.IndexOf(tab);
+        if (index < 0)
+        {
+            return;
+        }
+
+        newIndex = Math.Clamp(newIndex, 0, Tabs.Count - 1);
+        if (newIndex == index)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(tab, ActiveTab))
+        {
+            // A ListBox clears the selection when the selected item itself moves, so its neighbors move instead.
+            for (; index < newIndex; index++)
+            {
+                Tabs.Move(index + 1, index);
+            }
+
+            for (; index > newIndex; index--)
+            {
+                Tabs.Move(index - 1, index);
+            }
+        }
+        else
+        {
+            Tabs.Move(index, newIndex);
+        }
+
+        SaveSettings();
+    }
+
     public void CloseTab(RepoTabViewModel tab)
     {
         var index = Tabs.IndexOf(tab);
@@ -2073,7 +2108,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private async Task<RepoTabViewModel?> OpenTabInternalAsync(string path)
+    private async Task<RepoTabViewModel?> OpenTabInternalAsync(string path, bool keepOrder = false)
     {
         var fullPath = TryGetFullPath(path);
         try
@@ -2168,7 +2203,7 @@ public partial class MainWindowViewModel : ViewModelBase
             tab.HistoryColumns.DateWidth = HistoryDateColumnWidth;
             tab.HistoryColumns.CommitWidth = HistoryCommitColumnWidth;
             var insertIndex = Tabs.Count;
-            for (var i = 0; i < Tabs.Count; i++)
+            for (var i = 0; !keepOrder && i < Tabs.Count; i++)
             {
                 if (PathText.Same(Tabs[i].Session.CommonDir, session.CommonDir))
                 {

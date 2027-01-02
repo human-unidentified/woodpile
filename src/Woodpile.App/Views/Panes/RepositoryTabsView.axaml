@@ -26,6 +26,7 @@
                  ItemsSource="{Binding Tabs}"
                  SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
                  ContextRequested="OnTabContextRequested"
+                 KeyDown="OnTabKeyDown"
                  Background="Transparent"
                  ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemsPanel>

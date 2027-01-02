@@ -16,6 +16,15 @@ public sealed partial class RepositoryTabsView : Border
 
     private void OnTabContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnTabContextRequested(sender, e);
 
+    private void OnTabKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Source is ListBoxItem row && MainWindow.IsContextMenuKey(e))
+        {
+            e.Handled = true;
+            row.RaiseEvent(new ContextRequestedEventArgs());
+        }
+    }
+
     private void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) => Owner.OnOpenRepositoryClick(sender, e);
 
     private async void OnCloseTabClick(object? sender, RoutedEventArgs e)
