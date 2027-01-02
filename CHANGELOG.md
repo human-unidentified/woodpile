@@ -39,6 +39,7 @@ Woodpile 0.8.0 opens a commit in its own window and finds your recent repositori
 - In Side by side, a message such as `No diff` or `Untracked folder` shows once instead of in both columns.
 - With a large font in a narrow History pane, the labels of the branch switch end with an ellipsis instead of being cut.
 - On the start screen, a very long repository name is trimmed and no longer pushes the path out of view.
+- When git cannot start during `Remove worktree` or `Prune`, Woodpile deletes the backup that it made for that step if git can run again. The command log shows a git process that did not start.
 
 ## [0.7.0] - 2026-12-31
 

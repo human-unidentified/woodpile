@@ -67,6 +67,11 @@ public sealed class GitRunner
             LogCancelled(repoPath, fullArguments, watch.Elapsed);
             throw;
         }
+        catch (Exception exception)
+        {
+            LogStopped(repoPath, fullArguments, watch.Elapsed, exception.Message);
+            throw;
+        }
 
         if (result.ExitCode != 0)
         {
@@ -102,6 +107,11 @@ public sealed class GitRunner
         catch (OperationCanceledException)
         {
             LogCancelled(repoPath, fullArguments, watch.Elapsed);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LogStopped(repoPath, fullArguments, watch.Elapsed, exception.Message);
             throw;
         }
 

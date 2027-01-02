@@ -189,7 +189,7 @@ public sealed class WorktreeOps
                 cancellationToken: backup is null ? cancellationToken : CancellationToken.None,
                 onOutput: onOutput).ConfigureAwait(false);
         }
-        catch (GitException) when (backup is not null)
+        catch when (backup is not null)
         {
             // git can fail halfway, with the HEAD of the worktree already gone. Then only the backup has the commits.
             if (Directory.Exists(worktreePath) == folderExists
@@ -375,7 +375,7 @@ public sealed class WorktreeOps
                 cancellationToken: backups.Count == 0 ? cancellationToken : CancellationToken.None,
                 onOutput: onOutput).ConfigureAwait(false);
         }
-        catch (GitException) when (backups.Count > 0)
+        catch when (backups.Count > 0)
         {
             // A backup that stays would hide the commits from the next question. git can fail halfway, so keep the
             // backup of a worktree that is already gone.
