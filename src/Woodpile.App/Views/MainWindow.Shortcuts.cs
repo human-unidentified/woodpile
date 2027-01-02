@@ -121,7 +121,7 @@ public sealed partial class MainWindow
 
                     return;
                 case ShortcutCommand.Find:
-                    FindShortcut.Find(viewModel, GetFocusedControl(), BlameHost, SearchBox);
+                    FindShortcut.Find(viewModel, GetFocusedControl(), BlameHost, HistoryGrid.SearchBox);
                     e.Handled = true;
                     return;
                 case ShortcutCommand.BrowseFiles:
@@ -208,7 +208,7 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            _findShortcut.FromMenu(viewModel, BlameHost, SearchBox);
+            _findShortcut.FromMenu(viewModel, BlameHost, HistoryGrid.SearchBox);
         }
     }
 

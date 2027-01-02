@@ -9,9 +9,9 @@ using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Views;
 
-public sealed partial class MainWindow
+public sealed partial class HistoryPane
 {
-    private void ApplyGraphColumnWidth(RepoTabViewModel? tab)
+    internal void ApplyGraphColumnWidth(RepoTabViewModel? tab)
     {
         if (tab is null || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
         {
@@ -39,7 +39,7 @@ public sealed partial class MainWindow
             HistoryGraphMinWidth,
             HistoryGraphMaxWidth);
 
-    private void ApplyHistoryColumnWidths(MainWindowViewModel viewModel)
+    internal void ApplyHistoryColumnWidths(MainWindowViewModel viewModel)
     {
         if (HistoryHeaderGrid.ColumnDefinitions.Count < 9)
         {
@@ -48,7 +48,7 @@ public sealed partial class MainWindow
 
         var columns = HistoryHeaderGrid.ColumnDefinitions;
         columns[0].Width = new GridLength(viewModel.HistoryGraphColumnWidth);
-        if (_currentLayout == LayoutMode.Right)
+        if (_layout == LayoutMode.Right)
         {
             return;
         }
@@ -156,7 +156,7 @@ public sealed partial class MainWindow
 
     private void AutoFitHistoryDetailColumns(TappedEventArgs e, bool author = false, bool date = false, bool commit = false)
     {
-        if (_currentLayout == LayoutMode.Right
+        if (_layout == LayoutMode.Right
             || DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab
             || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
@@ -209,7 +209,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (_currentLayout == LayoutMode.Right)
+        if (_layout == LayoutMode.Right)
         {
             var targetGraphWidth = graphWidth;
             if (HistoryHeaderGrid.Bounds.Width > 9)
@@ -307,7 +307,7 @@ public sealed partial class MainWindow
             HistoryAuthorHeader.FontFamily,
             HistoryAuthorHeader.FontStyle,
             HistoryAuthorHeader.FontWeight);
-        var rowTypeface = new Typeface(FontFamily, FontStyle.Normal, FontWeight);
+        var rowTypeface = new Typeface(Owner.FontFamily, FontStyle.Normal, Owner.FontWeight);
         return Math.Max(
             MeasureHistoryText(HistoryAuthorHeader.Text ?? "Author", headerTypeface, fontSize) + HistoryCellHorizontalPadding,
             MeasureHistoryText(longest, rowTypeface, fontSize) + HistoryCellHorizontalPadding);
@@ -319,7 +319,7 @@ public sealed partial class MainWindow
             HistoryDateHeader.FontFamily,
             HistoryDateHeader.FontStyle,
             HistoryDateHeader.FontWeight);
-        var rowTypeface = new Typeface(FontFamily, FontStyle.Normal, FontWeight);
+        var rowTypeface = new Typeface(Owner.FontFamily, FontStyle.Normal, Owner.FontWeight);
         var width = MeasureHistoryText(HistoryDateHeader.Text ?? "Date", headerTypeface, fontSize)
             + HistoryCellHorizontalPadding;
         foreach (var sample in new[] { "just now", "59 min ago", "23 h ago", "yesterday", "6 days ago", "2024-12-31" })

@@ -2,19 +2,86 @@ using System.Collections;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Woodpile.App.Controls;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public sealed partial class MainWindow
+/// <summary>The history toolbar, the column header and the commit list.</summary>
+public sealed partial class HistoryPane : Grid
 {
+    private const double HistoryDescriptionMinWidth = 96;
+    private const double HistoryCellHorizontalPadding = 16;
+    private const double HistoryGraphMinWidth = 60;
+    private const double HistoryGraphMaxWidth = 272;
+    private const double HistoryAuthorMinWidth = 60;
+    private const double HistoryDateMinWidth = 48;
+    private const double HistoryCommitMinWidth = 60;
+
+    private LayoutMode _layout = LayoutMode.Bottom;
+    private bool _syncingHistorySelection;
+    private bool _historyGraphDragMoved;
+    private readonly ReusedRowTemplate _historyRowTemplate;
+    private readonly ReusedRowTemplate _historyCompactRowTemplate;
+
+    public HistoryPane()
+    {
+        InitializeComponent();
+        _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
+        _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
+        HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    internal MainWindow Owner { get; set; } = null!;
+
+    internal void ApplyLayout(LayoutMode layout)
+    {
+        _layout = layout;
+        ApplyHistoryHeaderMode(layout);
+        HistoryList.ItemTemplate = layout == LayoutMode.Right ? _historyCompactRowTemplate : _historyRowTemplate;
+    }
+
+    // Reserve room for one full row: the chrome above the list (pane bar and
+    // column header) plus one row height. Both change with the UI font size, so measure them
+    // instead of using a fixed pixel minimum. Before the first layout pass nothing is measured
+    // and the fixed floor applies until the layout clamp runs.
+    internal double GetHistoryMinHeight()
+    {
+        var chrome = RowDefinitions.Count >= 2
+            ? RowDefinitions[0].ActualHeight + RowDefinitions[1].ActualHeight
+            : 0;
+        var rowHeight = UiTokens.Size("HistoryRowHeight");
+        // A realized row can be taller than the token row (branch badges). The first realized
+        // row may be a buffer row, so use the tallest realized height.
+        var realizedHeight = HistoryList.GetRealizedContainers()
+            .Select(container => container.Bounds.Height)
+            .DefaultIfEmpty(0)
+            .Max();
+        if (realizedHeight > rowHeight)
+        {
+            rowHeight = realizedHeight;
+        }
+
+        return Math.Max(
+            LayoutLimits.HistoryMinHeight,
+            LayoutLimits.HistoryMinHeightFor(chrome, rowHeight));
+    }
+
+    private void OnShowChangesClick(object? sender, RoutedEventArgs e) => Owner.OnShowChangesClick(sender, e);
+
+    private void OnShowHistoryClick(object? sender, RoutedEventArgs e) => Owner.OnShowHistoryClick(sender, e);
+
+    private void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e) => Owner.OnHistoryContextRequested(sender, e);
+
     private bool _historyHadFocus;
 
     /// <summary>Null at the top of the list: there a new commit must show.</summary>
-    private HistoryPlace? FirstVisibleHistoryRow()
+    internal HistoryPlace? FirstVisibleHistoryRow()
     {
         if (HistoryList.Scroll is not { Offset.Y: > 0 })
         {
@@ -36,14 +103,14 @@ public sealed partial class MainWindow
         return first;
     }
 
-    private int IndexOfShownCommit(string sha) => HistoryList.ItemsSource switch
+    internal int IndexOfShownCommit(string sha) => HistoryList.ItemsSource switch
     {
         HistoryItemsSource rows => rows.IndexOfSha(sha),
         SearchResultsSource results => results.IndexOfSha(sha),
         _ => -1,
     };
 
-    private void RestoreHistoryPlace(HistoryPlace? place)
+    internal void RestoreHistoryPlace(HistoryPlace? place)
     {
         if (HistoryList.Scroll is not { } scroll)
         {
@@ -105,17 +172,17 @@ public sealed partial class MainWindow
         HistoryList.UpdateLayout();
     }
 
-    private void OnHistoryRowsReplacing()
+    internal void OnHistoryRowsReplacing()
     {
-        _historyHadFocus = IsFocusInside(HistoryList);
+        _historyHadFocus = Owner.IsFocusInside(HistoryList);
         _syncingHistorySelection = true;
     }
 
-    private void OnHistoryRowsReplaced(bool revealSelected, HistoryPlace? place)
+    internal void OnHistoryRowsReplaced(bool revealSelected, HistoryPlace? place)
     {
         try
         {
-            if (_historySelectionTab is not { } tab || HistoryList.ItemsSource is not IList)
+            if (Owner.SyncedTab is not { } tab || HistoryList.ItemsSource is not IList)
             {
                 return;
             }
@@ -141,9 +208,9 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnHistorySelectionRestored()
+    internal void OnHistorySelectionRestored()
     {
-        if (_historySelectionTab?.CommitDetails.SelectedCommit is not { } commit
+        if (Owner.SyncedTab?.CommitDetails.SelectedCommit is not { } commit
             || HistoryList.ItemsSource is not IList
             || HistoryList.Selection.SelectedIndexes.Count > 0)
         {
@@ -162,7 +229,7 @@ public sealed partial class MainWindow
     }
 
     // A "replace" event of the collection would clear the selection and the focus, so the visible rows get their new data here.
-    private void OnHistoryLabelsUpdated()
+    internal void OnHistoryLabelsUpdated()
     {
         if (HistoryList.ItemsSource is not IList rows)
         {
@@ -183,10 +250,10 @@ public sealed partial class MainWindow
         }
     }
 
-    private void SyncHistorySelectionFromViewModel()
+    internal void SyncHistorySelectionFromViewModel()
     {
         if (_syncingHistorySelection
-            || _historySelectionTab is not { } tab
+            || Owner.SyncedTab is not { } tab
             || DataContext is not MainWindowViewModel viewModel
             || !ReferenceEquals(viewModel.ActiveTab, tab)
             || tab.CommitDetails.IsComparingCommits)
@@ -238,7 +305,7 @@ public sealed partial class MainWindow
 
     private async void OnSearchViaGitClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
@@ -270,7 +337,7 @@ public sealed partial class MainWindow
 
     private async void OnClearHistoryFilterClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(
+        await Owner.RunUiAsync(
             () =>
             {
                 if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
@@ -302,14 +369,14 @@ public sealed partial class MainWindow
 
     private async void OnHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (_syncingHistorySelection
                 || sender is not ListBox list
                 || DataContext is not MainWindowViewModel viewModel
                 || viewModel.ActiveTab is not { } tab
                 // A tab switch clears the selection of the list before the window moves to the new tab.
-                || !ReferenceEquals(tab, _historySelectionTab))
+                || !ReferenceEquals(tab, Owner.SyncedTab))
             {
                 return;
             }
@@ -338,14 +405,14 @@ public sealed partial class MainWindow
             && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
             e.Handled = true;
-            CommitWindows(viewModel).Open(tab, row);
+            Owner.CommitWindows(viewModel).Open(tab, row);
         }
     }
 
     private async void OnHistoryKeyDown(object? sender, KeyEventArgs e)
     {
         var opensWindow = e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && HistoryList.Selection.Count == 1;
-        if (!(opensWindow || IsContextMenuKey(e))
+        if (!(opensWindow || MainWindow.IsContextMenuKey(e))
             || DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab)
         {
@@ -358,7 +425,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var commit = focused is null ? null : FindContextItem<HistoryRow>(focused, null);
+        var commit = focused is null ? null : MainWindow.FindContextItem<HistoryRow>(focused, null);
         commit ??= tab.CommitDetails.SelectedCommit;
         if (commit is null)
         {
@@ -368,18 +435,18 @@ public sealed partial class MainWindow
         e.Handled = true;
         if (opensWindow)
         {
-            CommitWindows(viewModel).Open(tab, commit);
+            Owner.CommitWindows(viewModel).Open(tab, commit);
             return;
         }
 
-        await RunUiAsync(
-            () => ShowHistoryContextMenuAsync(focused ?? HistoryList, commit, viewModel, tab, showAtPointer: false),
+        await Owner.RunUiAsync(
+            () => Owner.ShowHistoryContextMenuAsync(focused ?? HistoryList, commit, viewModel, tab, showAtPointer: false),
             "Commit actions");
     }
 
     private async void OnShowCurrentBranchClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (sender is ToggleButton toggle)
             {
@@ -395,7 +462,7 @@ public sealed partial class MainWindow
 
     private async void OnShowAllBranchesClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await Owner.RunUiAsync(async () =>
         {
             if (sender is ToggleButton toggle)
             {
@@ -407,32 +474,5 @@ public sealed partial class MainWindow
                 await tab.SetHistoryScopeAsync(true);
             }
         }, "History scope");
-    }
-
-    private async void OnParentClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-                && sender is Button { DataContext: SidebarRefItem item }
-                && !string.IsNullOrEmpty(item.Sha))
-            {
-                await tab.SelectCommitByShaAsync(item.Sha);
-            }
-        }, "Open commit");
-    }
-
-    private async void OnCopyShaClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.CommitDetails.SelectedCommit?.Sha;
-            if (string.IsNullOrEmpty(sha))
-            {
-                return;
-            }
-
-            await CopyTextAsync(sha);
-        }, "Copy commit SHA");
     }
 }
