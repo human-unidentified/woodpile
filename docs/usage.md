@@ -48,6 +48,15 @@ Woodpile saves the unsaved work of each open repository every 5 minutes. A snaps
 
 `Settings`, `General` has the interval, the limits and the largest file size. An interval of `0` turns the automatic snapshots off.
 
+## Lost commits and stashes
+
+`Actions`, `Lost & found…` shows what you can bring back: lost commits, lost stashes, backups and snapshots. The search only reads the repository.
+
+- `Lost commits` has commits that no branch, tag, stash or backup keeps, for example after a reset, an amend or a deleted branch. If several lost commits follow each other, the list has only the last one. `Restore as branch…` creates a new branch there and does not switch to it.
+- `Lost stashes` has dropped stashes. `Restore as stash…` puts one back in the stash list and does not change your files.
+- The lists show the newest 200 entries. They do not show deleted snapshots.
+- Git deletes lost commits in a later cleanup (`git gc`). Woodpile never starts this cleanup from the window.
+
 ## Close questions
 
 Woodpile asks before it closes the window or a repository tab. Select `Do not ask again` in the question or clear `Ask before closing Woodpile` or `Ask before closing tabs` in `Settings`, `General`, to stop the question. Closing while a command still runs always asks.
